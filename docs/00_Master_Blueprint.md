@@ -5,11 +5,11 @@ blueprint_id: top
 role: master
 same_name_gantt: docs/00_Master_Gantt.md
 stable_id_pattern: ^M-\d{3}$
-revision: v3.2
+revision: v3.3
 budget_enforcement: empirical
 ```
 
-> **Philosophy**: Abandon 1995 dynamic scripting baggage; collapse AI-Native canonical value semantics, `Pool<T>/Handle<T>` SoA memory, algebraic effects, and native contracts through a multi-core Rust frontend and decoupled MLIR/LLVM/GPU spine to saturate single-core, multi-core, and heterogeneous hardware across every operating system.
+> **Philosophy (`v3.3` Verified-Core Reset — *Verify Upfront, Run Optimally.*)**: Abandon 1995 dynamic scripting baggage AND abandon verification theater; build ONE unified, zero-GC, pure-static `Vuro v1.5` Verified Kernel & Safe-Sandbox Language (`18` keywords, local type inference, built-in `Table<T>` Auto-SoA, simple flat ADTs, monomorphized generics, non-escaping closures, decidable `<15 ms` linear-interval `pre` checker, lexical `lease(buf)`, `effect(pure|io)`, and real opt-in Alive2-style `--verify-ir` translation validation gated by a `20/20` compiler mutation suite) lowering cleanly into genuinely Zero-LLVM `<50 ms` `Wasm32`/`WGSL`, release ISO C11/zero-`node-gyp` N-API, and general Auto-SoA/Warp-Reduce PTX — 100% standalone Apache-2.0 across open platforms, with unified `VuroHIR` + 4 Lean 4 Anti-Cartesian Exclusion Laws pre-reserved for future `v2.0` (`async/await`, traits, dynamic stdlib).
 
 ## Frozen `DECIDE` Ledger
 
@@ -36,7 +36,24 @@ DECIDE dyn_lane_vs_external_tier_c_clarification=zero_gc_inside_vurocore_externa
 DECIDE embedder_async_sandbox_and_pinned_tls_abi=persistent_worker_fd_pass_plus_atomic_pinned_tls_c11 because `platform/os_sandbox/include/vuro_os_sandbox.h:113-119` exposes only synchronous blocking `vuro_sandbox_exec` (no persistent worker lifecycle, inherited shared-memory fd passing, async hard-terminate handle, or live Windows `CreateAppContainerProfile` execution probe) and `platform/async_net_tls/include/vuro_async_net_tls.h:66-95` exposes only string IP checking plus raw record seal/open (leaving DNS-rebinding TOCTOU and no TLS 1.3 handshake/X.509/SNI/ALPN/custom-CA C11 API); `v1.3.1` extends both C11 headers cleanly while preserving fail-closed kernel isolation assertions; else embedders duplicate sandbox and TLS substrates
 DECIDE vrb_isa_discriminator_and_signature_trailer=explicit_isa_enum_ed25519_trailer_disjoint_soa_neutral_uri because downstream module hosts cannot safely execute opaque bytecode payloads or honor a capability-signed flag lacking signer metadata, and columnar UI decoders must reject overlapping `col_offsets`; `v1.4` freezes `VRB2` with an explicit `target_isa` enum (`wasm32_mvp_simd`, `native_aot_arm64`, `native_aot_x86_64`, `vurohir_bc`), mandatory Ed25519 signature + static `effect(...)` attestation trailer when capability-signed, pairwise-disjoint 64B-aligned `VUROSOA1` 9-column dirty-patch verification, `application/vnd.vuro.vrb` / `application/vuro` MIME + `Vary: Accept` profile, and a product-agnostic configurable `host_launch_uri_template` (e.g. `web+vrb://`) for online adaptation tooling; else unilateral downstream wire forks
 DECIDE empirical_loc_wave6_wave7_audit=calibrate_and_split_before_wave6_claim because `blueprint_stack.json` currently defaults to legacy `cap_only` budgeting while Wave-5 actuals in `verify/waves/wave5_receipt.json` average 3,445 LOC per single-responsibility crate (24,114 LOC / 7 crates) and open Wave 6-7 items (`PLT-021`, `PLT-023`, `MIG-006..010`) bundle broad multi-subsystem scopes under `loc<4800`; `M-013` calibrates `est_loc` + `estimate_basis` and splits any `>4,800`-LOC monolith prior to enabling `budget_enforcement: "empirical"`; else paper-budget overrun during execution
+DECIDE v33_d1_unified_v15_kernel_first=one_pipeline_18kw_v15_pre_reserving_v20_slots because live `b3ehive v3.3` well-v1 hostile review caught disconnected `vuro_v14_core` (`parser.rs` `skip_until`), line-hash `VMOD` `.vrb`, `{ return seed; }` `MIG-010` stubs, and Rust-as-Vuro `MIG-008` kernels; `vuro` locks ONE unified `frontend -> VuroHIR -> {Wasm32, WGSL, C11, PTX}` compiler delivering a cohesive `18`-keyword `v1.5` Verified Kernel & Safe-Sandbox Core (bidirectional local type inference, contextual literals, built-in `Table<T>::with_capacity`, flat structs Auto-SoA, flat ADTs, monomorphized generics `max_depth=16`, lambda-lifted non-escaping closures, decidable `O(V*E)` `<15 ms` linear-interval `pre` checker with `checked_at_runtime` fallback, and pure-array `@shader` WGSL + Auto-SoA/Warp-Reduce PTX), while pre-reserving unified `VuroHIR` slots + 4 Lean 4 Anti-Cartesian Exclusion Laws (`Table<T> x recursive ADT`, `lease x await`, `@shader x {io,async,heap}`, `SharedSlice x non-atomic`) so future `v2.0` (`async/await`, traits, dynamic stdlib) layers cleanly without dialect forks; else hollow prototype museum or 0.1x bloodbath against Rust/Go/TS
+DECIDE v33_d2_ring0_ring1_dependency_split=zero_dep_core_tcb_plus_audited_ring1_iron because dogmatic repo-wide `0 external crates` forced hand-rolled non-RFC-8446 `tls13_stream.rs` (`0` X.509 validation), incomplete hand-rolled TS parsing, and 112B stub Wasm; Ring-0 (`frontend`, `hir`, `c11_backend`, `wasm_backend`, `wgsl_backend`, `ptx_backend`, `runtime_mem`, `hardening`, `host_abi_v2`, `os_sandbox`) stays strictly `0` external crates, while Ring-1 permits SPDX-gated Apache-2.0/MIT/BSD production iron (`0` GPL/AGPL: `rustls + aws-lc-rs/ring + rustls-native-certs`, `oxc_parser`, `wasmtime/wasmi`) and demotes MLIR out of core requirements; else un-auditable security surface
+DECIDE v33_d3_open_platform_independence=100pct_standalone_apache2_open_vrb because gating any `.vuro`/`.vrb` feature behind a closed proprietary runtime recreates the Dartium/Flash death spiral; Apache-2.0 `weiyangzen/vuro` delivers 100% of its value on standard Node/Bun (`.node`), Chrome/Safari/Firefox (`.wasm` + `.wgsl` + `.d.ts`), Linux/macOS/Windows CLI & Edge FaaS, and CUDA/WebGPU, with `.vrb` repositioned as an open OCI-style signed `\0asm\x01\x00\x00\x00` / native capability envelope executable in standard `wasmtime` / Node / Browser runtimes; else ecosystem boycott
+DECIDE v33_d5_real_verify_ir_and_mutation_gate=alive2_style_opt_in_tv_plus_20of20_mutation_kill because `tv_witness.rs:83-168` hardcoded 4 integer `BodyRow` rows and fabricated Perceus ops (`19/19 TV_PASS` verification theater); `v3.3` separates Lean 4 TCB + algebraic pass proofs from real opt-in per-program `vuro build --verify-ir` (`@verify(tv)` using Lean 4 `bv_decide`/SMT over real lowered user HIR, reporting `verified_fns/total_fns` and tagging non-verifiable `@fast_math` float fragments `SKIPPED`), paired with `10,000+` 4-way cross-backend differential fuzzing (`C11 == Wasm32 == WGSL == RefEval`, plus `PTX == RefEval`) and a mandatory `20/20` Compiler Mutation-Kill Gate; else fatal HN/PL-community backlash
+DECIDE v33_honest_twotier_build_and_phased_waves=zero_llvm_c1_vs_cc_o3_c2_and_waves_abc because claiming `Zero-LLVM <100ms` alongside `clang -O3` Rust parity is contradictory, and dumping all 5 Hero proofs into one headline triggers skepticism; Tier C1 is genuinely Zero-LLVM (`<50 ms` pure-Rust `Wasm32`/`WGSL` + dev C11 `-O0/-O1`), Tier C2 explicitly credits host `cc`/`clang`/`gcc -O3` (`~200-600 ms`), Hero 2 equalizes Class A in-process (`PSS+RSS+VSZ`, Tier S1 untrusted `.vuro` compiled by trusted `vuroc` vs Tier S2 untrusted `.vrb` in `wasmtime`) against Class B OS/container, Hero 1 includes stripped `no_std` Rust + Zig, Hero 4 reports full E2E FFI curves alongside real production RFC 5322/MIME + zero-XSS HTML sanitizer dogfooding, and launches sequence strictly as Wave A (Hero 1+2 + Where Vuro Loses) -> Wave B (Hero 5 + `VuroEval-50` 4-LLM symmetric `pass@3`) -> Wave C (Hero 3+4 + general Auto-SoA/Warp-Reduce PTX vs CUDA C++); else self-inflicted credibility collapse
 ```
+
+## Major `v3.3` Constitutional Revision Matrix (`keep` vs `quarantine/rebuild` — Preserving `59 [x]` Immutability)
+
+| Subsystem | Prior Status (`59 [x]`) | `v3.3` Disposition | Mandatory Non-Regression / Replacement Oracle |
+|---|---|---|---|
+| **Wave 1–4 `v1.2` Compiler Core (`frontend`, `hir`, `c11_backend`, `wasm_backend`)** | `[x]` Real | **`KEEP & EVOLVE`** (`PLT-027..029`) | Unified in-place into `v1.5` 18-keyword compiler; zero dialect forks |
+| **Lean 4 TCB (`VuroFormal`, `VuroModel`) + `89/89` MBT + `os_sandbox` + `host_abi_v2`** | `[x]` Real | **`KEEP`** (Ring-0 `0` deps) | Non-regression TCB + 4 new Anti-Cartesian Exclusion theorems |
+| **Disconnected `vuro_v14_core`, `VMOD` line-hash `debug_hmr.rs`, `{ return seed; }` `apps_12.rs`, Rust-as-Vuro `MIG-008`, 112B stub `wasm_bundle.rs`, comment-only `partition.rs`** | `[x]` Hollow / Mock | **`QUARANTINE & REBUILD`** (`M-014`, `PLT-027..032`, `CIO-008`, `MIG-011..014`) | Transparent Release Erratum on `v1.4.0`/`v2.0.0`; replaced by out-of-process `.vuro`-compiled execution oracles (`0` Rust-as-Vuro) |
+| **Tautological 4-int `tv_witness.rs` (`19/19 TV_PASS`)** | `[x]` Tautological | **`QUARANTINE & REBUILD`** (`PLT-030`) | Real Alive2-style `--verify-ir` (`@verify(tv)`) + mandatory `20/20` Compiler Mutation-Kill Gate |
+| **Hand-rolled `tls13_stream.rs` (`0` X.509 validation)** | `[x]` Incomplete | **`REPLACE WITH RING-1`** (`PLT-031`) | Audited `rustls + aws-lc-rs/ring + rustls-native-certs` verified against live HTTPS + canonical `HitlSignedReceipt@0.3.0` (`es256_se | ed25519`) |
+| **Hardcoded PTX templates `KernelKind::FusedStencilVSearch` / `BlockPartialReduce`** | `[x]` Template Hack | **`QUARANTINE & REBUILD`** (`PLT-033`, `GPU-005..006`) | 100% general pure-array WGSL (`Wave A`) + Auto-SoA/Warp-Reduce PTX (`Wave C`, `0` benchmark templates) |
+| **TC39 36-case toy Test262 & required MLIR-20 dependency** | `[x]` Overreach | **`DROP FROM v1.5 CORE`** (`MIG-011`, `PLT-029`) | Replaced by `10,000+` 4-way differential fuzzing (`C11 == Wasm32 == WGSL == RefEval`); MLIR demoted to optional Linux plugin |
 
 ## Open-Seam `v1.3–v2.0` Release & Conformance Summary (`b3ehive v3.2` `empirical`)
 
@@ -195,3 +212,47 @@ DECIDE empirical_loc_wave6_wave7_audit=calibrate_and_split_before_wave6_claim be
   - est_loc: 650
   - estimate_basis: scaled from measured wave closure M-003..M-007 actuals (386-634 LOC across sovereign receipt JSON + StackCert.lean + gate script)
   - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
+
+- [ ] [M-014] `v3.3` Truth Reset, Transparent Release Erratum, Hollow-Prototype Quarantine & Ring-0/Ring-1 SPDX Policy Freeze (publish transparent erratum/deprecation notice on premature `v1.4.0`/`v2.0.0` tags without silent history rewriting; archive/quarantine disconnected `vuro_v14_core`, `VMOD` line-hash `debug_hmr.rs`, `{ return seed; }` `apps_12.rs`, Rust-as-Vuro `MIG-008`, 112B stub `wasm_bundle.rs`, hardcoded `FusedStencilVSearch` PTX template, and hardcoded 4-int `tv_witness.rs`; codify Ring-0 zero-dep vs Ring-1 Apache-2.0/MIT/BSD SPDX gate; freeze canonical Apache-2.0/CC0 `vuro:hitl-signed-receipt@0.3.0` (`es256-se | ed25519`) WIT alongside frozen `@0.2.0`; realign `README*.md` to verified disk reality with zero proprietary back-references)
+  - layer: L15
+  - depends_on: [M-001]
+  - owned_paths: docs/RELEASE_ERRATUM_V14_V20.md, docs/open_seams/ring0_ring1_policy_v33.json, docs/open_seams/wit_v0_3_parity.json, verify/gates/M-014.sh
+  - oracle: verify/gates/M-014.sh
+  - tier: T2
+  - budget: loc<2200
+  - est_loc: 1450
+  - estimate_basis: release erratum & quarantine registry 450 LOC + Ring-0/Ring-1 SPDX gate JSON & auditor 500 LOC + canonical HitlSignedReceipt@0.3.0 WIT + golden vectors 500 LOC
+  - canon: [C-ZIG, C-TB, C-MVS]
+
+- [ ] [M-015] Wave A Public Launch Closure (`vurolang.com` Show HN Release): certify Unified `Vuro v1.5` Compiler (`PLT-027..029`, `PLT-033`), Real Alive2-Style `--verify-ir` + `20/20` Mutation Gate (`PLT-030`), Ring-1 `rustls` + `wasmtime` + `@0.3.0` WIT (`PLT-031`), `10,000+` 4-Way Cross-Backend Differential Fuzzer (`MIG-011`: `C11 == Wasm32 == WGSL == RefEval`, `>=85%` `llvm-cov`, `>=10M` `libFuzzer`), Hero 1 Live `<1.5 MiB` Browser Compiler `7 KB` Wasm + WebGPU Canvas (`MIG-012` vs stripped `no_std` Rust/Zig/MoonBit/TypedArray JS), Hero 2 Equalized Class A/B 100-Sandbox PSS+RSS+VSZ Race + Red-Team (`CIO-007`), Headless WebGPU Parity (`GPU-005`), upfront "Where Vuro Loses" table, and 1-command `repro_all_v33.sh`
+  - layer: L17
+  - depends_on: [cio#CIO-007, gpu#GPU-005, mig#MIG-011, mig#MIG-012]
+  - owned_paths: verify/waves/wave_a_v15_receipt.json, verify/gates/M-015.sh
+  - oracle: verify/gates/M-015.sh
+  - tier: T3
+  - budget: loc<2200
+  - est_loc: 1200
+  - estimate_basis: Wave A receipt schema + anti-gaming benchmark/mutation/coverage aggregator 750 LOC + M-015.sh end-to-end release gate 450 LOC
+  - canon: [C-V8, C-ZIG, C-TB, C-SOA, C-KOKA]
+
+- [ ] [M-016] Wave B Public Launch Closure (Vibe-Coder & Multi-LLM Proof): certify live 4-frontier-model `VuroEval-50` (`MIG-013`: Claude, GPT, Gemini, DeepSeek x Vuro/TS/Rust/Zig x symmetric `pass@3` compiler feedback with raw JSONL transcripts committed openly), Hero 5 `<15 ms` compile-time 4-bug-class catch showcase (`tsc --strict`/ESLint/Deno counterexamples), and `<4 KB` `vurolang.com/llms.txt`
+  - layer: L18
+  - depends_on: [M-015, mig#MIG-013]
+  - owned_paths: verify/waves/wave_b_vuroeval50_receipt.json, verify/gates/M-016.sh
+  - oracle: verify/gates/M-016.sh
+  - tier: T3
+  - budget: loc<1800
+  - est_loc: 950
+  - estimate_basis: Wave B VuroEval-50 transcript digest verifier + Hero 5 artifact audit 550 LOC + M-016.sh gate 400 LOC
+  - canon: [C-ZIG, C-KOKA, C-TB]
+
+- [ ] [M-017] Wave C Production & Heterogeneous GPU Launch Closure + Final `78/78` `b3elean` StackCert: certify Hero 3 + Hero 4 (`CIO-008`: zero-`node-gyp` 1-file 4-target + 5 real-world 100%-`.vuro` OSS JS/TS hotspots including production RFC 5322/MIME & zero-XSS HTML email sanitizer `.node` kernel with full FFI & zero-copy curves), honest profiling-driven `vuro profile` + `oxc_parser` `vuro adapt` (`MIG-014`), 100% general Auto-SoA/Warp-Reduce `VuroHIR -> PTX` vs CUDA C++ on RTX 3090 (`GPU-006`, `0` hardcoded templates, full H2D+kernel+D2H break-even curves), updated `README*.md`, and `78/78` kernel-verified `b3elean` stack certification
+  - layer: L18
+  - depends_on: [M-009, M-016, cio#CIO-008, gpu#GPU-006, mig#MIG-014]
+  - owned_paths: verify/waves/wave_c_prod_gpu_receipt.json, verify/waves/v3_3_stack_cert_report.md, verify/gates/M-017.sh
+  - oracle: verify/gates/M-017.sh
+  - tier: T3
+  - budget: loc<2000
+  - est_loc: 1150
+  - estimate_basis: Wave C production/GPU receipt verifier + zero-proprietary audit + StackCert regeneration 700 LOC + M-017.sh final gate 450 LOC
+  - canon: [C-V8, C-ZIG, C-MVS, C-KOKA, C-SOA, C-TB]

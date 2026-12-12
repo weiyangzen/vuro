@@ -1,9 +1,9 @@
 # 01_Platform — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: 874f9f8283a53029`).
+> **READ-ONLY PROJECTION** generated from `docs/01_Platform_Blueprint.md` (`blueprint_id: plt`, `sha256: 15aa415bf2dcc27a`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **26** | Accepted `[x]`: **26** | Submitted `[_]`: **0** | Open `[ ]`: **0** | Total Est LOC: **89,220**
+- Items: **33** | Accepted `[x]`: **26** | Submitted `[_]`: **0** | Open `[ ]`: **7** | Total Est LOC: **114,020**
 
 | Layer | Mark | ID | Title | Est / Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -17,6 +17,13 @@
 | `L11` | `[x]` | `PLT-023` | Build Single-Source Batch W3C/WHATWG `WebIDL -> VuroWebABI v1` Spec Compiler (declarative codegen across DOM/Events, CSSOM, Canvas2D, WebGPU, Fetch/Streams/WebSocket/WebTransport, IndexedDB/OPFS, WebCrypto, WebAudio, Clipboard — eliminating `O(N)` hand-written bindings; split from `VuroUI` protocol `PLT-026` under `b3ehive v3.2` empirical budgeting) | `3,500 / loc<4500` | `[top#M-007, PLT-015, PLT-018, PLT-021]` | `verify/gates/PLT-023.sh` |
 | `L11` | `[x]` | `PLT-026` | Build Columnar `VuroUI` Dirty-Patch Scene Protocol (`VUROSOA1` 64B-aligned 9-column binary codec with strict pairwise-disjoint `col_offsets` and finite-float validation, atomic `"VLS2"` zero-copy lease framing, and reactive `Signal<T>` diff packing aligning with `top#M-012` — split from `PLT-023`) | `2,850 / loc<4000` | `[top#M-007, PLT-015, PLT-021]` | `verify/gates/PLT-026.sh` |
 | `L13` | `[x]` | `PLT-024` | Build Sovereign Capability-Signed `VuroRegistry` Protocol & `--pure-sovereign` Zero-JS/Zero-NPM Toolchain (`Vuro v2.0`: content-addressed Merkle package registry with mandatory static `effect` attestations + full-stack native/WebGPU/`.vrb` build mode emitting `0` bytes `.js`, `0` `package.json`, `0` `node_modules`) | `3,850 / loc<4800` | `[top#M-008, PLT-017, PLT-021, PLT-022, PLT-023, PLT-025, PLT-026]` | `verify/gates/PLT-024.sh` |
+| `L15` | `[ ]` | `PLT-027` | Unified `Vuro v1.5` Frontend & Typed `VuroHIR` Core (`Ring-0`, `0` External Crates): evolve ONE unified parser/typechecker/HIR (`18` exact keywords: `module/extern/struct/enum/fn/let/mut/inout/if/else/for/in/while/match/return/lease/effect/pre`), bidirectional local type inference & contextual numeric literals, built-in monomorphized `Table<T>::with_capacity` / `Pool<T>` / `Slice<T>` / `Buffer<u8>` / `SharedSlice<T>` (retiring per-struct `extern host fn vuro_table_new_*`), recursive flat-struct Auto-SoA flattening, simple flat ADTs + exhaustive `match` (rejecting recursive ADTs in `Table<T>` in favor of `Handle<T>`), monomorphized generics (`max_depth=16`), lambda-lifted non-escaping closures, built-in associative `reduce_sum`/`reduce_max` primitives, `effect(pure | io)`, lexical `lease(buf)`, plus 4 Lean 4 Anti-Cartesian Exclusion Laws pre-reserving unified `v2.0` (`async/await`, traits) slots cleanly | `4,100 / loc<4800` | `[top#M-014]` | `verify/gates/PLT-027.sh` |
+| `L15` | `[ ]` | `PLT-028` | Decidable `<15 ms` Linear-Interval Static Contract Checker & Structured JSON `fix_hint` Engine (`Ring-0`, `0` External Crates): `O(V*E)` interval/difference-logic abstract interpretation proving linear slice/loop bounds (`i + 1 <= len`), non-zero divisors, lexical `lease(buf)` non-aliasing (banning `detach`/`resize` inside `lease`), atomic-only `SharedSlice<T>` writes, and transitive `effect(pure)` at compile time in `<15 ms`; explicitly emits `checked_at_runtime` fallback guards + structured JSON diagnostics outside the decidable fragment unless `@verify(static_only)` is requested | `3,150 / loc<3800` | `[PLT-027]` | `verify/gates/PLT-028.sh` |
+| `L16` | `[ ]` | `PLT-029` | Unified Two-Tier Codegen Backends (`Tier C1` Zero-LLVM Pure-Rust `Wasm32` & `Tier C2` ISO C11 + Zero-`node-gyp` N-API Linker) & Real Executable `\0asm` `VRB2` Envelope (`Ring-0`, `0` External Crates): lower all `v1.5` unified HIR features cleanly to (a) genuinely Zero-LLVM `<50 ms` dead-stripped `\0asm\x01\x00\x00\x00` (`<= 10 KB` on core kernels) + `.d.ts`, (b) ISO C11 dev (`-O0/-O1`) & release (`cc -O3` honestly credited) native binaries + inline-300-line-header zero-`node-gyp` N-API v8 `.node` (`-undefined dynamic_lookup` / `--allow-shlib-undefined` / `node_api.def`), and (c) real executable `\0asm` `VRB2` envelopes verified by live Wasm instantiation (permanently retiring fake `b"VMOD"` SHA-256 line-hash packer) | `4,250 / loc<4800` | `[PLT-028]` | `verify/gates/PLT-029.sh` |
+| `L16` | `[ ]` | `PLT-033` | Ring-0 Pure-Rust General `VuroHIR -> WebGPU WGSL` Backend (`0` External Crates, `<50 ms` Zero-LLVM): lower general `@shader(workgroup = N)` `v1.5` pure-array `Table<T>`/`Slice<T>` element-wise transforms and built-in associative workgroup reductions directly from unified HIR expressions to standard `.wgsl` (`0` hardcoded benchmark templates, reusable by browser playground, 4-way differential fuzzer, and GPU leaf) | `2,800 / loc<3600` | `[PLT-028]` | `verify/gates/PLT-033.sh` |
+| `L16` | `[ ]` | `PLT-030` | Real Alive2-Style Opt-In Per-Program Translation Validation (`vuro build --verify-ir` / `@verify(tv)`) + Mandatory `20/20` Compiler Mutation-Kill Gate (`D5=B`): retire tautological hardcoded 4-int `tv_witness.rs` permanently; extract real lowered pre/post user HIR ASTs into a Lean 4 `bv_decide` / SMT equivalence checker proving optimization pass soundness over exact integer/SoA/bounded-loop fragments (emitting machine-verifiable certificate + honest `verified_fns/total_fns` and explicitly tagging non-verifiable `@fast_math` float fragments `SKIPPED`), gated by a mandatory 20-bug Compiler Mutation Suite (injecting 20 real miscompilation bugs across `hir`/`c11`/`wasm`/`wgsl` MUST fail `20/20`) | `4,200 / loc<4800` | `[PLT-029, PLT-033]` | `verify/gates/PLT-030.sh` |
+| `L16` | `[ ]` | `PLT-031` | Ring-1 Audited Production TLS/Crypto (`rustls`), Real `wasmtime` Tier-S2 `.vrb` Sandbox & `HitlSignedReceipt@0.3.0` (`es256-se | ed25519`) Conformance Library: retire hand-rolled non-RFC-8446 `tls13_stream.rs` (`0` X.509 validation) in favor of audited Apache-2.0/MIT `rustls + aws-lc-rs/ring + rustls-native-certs` verified against live HTTPS endpoints; bind real `wasmtime` AOT no-JIT for Tier-S2 untrusted remote `.vrb` (`\0asm`) execution; implement & golden-test `vuro:hitl-signed-receipt@0.3.0` verifying both low-S NIST P-256 (`es256-se`) and canonical RFC 8032 `ed25519` (`0` symmetric MAC, `0` GPL/AGPL SPDX gate) | `3,450 / loc<4200` | `[PLT-029]` | `verify/gates/PLT-031.sh` |
+| `L16` | `[ ]` | `PLT-032` | 1-Command CLI Distribution (`curl`/`brew`/`npx @vurolang/cli`, `<8 MiB`) & Real `<1.5 MiB` Compiler-in-Browser Wasm Build (`vuro-web-compiler`): compile unified `vuro_v15_unified` + `linear_contract_checker` + `vuro_v15_codegen` (`wasm32`) + `wgsl_backend` to `wasm32-unknown-unknown` (`<1.5 MiB` gzipped) for client-side zero-upload compilation on `vurolang.com`, retiring the 112-byte 3-export stub Wasm bundle permanently | `2,850 / loc<3600` | `[PLT-029, PLT-033]` | `verify/gates/PLT-032.sh` |
 | `L2` | `[x]` | `PLT-005` | Build 32-thread parallel Rust frontend (acyclic module DAG, zero-sugar parser, MVS/type/effect/contract checker, JSON fix-hints) | `4,492 / loc<5000` | `[PLT-002]` | `verify/gates/PLT-005.sh` |
 | `L2` | `[x]` | `PLT-006` | Build `VuroHIR` semantic optimizer (Deforestation loop fusion, auto-SoA layout transform, Perceus reuse insertion, `pure` dependency graph) | `3,810 / loc<5000` | `[PLT-004, PLT-005]` | `verify/gates/PLT-006.sh` |
 | `L3` | `[x]` | `PLT-007` | Build decoupled typed textual MLIR emitter + 9950X3D2 parallel `mlir-opt`/LLVM driver (`-O0` Dev fast path & `-O3/ThinLTO/PGO` Release) | `3,652 / loc<4500` | `[PLT-006]` | `verify/gates/PLT-007.sh` |
@@ -62,6 +69,13 @@ flowchart LR
     PLT_023["PLT-023 [x]"]
     PLT_026["PLT-026 [x]"]
     PLT_024["PLT-024 [x]"]
+    PLT_027["PLT-027 [ ]"]
+    PLT_028["PLT-028 [ ]"]
+    PLT_029["PLT-029 [ ]"]
+    PLT_033["PLT-033 [ ]"]
+    PLT_030["PLT-030 [ ]"]
+    PLT_031["PLT-031 [ ]"]
+    PLT_032["PLT-032 [ ]"]
     PLT_001 --> PLT_003
     PLT_002 --> PLT_004
     PLT_003 --> PLT_004
@@ -120,4 +134,12 @@ flowchart LR
     PLT_023 --> PLT_024
     PLT_025 --> PLT_024
     PLT_026 --> PLT_024
+    PLT_027 --> PLT_028
+    PLT_028 --> PLT_029
+    PLT_028 --> PLT_033
+    PLT_029 --> PLT_030
+    PLT_033 --> PLT_030
+    PLT_029 --> PLT_031
+    PLT_029 --> PLT_032
+    PLT_033 --> PLT_032
 ```

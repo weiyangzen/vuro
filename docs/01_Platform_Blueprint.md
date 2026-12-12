@@ -325,3 +325,87 @@ budget_enforcement: empirical
   - estimate_basis: anchored to platform/soa_store (4,218 LOC) and platform/dev_compat_pack (3,867 LOC): Merkle registry protocol/signing 1,650 + --pure-sovereign build linker/verifier 1,500 + tests/gate 700
   - capability: vuro_sovereign_registry_zero_npm_toolchain
   - canon: [C-ZIG, C-MVS, C-KOKA]
+
+- [ ] [PLT-027] Unified `Vuro v1.5` Frontend & Typed `VuroHIR` Core (`Ring-0`, `0` External Crates): evolve ONE unified parser/typechecker/HIR (`18` exact keywords: `module/extern/struct/enum/fn/let/mut/inout/if/else/for/in/while/match/return/lease/effect/pre`), bidirectional local type inference & contextual numeric literals, built-in monomorphized `Table<T>::with_capacity` / `Pool<T>` / `Slice<T>` / `Buffer<u8>` / `SharedSlice<T>` (retiring per-struct `extern host fn vuro_table_new_*`), recursive flat-struct Auto-SoA flattening, simple flat ADTs + exhaustive `match` (rejecting recursive ADTs in `Table<T>` in favor of `Handle<T>`), monomorphized generics (`max_depth=16`), lambda-lifted non-escaping closures, built-in associative `reduce_sum`/`reduce_max` primitives, `effect(pure | io)`, lexical `lease(buf)`, plus 4 Lean 4 Anti-Cartesian Exclusion Laws pre-reserving unified `v2.0` (`async/await`, traits) slots cleanly
+  - layer: L15
+  - depends_on: [top#M-014]
+  - owned_paths: platform/vuro_v15_unified/, formal/V15Specs/AntiCartesianV15.lean, verify/gates/PLT-027.sh
+  - oracle: verify/gates/PLT-027.sh
+  - tier: T2
+  - budget: loc<4800
+  - est_loc: 4100
+  - estimate_basis: anchored to platform/frontend (3,887 LOC) + platform/hir (3,310 LOC): unified v1.5 parser/type-inferencer 1,700 + HIR monomorphizer/closure-lifter/flat-SoA/ADT lowering 1,550 + 4 Lean 4 anti-Cartesian theorems & adversarial tests 850
+  - capability: vuro_v15_unified_frontend_hir
+  - canon: [C-ZIG, C-MVS, C-KOKA, C-SOA]
+
+- [ ] [PLT-028] Decidable `<15 ms` Linear-Interval Static Contract Checker & Structured JSON `fix_hint` Engine (`Ring-0`, `0` External Crates): `O(V*E)` interval/difference-logic abstract interpretation proving linear slice/loop bounds (`i + 1 <= len`), non-zero divisors, lexical `lease(buf)` non-aliasing (banning `detach`/`resize` inside `lease`), atomic-only `SharedSlice<T>` writes, and transitive `effect(pure)` at compile time in `<15 ms`; explicitly emits `checked_at_runtime` fallback guards + structured JSON diagnostics outside the decidable fragment unless `@verify(static_only)` is requested
+  - layer: L15
+  - depends_on: [PLT-027]
+  - owned_paths: platform/linear_contract_checker/, verify/gates/PLT-028.sh
+  - oracle: verify/gates/PLT-028.sh
+  - tier: T2
+  - budget: loc<3800
+  - est_loc: 3150
+  - estimate_basis: anchored to platform/dev_compat_pack (3,658 LOC): interval/difference-logic abstract domain 1,350 + lease/SharedSlice/effect static analyzers 950 + structured JSON fix_hint diagnostics & <15ms regression suite 850
+  - capability: vuro_v15_decidable_linear_checker
+  - canon: [C-KOKA, C-TB, C-ZIG]
+
+- [ ] [PLT-029] Unified Two-Tier Codegen Backends (`Tier C1` Zero-LLVM Pure-Rust `Wasm32` & `Tier C2` ISO C11 + Zero-`node-gyp` N-API Linker) & Real Executable `\0asm` `VRB2` Envelope (`Ring-0`, `0` External Crates): lower all `v1.5` unified HIR features cleanly to (a) genuinely Zero-LLVM `<50 ms` dead-stripped `\0asm\x01\x00\x00\x00` (`<= 10 KB` on core kernels) + `.d.ts`, (b) ISO C11 dev (`-O0/-O1`) & release (`cc -O3` honestly credited) native binaries + inline-300-line-header zero-`node-gyp` N-API v8 `.node` (`-undefined dynamic_lookup` / `--allow-shlib-undefined` / `node_api.def`), and (c) real executable `\0asm` `VRB2` envelopes verified by live Wasm instantiation (permanently retiring fake `b"VMOD"` SHA-256 line-hash packer)
+  - layer: L16
+  - depends_on: [PLT-028]
+  - owned_paths: platform/vuro_v15_codegen/, verify/gates/PLT-029.sh
+  - oracle: verify/gates/PLT-029.sh
+  - tier: T3
+  - budget: loc<4800
+  - est_loc: 4250
+  - estimate_basis: anchored to platform/c11_backend (2,600 LOC) + targets/migrate/wasm_backend (2,100 LOC): unified HIR->Wasm32 emitter 1,550 + unified HIR->C11 + inline N-API v8 linker 1,500 + real \0asm VRB2 packer & out-of-process execution gate 1,200
+  - capability: vuro_v15_twotier_wasm_c11_vrb2
+  - canon: [C-ZIG, C-V8, C-SOA]
+
+- [ ] [PLT-033] Ring-0 Pure-Rust General `VuroHIR -> WebGPU WGSL` Backend (`0` External Crates, `<50 ms` Zero-LLVM): lower general `@shader(workgroup = N)` `v1.5` pure-array `Table<T>`/`Slice<T>` element-wise transforms and built-in associative workgroup reductions directly from unified HIR expressions to standard `.wgsl` (`0` hardcoded benchmark templates, reusable by browser playground, 4-way differential fuzzer, and GPU leaf)
+  - layer: L16
+  - depends_on: [PLT-028]
+  - owned_paths: platform/wgsl_backend/, verify/gates/PLT-033.sh
+  - oracle: verify/gates/PLT-033.sh
+  - tier: T2
+  - budget: loc<3600
+  - est_loc: 2800
+  - estimate_basis: anchored to targets/parallel_gpu/shader_dogfood/src/emit_wgsl.rs (510 LOC) expanded to full general v1.5 HIR expression + workgroup reduction lowering 1,950 LOC + WGSL validator tests & gate 850 LOC
+  - capability: vuro_v15_general_wgsl_backend
+  - canon: [C-SOA, C-ZIG]
+
+- [ ] [PLT-030] Real Alive2-Style Opt-In Per-Program Translation Validation (`vuro build --verify-ir` / `@verify(tv)`) + Mandatory `20/20` Compiler Mutation-Kill Gate (`D5=B`): retire tautological hardcoded 4-int `tv_witness.rs` permanently; extract real lowered pre/post user HIR ASTs into a Lean 4 `bv_decide` / SMT equivalence checker proving optimization pass soundness over exact integer/SoA/bounded-loop fragments (emitting machine-verifiable certificate + honest `verified_fns/total_fns` and explicitly tagging non-verifiable `@fast_math` float fragments `SKIPPED`), gated by a mandatory 20-bug Compiler Mutation Suite (injecting 20 real miscompilation bugs across `hir`/`c11`/`wasm`/`wgsl` MUST fail `20/20`)
+  - layer: L16
+  - depends_on: [PLT-029, PLT-033]
+  - owned_paths: platform/verify_ir_tv/, formal/V15Specs/VerifyIrV15.lean, verify/gates/PLT-030.sh
+  - oracle: verify/gates/PLT-030.sh
+  - tier: T3
+  - budget: loc<4800
+  - est_loc: 4200
+  - estimate_basis: anchored to formal/Proofs/VuroHirTV (2,100 LOC) + platform/hir (3,310 LOC): real pre/post HIR witness extractor 1,300 + Lean 4 bv_decide / SMT solver bridge & honest fragment classifier 1,450 + 20-bug mutation-kill test harness & gate 1,450
+  - capability: vuro_v15_real_verify_ir_mutation_gate
+  - canon: [C-KOKA, C-TB, C-SOA]
+
+- [ ] [PLT-031] Ring-1 Audited Production TLS/Crypto (`rustls`), Real `wasmtime` Tier-S2 `.vrb` Sandbox & `HitlSignedReceipt@0.3.0` (`es256-se | ed25519`) Conformance Library: retire hand-rolled non-RFC-8446 `tls13_stream.rs` (`0` X.509 validation) in favor of audited Apache-2.0/MIT `rustls + aws-lc-rs/ring + rustls-native-certs` verified against live HTTPS endpoints; bind real `wasmtime` AOT no-JIT for Tier-S2 untrusted remote `.vrb` (`\0asm`) execution; implement & golden-test `vuro:hitl-signed-receipt@0.3.0` verifying both low-S NIST P-256 (`es256-se`) and canonical RFC 8032 `ed25519` (`0` symmetric MAC, `0` GPL/AGPL SPDX gate)
+  - layer: L16
+  - depends_on: [PLT-029]
+  - owned_paths: platform/ring1_net_wasm_hitl/, verify/gates/PLT-031.sh
+  - oracle: verify/gates/PLT-031.sh
+  - tier: T3
+  - budget: loc<4200
+  - est_loc: 3450
+  - estimate_basis: anchored to platform/async_net_tls (3,689 LOC) + platform/open_idls (2,276 LOC): rustls live-HTTPS + SSRF pinned dialer 1,100 + wasmtime AOT fuel/mem Tier-S2 host 1,150 + HitlSignedReceipt@0.3.0 es256-se/ed25519 codec/vectors & SPDX gate 1,200
+  - capability: vuro_v15_ring1_rustls_wasmtime_wit03
+  - canon: [C-TB, C-ZIG]
+
+- [ ] [PLT-032] 1-Command CLI Distribution (`curl`/`brew`/`npx @vurolang/cli`, `<8 MiB`) & Real `<1.5 MiB` Compiler-in-Browser Wasm Build (`vuro-web-compiler`): compile unified `vuro_v15_unified` + `linear_contract_checker` + `vuro_v15_codegen` (`wasm32`) + `wgsl_backend` to `wasm32-unknown-unknown` (`<1.5 MiB` gzipped) for client-side zero-upload compilation on `vurolang.com`, retiring the 112-byte 3-export stub Wasm bundle permanently
+  - layer: L16
+  - depends_on: [PLT-029, PLT-033]
+  - owned_paths: platform/vuro_cli_web_compiler/, verify/gates/PLT-032.sh
+  - oracle: verify/gates/PLT-032.sh
+  - tier: T3
+  - budget: loc<3600
+  - est_loc: 2850
+  - estimate_basis: unified CLI subcommands (run/build/check/fmt/verify-ir/profile) 1,250 + wasm32-unknown-unknown browser compiler entrypoint & <1.5MiB size budget gate 1,000 + curl/brew/npx packaging scripts & gate 600
+  - capability: vuro_v15_browser_wasm_compiler_cli
+  - canon: [C-ZIG, C-V8]

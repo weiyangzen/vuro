@@ -1,9 +1,9 @@
 # 00_Master — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/00_Master_Blueprint.md` (`blueprint_id: top`, `sha256: 30711039d6f3dfb3`).
+> **READ-ONLY PROJECTION** generated from `docs/00_Master_Blueprint.md` (`blueprint_id: top`, `sha256: dd6256d7e8e2e236`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **13** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **0** | Total Est LOC: **13,814**
+- Items: **17** | Accepted `[x]`: **13** | Submitted `[_]`: **0** | Open `[ ]`: **4** | Total Est LOC: **18,564**
 
 | Layer | Mark | ID | Title | Est / Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -15,6 +15,10 @@
 | `L12` | `[x]` | `M-012` | Open-Seam `v1.4` `.vrb` Module Envelope, `VuroWebABI v1`, `VuroUI` Columnar Layout & Content-Negotiation Spec Freeze: lock `VRB2` binary schema with explicit `target_isa` enum (`wasm32_mvp_simd`/`native_aot_arm64`/`native_aot_x86_64`/`vurohir_bc`), mandatory Ed25519 signature + static `effect(...)` attestation trailer whenever capability-signed, SRI SHA-384 vectors, pairwise-disjoint 64B-aligned `VUROSOA1` 9-column dirty-patch vectors (explicitly rejecting overlapping `col_offsets`), `application/vnd.vuro.vrb` / `application/vuro` MIME + `Vary: Accept` negotiation profile, and product-agnostic configurable `host_launch_uri_template` (`web+vrb://`) for `MIG-009` | `2,050 / loc<2800` | `[M-010, plt#PLT-022, plt#PLT-023, plt#PLT-026]` | `verify/gates/M-012.sh` |
 | `L12` | `[x]` | `M-008` | Wave 6 General-Purpose Language, Orthogonal `6×6` Migration Matrix & Online Vibe-Coder Adaptation Closure (`Vuro v1.4`): accept open-seam `v1.3`/`v1.4`, embedder C11 ABI & empirical LOC variance bundles (`M-010`, `M-011`, `M-012`, `M-013`), zero-GC app core (`PLT-021`) + npm-evicting stdlib (`PLT-025`), hermetic zero-`postinstall` `.vrb` package system (`PLT-022`), batch `WebIDL -> VuroWebABI v1` (`PLT-023`) + columnar `VuroUI` protocol (`PLT-026`), industrial ES2024/TS 5.x frontend (`MIG-006`), 3-tier hybrid partitioner + `vuro absorb` npm evaporator (`MIG-007`), `6×6` (36-case) speedup showcase matrix + Test262 oracle (`MIG-008`), 2-tier stateless Wasm + OS-sandboxed Online Adaptation Studio (`MIG-009`), and Wave-6 `StackCert.lean` | `650 / loc<1500` | `[M-007, M-010, M-011, M-012, M-013, plt#PLT-021, plt#PLT-022, plt#PLT-023, plt#PLT-025, plt#PLT-026, mig#MIG-006, mig#MIG-007, mig#MIG-008, mig#MIG-009]` | `verify/gates/M-008.sh` |
 | `L14` | `[x]` | `M-009` | Wave 7 Post-NPM / Post-JS Sovereign Language Closure (`Vuro v2.0`): accept capability-signed zero-`postinstall` `VuroRegistry` & `--pure-sovereign` zero-JS/zero-NPM build mode (`PLT-024`), full-stack TS+NPM -> pure `.vuro` graduation pipeline across 12 sovereign reference apps (`MIG-010`), and 59/59 `StackCert.lean` | `650 / loc<1500` | `[M-008, plt#PLT-024, mig#MIG-010]` | `verify/gates/M-009.sh` |
+| `L15` | `[ ]` | `M-014` | `v3.3` Truth Reset, Transparent Release Erratum, Hollow-Prototype Quarantine & Ring-0/Ring-1 SPDX Policy Freeze (publish transparent erratum/deprecation notice on premature `v1.4.0`/`v2.0.0` tags without silent history rewriting; archive/quarantine disconnected `vuro_v14_core`, `VMOD` line-hash `debug_hmr.rs`, `{ return seed; }` `apps_12.rs`, Rust-as-Vuro `MIG-008`, 112B stub `wasm_bundle.rs`, hardcoded `FusedStencilVSearch` PTX template, and hardcoded 4-int `tv_witness.rs`; codify Ring-0 zero-dep vs Ring-1 Apache-2.0/MIT/BSD SPDX gate; freeze canonical Apache-2.0/CC0 `vuro:hitl-signed-receipt@0.3.0` (`es256-se | ed25519`) WIT alongside frozen `@0.2.0`; realign `README*.md` to verified disk reality with zero proprietary back-references) | `1,450 / loc<2200` | `[M-001]` | `verify/gates/M-014.sh` |
+| `L17` | `[ ]` | `M-015` | Wave A Public Launch Closure (`vurolang.com` Show HN Release): certify Unified `Vuro v1.5` Compiler (`PLT-027..029`, `PLT-033`), Real Alive2-Style `--verify-ir` + `20/20` Mutation Gate (`PLT-030`), Ring-1 `rustls` + `wasmtime` + `@0.3.0` WIT (`PLT-031`), `10,000+` 4-Way Cross-Backend Differential Fuzzer (`MIG-011`: `C11 == Wasm32 == WGSL == RefEval`, `>=85%` `llvm-cov`, `>=10M` `libFuzzer`), Hero 1 Live `<1.5 MiB` Browser Compiler `7 KB` Wasm + WebGPU Canvas (`MIG-012` vs stripped `no_std` Rust/Zig/MoonBit/TypedArray JS), Hero 2 Equalized Class A/B 100-Sandbox PSS+RSS+VSZ Race + Red-Team (`CIO-007`), Headless WebGPU Parity (`GPU-005`), upfront "Where Vuro Loses" table, and 1-command `repro_all_v33.sh` | `1,200 / loc<2200` | `[cio#CIO-007, gpu#GPU-005, mig#MIG-011, mig#MIG-012]` | `verify/gates/M-015.sh` |
+| `L18` | `[ ]` | `M-016` | Wave B Public Launch Closure (Vibe-Coder & Multi-LLM Proof): certify live 4-frontier-model `VuroEval-50` (`MIG-013`: Claude, GPT, Gemini, DeepSeek x Vuro/TS/Rust/Zig x symmetric `pass@3` compiler feedback with raw JSONL transcripts committed openly), Hero 5 `<15 ms` compile-time 4-bug-class catch showcase (`tsc --strict`/ESLint/Deno counterexamples), and `<4 KB` `vurolang.com/llms.txt` | `950 / loc<1800` | `[M-015, mig#MIG-013]` | `verify/gates/M-016.sh` |
+| `L18` | `[ ]` | `M-017` | Wave C Production & Heterogeneous GPU Launch Closure + Final `78/78` `b3elean` StackCert: certify Hero 3 + Hero 4 (`CIO-008`: zero-`node-gyp` 1-file 4-target + 5 real-world 100%-`.vuro` OSS JS/TS hotspots including production RFC 5322/MIME & zero-XSS HTML email sanitizer `.node` kernel with full FFI & zero-copy curves), honest profiling-driven `vuro profile` + `oxc_parser` `vuro adapt` (`MIG-014`), 100% general Auto-SoA/Warp-Reduce `VuroHIR -> PTX` vs CUDA C++ on RTX 3090 (`GPU-006`, `0` hardcoded templates, full H2D+kernel+D2H break-even curves), updated `README*.md`, and `78/78` kernel-verified `b3elean` stack certification | `1,150 / loc<2000` | `[M-009, M-016, cio#CIO-008, gpu#GPU-006, mig#MIG-014]` | `verify/gates/M-017.sh` |
 | `L4` | `[x]` | `M-002` | Wave 1 Closure: accept `W1/W2/W4/W8` full-spectrum baseline beats on `sansha-249` (cold start, density, SoA/SIMD, parallel self-compile) | `172 / loc<1000` | `[M-001, plt#PLT-007, cio#CIO-003]` | `verify/gates/M-002.sh` |
 | `L4` | `[x]` | `M-003` | Wave 2 Full-Spectrum Closure: accept all 8 oracles (`W1-W8`), Lean 4 `StackCert`, and cross-OS release artifacts from `sansha-249` | `598 / loc<1500` | `[M-002, cio#CIO-004, gpu#GPU-003, mig#MIG-003]` | `verify/gates/M-003.sh` |
 | `L4` | `[x]` | `M-004` | Execute 1:1 `b3ehive learn` (`depth=why`) across 16 core V8 source files (8 subsystems) and synthesize VURO-vs-V8 gap & Lean 4 obligation matrix | `1,324 / loc<4500` | `[M-001, M-003]` | `verify/gates/M-004.sh` |
@@ -36,6 +40,10 @@ flowchart LR
     M_013["M-013 [x]"]
     M_008["M-008 [x]"]
     M_009["M-009 [x]"]
+    M_014["M-014 [ ]"]
+    M_015["M-015 [ ]"]
+    M_016["M-016 [ ]"]
+    M_017["M-017 [ ]"]
     M_001 --> M_002
     M_002 --> M_003
     M_001 --> M_004
@@ -53,4 +61,8 @@ flowchart LR
     M_012 --> M_008
     M_013 --> M_008
     M_008 --> M_009
+    M_001 --> M_014
+    M_015 --> M_016
+    M_009 --> M_017
+    M_016 --> M_017
 ```

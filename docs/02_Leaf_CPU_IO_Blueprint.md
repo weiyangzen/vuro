@@ -84,3 +84,27 @@ budget_enforcement: empirical
   - est_loc: 3941
   - estimate_basis: measured disk LOC across 16 files: targets/cpu_io/edge_runner/ + napi_plug/vuro_src/ + verify/gates/CIO-006.sh
   - canon: [C-V8, C-ZIG, C-TB]
+
+- [ ] [CIO-007] Hero 2 (`Wave A`) — Equalized 100-Sandbox Isolation Race (Class A In-Process PSS+RSS+VSZ vs Class B OS/Container) & Live Red-Team Suite: benchmark 100 live isolated tenants with strictly separated isolation classes — Class A comparing Tier S1 (untrusted `.vuro` tenant source compiled by trusted `vuroc` AOT into Ring-0 `VirtualCage`), Tier S2 (untrusted third-party `.vrb` `\0asm` in Ring-1 `wasmtime`), Node V8 Isolates, Deno/V8, and Bun reporting PSS + RSS + VSZ; Class B comparing OS-process Seatbelt/seccomp workers vs Docker/Firecracker — plus live 10k-deep JSON bomb, OOM spray, UAF handle-replay, and `!Terminate` preemption red-team (`0/N` escapes)
+  - layer: L17
+  - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-031]
+  - owned_paths: targets/cpu_io/hero2_sandbox_race/, verify/gates/CIO-007.sh
+  - oracle: verify/gates/CIO-007.sh
+  - tier: T3
+  - budget: loc<4400
+  - capability: cio_hero2_equalized_sandbox_race
+  - est_loc: 3550
+  - estimate_basis: anchored to targets/cpu_io/edge_runner (3,941 LOC): Class A/B paired PSS+RSS+VSZ harness 1,650 + 10k-JSON/OOM/UAF/loop red-team suite 1,250 + ABBA/BAAB N>=15 receipt verifier & gate 650
+  - canon: [C-V8, C-TB, C-ZIG]
+
+- [ ] [CIO-008] Hero 3 & Hero 4 (`Wave C`) — 1-File 4-Target Zero-`node-gyp` Demo & 5 Real-World 100%-`.vuro` OSS JS/TS Hotspots (Including Production RFC 5322/MIME & Zero-XSS HTML Email Sanitizer `.node` Kernel): 100% written in `.vuro` (zero `extern host fn` cheating, zero Rust `native_fn` stand-ins!) covering (1) production RFC 5322/MIME streaming parser & zero-XSS email HTML sanitizer (`@export(napi)`, zero-copy `Buffer` via `napi_get_typedarray_info` + `lease(buf)`, directly consumable by Node.js/TS mail backends), (2) NDJSON/CSV columnar filter & validator, (3) CommonMark/code-fence scanner, (4) 2D/3D spatial-hash ECS vs idiomatic TypedArray V8/Bun/Rust `-O3`/Zig `ReleaseFast`, and (5) 100%-`.vuro` UTF-8 + CRC32/SipHash log filter — reporting BOTH zero-copy `Buffer` throughput AND full JS-object materialized E2E FFI curves (`<1 KB` vs `>=8 KB` crossover) plus honest Tier C1/C2 build attribution
+  - layer: L17
+  - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-030]
+  - owned_paths: targets/cpu_io/hero34_real_oss_hotspots/, verify/gates/CIO-008.sh
+  - oracle: verify/gates/CIO-008.sh
+  - tier: T3
+  - budget: loc<4800
+  - capability: cio_hero34_real_oss_hotspots
+  - est_loc: 4250
+  - estimate_basis: 5 real .vuro production kernels (~350 LOC avg = 1,750 LOC including RFC 5322/MIME + zero-XSS HTML sanitizer) + 4-target bit-exact parity runner & full FFI/zero-copy ABBA/BAAB N>=15 peer harness (TypedArray V8/Bun/Rust/Zig) 1,850 + anti-gaming receipt gate 650
+  - canon: [C-V8, C-ZIG, C-SOA, C-TB]

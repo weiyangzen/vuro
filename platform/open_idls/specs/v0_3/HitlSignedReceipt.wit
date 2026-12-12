@@ -1,0 +1,111 @@
+// SPDX-License-Identifier: Apache-2.0 OR CC0-1.0
+// VURO Open Protocol IDL v0.3.0: Human-in-the-Loop (HITL) Signed Receipt (WASI Component Model WIT)
+//
+// Additive @0.3.0 specification extending frozen @0.2.0 (`vuro:hitl-signed-receipt@0.2.0`)
+// with an explicit asymmetric algorithm discriminator supporting BOTH:
+//   - `es256-se` (NIST P-256 / ECDSA-SHA256 hardware-non-extractable keys in Apple Secure
+//     Enclave / TouchID, WebAuthn/CTAP2 Passkeys, Windows Hello TPM), and
+//   - `ed25519`  (RFC 8032 Ed25519 keys on YubiKey OpenPGP, hardware security keys, Linux, CI).
+//
+// Legacy `vuro:hitl-signed-receipt@0.1.0` and `@0.2.0` remain strictly immutable.
+//
+// Cryptographic authenticity contract — STRICTLY ASYMMETRIC ONLY (`symmetric_mac_allowed = false`):
+//   - Domain separation tag (21 raw ASCII bytes including trailing NUL):
+//       "vuro.hitl.receipt.v3\0"
+//   - Canonical binary preimage (little-endian fixed widths, u32-LE length prefixes):
+//       domain_tag ("vuro.hitl.receipt.v3\0")
+//       || u8(signature-alg)
+//       || str(proposal-id)
+//       || str(capability-scope)
+//       || str(action-summary)
+//       || u8(risk)
+//       || bytes(payload-sha256[32])
+//       || u64le(issued-at-ms)
+//       || u64le(expires-at-ms)
+//       || u8(authenticator)
+//       || bytes(signer-pubkey)        // 32B raw for ed25519; 65B uncompressed SEC1 (0x04||X||Y) for es256-se
+//       || bytes(nonce[16..=64])
+//       || u64le(signed-at-ms)
+//   - Signature encoding:
+//       - `ed25519`  : 64-byte RFC 8032 signature with canonical low-order scalar (`S < L`).
+//       - `es256-se` : 64-byte fixed-width IEEE P1363 `(r || s)` ECDSA-P256-SHA256 signature
+//                      normalized to low-S (`s <= n/2`) to prevent signature malleability.
+//   - Single-use replay defense MUST atomically record `(signature-alg, signer-pubkey, nonce)`
+//     and `proposal-id` upon acceptance, returning `nonce-replayed` on reuse.
+
+package vuro:hitl-signed-receipt@0.3.0;
+
+interface hitl {
+    /// Explicit asymmetric signature algorithm discriminator (zero symmetric MAC fallback).
+    /// Ordinals: ed25519=0, es256-se=1.
+    enum signature-alg {
+        ed25519,
+        es256-se,
+    }
+
+    /// Physical or platform authenticator class attesting human presence.
+    /// Ordinals: hardware-security-key=0, platform-biometric=1,
+    ///           secure-enclave-pin=2, threshold-cosigner=3.
+    enum authenticator-kind {
+        hardware-security-key,
+        platform-biometric,
+        secure-enclave-pin,
+        threshold-cosigner,
+    }
+
+    /// Monotonic operational risk tier governing minimum authenticator strength.
+    enum risk-tier {
+        low,
+        elevated,
+        critical,
+        irreversible,
+    }
+
+    /// Deterministic 10-variant rejection code emitted when validating a signed receipt.
+    enum verify-error {
+        invalid-frame,
+        unsupported-algorithm,
+        untrusted-signer,
+        authenticator-insufficient,
+        expired-receipt,
+        clock-skew-future,
+        nonce-replayed,
+        payload-sha256-mismatch,
+        invalid-signature,
+        malleable-high-s-signature,
+    }
+
+    /// Human-reviewed capability proposal bound to a 32-byte SHA-256 payload digest.
+    record hitl-proposal {
+        proposal-id: string,
+        capability-scope: string,
+        action-summary: string,
+        risk: risk-tier,
+        payload-sha256: list<u8>,
+        issued-at-ms: u64,
+        expires-at-ms: u64,
+    }
+
+    /// Algorithm-tagged asymmetric single-use HITL approval receipt (`es256-se | ed25519`).
+    record hitl-signed-receipt {
+        alg: signature-alg,
+        proposal: hitl-proposal,
+        authenticator: authenticator-kind,
+        signer-pubkey: list<u8>,
+        nonce: list<u8>,
+        signed-at-ms: u64,
+        signature: list<u8>,
+    }
+
+    /// Verify asymmetric authenticity, low-S canonical encoding, payload binding,
+    /// authenticator assurance tier, expiry, bounded clock skew, and single-use replay uniqueness.
+    verify-and-consume: func(
+        receipt: hitl-signed-receipt,
+        expected-payload-sha256: list<u8>,
+        now-unix-ms: u64,
+    ) -> result<hitl-proposal, verify-error>;
+}
+
+world hitl-signed-receipt-world {
+    export hitl;
+}

@@ -1,6 +1,6 @@
 {
   "schema_version": "b3ehive-blueprint-stack/v1",
-  "stack_id": "vuro-v3-full-spectrum",
+  "stack_id": "vuro-v3_3-verified-v1_5",
   "owned_paths_policy": "dag_ordered",
   "budget_enforcement": "empirical",
   "min_loc_per_learn_file": 60,
@@ -20,7 +20,11 @@
     "L11",
     "L12",
     "L13",
-    "L14"
+    "L14",
+    "L15",
+    "L16",
+    "L17",
+    "L18"
   ],
   "blueprints": [
     {
@@ -89,7 +93,14 @@
     "vuro_batch_webidl_vuroui_protocol",
     "vuro_sovereign_registry_zero_npm_toolchain",
     "vuro_v14_batteries_stdlib",
-    "vuro_vuroui_columnar_protocol"
+    "vuro_vuroui_columnar_protocol",
+    "vuro_v15_unified_frontend_hir",
+    "vuro_v15_decidable_linear_checker",
+    "vuro_v15_twotier_wasm_c11_vrb2",
+    "vuro_v15_real_verify_ir_mutation_gate",
+    "vuro_v15_ring1_rustls_wasmtime_wit03",
+    "vuro_v15_browser_wasm_compiler_cli",
+    "vuro_v15_general_wgsl_backend"
   ],
   "boundaries": {
     "platform_root": "platform",
