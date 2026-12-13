@@ -1,0 +1,29 @@
+{
+  "name": "@vurolang/cli",
+  "version": "1.5.0",
+  "description": "1-command launcher for the Ring-0 unified Vuro v1.5 compiler & <15ms linear contract checker",
+  "license": "Apache-2.0",
+  "type": "module",
+  "bin": {
+    "vuro": "./bin/vuro.mjs"
+  },
+  "files": [
+    "bin/vuro.mjs"
+  ],
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weiyangzen/vuro.git"
+  },
+  "homepage": "https://vurolang.com",
+  "keywords": [
+    "vuro",
+    "wasm",
+    "webgpu",
+    "wgsl",
+    "napi",
+    "compiler"
+  ]
+}

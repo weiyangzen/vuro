@@ -1,0 +1,8 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 3 (BAD): Direct non-atomic write to SharedSlice<u32>.
+// Vuro catches E_SHARED_NON_ATOMIC_WRITE statically in <1 ms; JS/TS permits silent data race.
+module hero5::bug3_shared_bad;
+
+fn bump_counter_racy(inout sh: SharedSlice<u32>) -> void effect(pure) pre(sh.len() > 0u32) {
+    sh[0] = 1u32;
+}

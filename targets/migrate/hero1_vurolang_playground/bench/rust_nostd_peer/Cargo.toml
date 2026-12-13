@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "hero1_rust_nostd_peer"
+version = "1.5.0"
+edition = "2021"
+license = "Apache-2.0"
+description = "Fair stripped no_std wasm32-unknown-unknown peer for Hero 1 (MIG-012) 10,000-entity Auto-SoA particle benchmark."
+
+[lib]
+crate-type = ["cdylib"]
+
+[dependencies]
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

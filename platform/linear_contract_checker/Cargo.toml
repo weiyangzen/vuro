@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "linear_contract_checker"
+version = "1.5.0"
+edition = "2021"
+description = "Decidable <15 ms Ring-0 Linear-Interval & Difference-Logic Static Contract Checker and Structured JSON fix_hint Engine for Vuro v1.5"
+license = "Apache-2.0"
+
+[lib]
+name = "linear_contract_checker"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-contract-check"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

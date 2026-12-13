@@ -1,0 +1,18 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 4 (BAD): 3-hop transitive call from effect(pure) into extern effect(io).
+// Vuro catches E_TRANSITIVE_IMPURE_CALL statically in <1 ms with full call chain; JS/TS has 0 effect tracking.
+module hero5::bug4_effect_bad;
+
+extern "c" fn host_audit_log(code: i32) -> void effect(io);
+
+fn emit_metric(x: i32) -> void effect(pure) {
+    host_audit_log(x);
+}
+
+fn format_score(x: i32) -> void effect(pure) {
+    emit_metric(x);
+}
+
+fn pure_scorer(x: i32) -> void effect(pure) {
+    format_score(x);
+}

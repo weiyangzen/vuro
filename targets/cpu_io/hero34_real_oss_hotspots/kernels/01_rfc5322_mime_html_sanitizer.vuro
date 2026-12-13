@@ -1,0 +1,510 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 4 Hotspot 1: 100%-Vuro Production RFC 5322 / MIME Streaming Parser
+// and Byte-Level Zero-XSS HTML Email Sanitizer (@export(napi), zero externs).
+
+module hero4::rfc5322_mime_html_sanitizer;
+
+struct MimeSummary {
+    header_count: u32,
+    folded_lines: u32,
+    body_offset: u32,
+    mime_parts: u32,
+    has_crlf: u32,
+}
+
+struct SanitizeReport {
+    out_len: u32,
+    stripped_tags: u32,
+    stripped_attrs: u32,
+    stripped_uris: u32,
+    checksum: u32,
+}
+
+fn to_lower(b: u8) -> u8 effect(pure) {
+    if b >= b'A' && b <= b'Z' {
+        return b + 32u8;
+    }
+    return b;
+}
+
+fn is_tag_char(b: u8) -> bool effect(pure) {
+    return (b >= b'a' && b <= b'z') || (b >= b'A' && b <= b'Z') || (b >= b'0' && b <= b'9');
+}
+
+fn is_ws(b: u8) -> bool effect(pure) {
+    return b == b' ' || b == b'\t' || b == b'\r' || b == b'\n' || b == 12u8 || b == 11u8;
+}
+
+fn emit_b(inout out: Buffer<u8>, w: u32, c: u8) -> u32 effect(pure) {
+    if w < out.len() {
+        out[w] = c;
+        return w + 1u32;
+    }
+    return w;
+}
+
+fn hash_ci(buf: Buffer<u8>, start: u32, end: u32) -> u32 effect(pure) {
+    let mut h = 2166136261u32;
+    let mut k = start;
+    while k < end && k < buf.len() {
+        h = (h ^ u32(to_lower(buf[k]))) * 16777619u32;
+        k += 1u32;
+    }
+    return h;
+}
+
+// Dangerous container tags whose ENTIRE element + inner content are stripped.
+fn is_block_danger_tag(h: u32, n: u32) -> bool effect(pure) {
+    return (n == 6u32 && (h == 0x203e6faau32 || h == 0xd00085a1u32 || h == 0xb8c60cbau32 || h == 0x23375d91u32))
+        || (n == 5u32 && (h == 0xac307ed6u32 || h == 0x9865b509u32))
+        || (n == 3u32 && h == 0xe7478ea1u32)
+        || (n == 4u32 && h == 0xee88998fu32)
+        || (n == 8u32 && (h == 0x53c9eb91u32 || h == 0x694aaa0bu32 || h == 0x7faa0edeu32 || h == 0xd6aab9fbu32));
+}
+
+// Strict safe email HTML tag allowlist (p, div, span, a, img, br, hr, b, i, u, s,
+// strong, em, small, sub, sup, ul, ol, li, table, thead, tbody, tr, td, th, h1..h6, blockquote, pre, code).
+fn is_safe_tag(h: u32, n: u32) -> bool effect(pure) {
+    if n == 1u32 {
+        return h == 0xf50c43efu32 || h == 0xe40c292cu32 || h == 0xe70c2de5u32
+            || h == 0xec0c35c4u32 || h == 0xf00c3c10u32 || h == 0xf60c4582u32;
+    }
+    if n == 2u32 {
+        return h == 0x4f2bc4b5u32 || h == 0x4f3acf3fu32 || h == 0x401a63f7u32
+            || h == 0x5f433734u32 || h == 0x633432f6u32 || h == 0x4031bd46u32
+            || h == 0x47455003u32 || h == 0x3d454045u32 || h == 0x41454691u32
+            || h == 0x903b3592u32 || h == 0x8f3b33ffu32 || h == 0x8e3b326cu32
+            || h == 0x8d3b30d9u32 || h == 0x8c3b2f46u32 || h == 0x8b3b2db3u32;
+    }
+    if n == 3u32 {
+        return h == 0xe562ab48u32 || h == 0x84e72504u32 || h == 0xdc4e3915u32
+            || h == 0xca4e1cbfu32 || h == 0x4a7ab7e6u32;
+    }
+    if n == 4u32 {
+        return h == 0x290182c1u32 || h == 0xf9316cf4u32;
+    }
+    if n == 5u32 {
+        return h == 0xa2c4f48cu32 || h == 0x4a9c9bdfu32 || h == 0xaa108e99u32 || h == 0x8b7cd36bu32;
+    }
+    return (n == 6u32 && h == 0xc51f5d7au32) || (n == 10u32 && h == 0xe18d189eu32);
+}
+
+// Strict safe email HTML attribute allowlist (all on* event handlers & style/srcdoc/formaction blocked).
+fn is_safe_attr(h: u32, n: u32) -> bool effect(pure) {
+    if n == 2u32 { return h == 0x37386ae0u32; }
+    if n == 3u32 { return h == 0xd33ce1c9u32 || h == 0x1b25585cu32 || h == 0xe962b194u32 || h == 0x48f48d74u32; }
+    if n == 4u32 { return h == 0x9aa418d8u32 || h == 0x70ea3b55u32 || h == 0x8d39bde6u32 || h == 0x0fff3219u32; }
+    if n == 5u32 { return h == 0x9865b509u32 || h == 0xab3e0bffu32 || h == 0x95876e1fu32 || h == 0x602c63deu32; }
+    if n == 6u32 { return h == 0xd5bdbb42u32 || h == 0x5a9dcfe2u32 || h == 0x1f523237u32 || h == 0x32608848u32; }
+    return n == 7u32 && (h == 0xe145f275u32 || h == 0x63df422fu32);
+}
+
+// Checks attribute value span for javascript:/vbscript:/data:/file:, control-char smuggling, or HTML entity smuggling.
+fn is_dangerous_uri(buf: Buffer<u8>, start: u32, end: u32, strict_url: bool) -> bool effect(pure) {
+    let mut k = start;
+    let mut h = 2166136261u32;
+    let mut slen = 0u32;
+    let mut saw_colon = false;
+    let mut saw_entity = false;
+    let mut stop = false;
+    while k < end && k < buf.len() && !stop {
+        let b = buf[k];
+        if b <= 32u8 {
+            k += 1u32;
+        } else if b == b':' {
+            saw_colon = true;
+            stop = true;
+        } else if b == b'/' || b == b'?' || b == b'#' {
+            stop = true;
+        } else if b == b'&' {
+            saw_entity = true;
+            k += 1u32;
+        } else {
+            h = (h ^ u32(to_lower(b))) * 16777619u32;
+            slen += 1u32;
+            k += 1u32;
+        }
+    }
+    if strict_url && saw_entity {
+        return true;
+    }
+    if !saw_colon {
+        return false;
+    }
+    let bad = (slen == 10u32 && (h == 0x8180454au32 || h == 0x4a6de258u32))
+        || (slen == 8u32 && h == 0xc4f53d9eu32)
+        || (slen == 4u32 && (h == 0xd872e2a5u32 || h == 0xaaea5743u32))
+        || (slen == 5u32 && h == 0xdc3d060du32);
+    if bad {
+        return true;
+    }
+    if strict_url {
+        let ok = (slen == 4u32 && h == 0xc96448a5u32)
+            || (slen == 5u32 && h == 0xdedea8e2u32)
+            || (slen == 6u32 && h == 0x4e6f13d3u32)
+            || (slen == 3u32 && h == 0xbf01f77au32);
+        return !ok;
+    }
+    return false;
+}
+
+fn skip_until_close_tag(buf: Buffer<u8>, start: u32, target_hash: u32, target_len: u32) -> u32 effect(pure) {
+    let n = buf.len();
+    let mut i = start;
+    while i < n {
+        if buf[i] == b'<' && i + 1u32 < n && buf[i + 1u32] == b'/' {
+            let ns = i + 2u32;
+            let mut ne = ns;
+            while ne < n && is_tag_char(buf[ne]) {
+                ne += 1u32;
+            }
+            if ne - ns == target_len && hash_ci(buf, ns, ne) == target_hash {
+                let mut j = ne;
+                while j < n && buf[j] != b'>' {
+                    j += 1u32;
+                }
+                if j < n { return j + 1u32; }
+                return n;
+            }
+        }
+        i += 1u32;
+    }
+    return n;
+}
+
+@export(napi)
+fn find_body_offset(buf: Buffer<u8>) -> u32 effect(pure) {
+    let n = buf.len();
+    let mut i = 0u32;
+    let mut line_len = 0u32;
+    lease(buf) {
+        while i < n {
+            let b = buf[i];
+            if b == b'\r' && i + 1u32 < n && buf[i + 1u32] == b'\n' {
+                if line_len == 0u32 { return i + 2u32; }
+                line_len = 0u32;
+                i += 2u32;
+            } else if b == b'\n' {
+                if line_len == 0u32 { return i + 1u32; }
+                line_len = 0u32;
+                i += 1u32;
+            } else {
+                line_len += 1u32;
+                i += 1u32;
+            }
+        }
+    }
+    return n;
+}
+
+@export(napi)
+fn count_mime_parts(buf: Buffer<u8>) -> u32 effect(pure) {
+    let n = buf.len();
+    let mut i = find_body_offset(buf);
+    let mut parts = 0u32;
+    lease(buf) {
+        while i < n {
+            let ls = i;
+            let mut le = i;
+            while le < n && buf[le] != b'\r' && buf[le] != b'\n' {
+                le += 1u32;
+            }
+            let llen = le - ls;
+            if llen >= 3u32 && buf[ls] == b'-' && buf[ls + 1u32] == b'-' && buf[ls + 2u32] != b' ' {
+                let is_closing = llen >= 4u32 && buf[le - 1u32] == b'-' && buf[le - 2u32] == b'-';
+                if !is_closing { parts += 1u32; }
+            }
+            if le < n && buf[le] == b'\r' && le + 1u32 < n && buf[le + 1u32] == b'\n' {
+                i = le + 2u32;
+            } else if le < n {
+                i = le + 1u32;
+            } else {
+                i = n;
+            }
+        }
+    }
+    return parts;
+}
+
+@export(napi)
+fn scan_headers(buf: Buffer<u8>) -> MimeSummary effect(pure) {
+    let n = buf.len();
+    let mut headers = 0u32;
+    let mut folded = 0u32;
+    let mut body_off = n;
+    let mut has_crlf = 0u32;
+    let mut i = 0u32;
+    let mut done = false;
+    lease(buf) {
+        while i < n && !done {
+            let ls = i;
+            let mut le = i;
+            let mut saw_colon = false;
+            while le < n && buf[le] != b'\r' && buf[le] != b'\n' {
+                if buf[le] == b':' { saw_colon = true; }
+                le += 1u32;
+            }
+            let next_i = if le < n && buf[le] == b'\r' && le + 1u32 < n && buf[le + 1u32] == b'\n' {
+                has_crlf = 1u32;
+                le + 2u32
+            } else if le < n {
+                le + 1u32
+            } else {
+                n
+            };
+            if le == ls {
+                body_off = next_i;
+                done = true;
+            } else {
+                let first = buf[ls];
+                if first == b' ' || first == b'\t' {
+                    folded += 1u32;
+                } else if saw_colon {
+                    headers += 1u32;
+                }
+                i = next_i;
+            }
+        }
+    }
+    return MimeSummary {
+        header_count: headers,
+        folded_lines: folded,
+        body_offset: body_off,
+        mime_parts: count_mime_parts(buf),
+        has_crlf: has_crlf,
+    };
+}
+
+// Zero-copy zero-alloc byte-level HTML email sanitizer writing into caller-supplied `out`.
+@export(napi)
+fn sanitize_html_into(inout out: Buffer<u8>, buf: Buffer<u8>) -> SanitizeReport effect(pure) {
+    let n = buf.len();
+    let mut i = 0u32;
+    let mut w = 0u32;
+    let mut stripped_tags = 0u32;
+    let mut stripped_attrs = 0u32;
+    let mut stripped_uris = 0u32;
+
+    lease(buf) {
+        while i < n {
+            let b = buf[i];
+            if b != b'<' {
+                w = emit_b(out, w, b);
+                i += 1u32;
+            } else {
+                let mut p = i + 1u32;
+                let mut is_close = false;
+                if p < n && buf[p] == b'/' {
+                    is_close = true;
+                    p += 1u32;
+                }
+                let ns = p;
+                while p < n && is_tag_char(buf[p]) {
+                    p += 1u32;
+                }
+                let tlen = p - ns;
+                let thash = hash_ci(buf, ns, p);
+
+                if tlen == 0u32 || (p < n && buf[p] == b'<') {
+                    stripped_tags += 1u32;
+                    if p < n && buf[p] == b'<' {
+                        i = p;
+                    } else {
+                        let mut q = p;
+                        while q < n && buf[q] != b'>' && buf[q] != b'<' { q += 1u32; }
+                        if q < n && buf[q] == b'>' { i = q + 1u32; }
+                        else if q > i { i = q; }
+                        else { i += 1u32; }
+                    }
+                } else if !is_close && is_block_danger_tag(thash, tlen) {
+                    stripped_tags += 1u32;
+                    let mut gt = p;
+                    let mut in_q = 0u8;
+                    while gt < n && (in_q != 0u8 || buf[gt] != b'>') {
+                        let c = buf[gt];
+                        if in_q == 0u8 && (c == b'"' || c == b'\'') { in_q = c; }
+                        else if in_q != 0u8 && c == in_q { in_q = 0u8; }
+                        gt += 1u32;
+                    }
+                    let after_open = if gt < n { gt + 1u32 } else { n };
+                    i = skip_until_close_tag(buf, after_open, thash, tlen);
+                } else if !is_safe_tag(thash, tlen) {
+                    stripped_tags += 1u32;
+                    let mut gt = p;
+                    let mut in_q = 0u8;
+                    let mut hit_lt = false;
+                    while gt < n && !hit_lt && (in_q != 0u8 || buf[gt] != b'>') {
+                        let c = buf[gt];
+                        if in_q == 0u8 && c == b'<' { hit_lt = true; }
+                        else if in_q == 0u8 && (c == b'"' || c == b'\'') { in_q = c; }
+                        else if in_q != 0u8 && c == in_q { in_q = 0u8; }
+                        if !hit_lt { gt += 1u32; }
+                    }
+                    if hit_lt { i = gt; }
+                    else if gt < n { i = gt + 1u32; }
+                    else { i = n; }
+                } else if is_close {
+                    let mut gt = p;
+                    let mut hit_lt = false;
+                    while gt < n && !hit_lt && buf[gt] != b'>' {
+                        if buf[gt] == b'<' { hit_lt = true; }
+                        else { gt += 1u32; }
+                    }
+                    if hit_lt || gt >= n {
+                        stripped_tags += 1u32;
+                        i = gt;
+                    } else {
+                        w = emit_b(out, w, b'<');
+                        w = emit_b(out, w, b'/');
+                        let mut k = ns;
+                        while k < p { w = emit_b(out, w, to_lower(buf[k])); k += 1u32; }
+                        w = emit_b(out, w, b'>');
+                        i = gt + 1u32;
+                    }
+                } else {
+                    let mark_w = w;
+                    w = emit_b(out, w, b'<');
+                    let mut k = ns;
+                    while k < p { w = emit_b(out, w, to_lower(buf[k])); k += 1u32; }
+                    let mut cur = p;
+                    let mut closed = false;
+                    let mut aborted = false;
+                    while cur < n && !closed && !aborted {
+                        while cur < n && is_ws(buf[cur]) { cur += 1u32; }
+                        if cur >= n || buf[cur] == b'<' {
+                            aborted = true;
+                        } else if buf[cur] == b'>' {
+                            closed = true;
+                            cur += 1u32;
+                        } else if buf[cur] == b'/' && cur + 1u32 < n && buf[cur + 1u32] == b'>' {
+                            closed = true;
+                            cur += 2u32;
+                        } else {
+                            let as_pos = cur;
+                            while cur < n && (is_tag_char(buf[cur]) || buf[cur] == b'-' || buf[cur] == b'_' || buf[cur] == b':') {
+                                cur += 1u32;
+                            }
+                            let ae_pos = cur;
+                            let alen = ae_pos - as_pos;
+                            if alen == 0u32 {
+                                cur += 1u32;
+                            } else {
+                                while cur < n && is_ws(buf[cur]) { cur += 1u32; }
+                                let mut has_val = false;
+                                let mut vs = cur;
+                                let mut ve = cur;
+                                let mut was_quoted = false;
+                                if cur < n && buf[cur] == b'=' {
+                                    has_val = true;
+                                    cur += 1u32;
+                                    while cur < n && is_ws(buf[cur]) { cur += 1u32; }
+                                    if cur < n && (buf[cur] == b'"' || buf[cur] == b'\'') {
+                                        let q = buf[cur];
+                                        was_quoted = true;
+                                        cur += 1u32;
+                                        vs = cur;
+                                        while cur < n && buf[cur] != q { cur += 1u32; }
+                                        ve = cur;
+                                        if cur < n { cur += 1u32; }
+                                    } else {
+                                        vs = cur;
+                                        while cur < n && !is_ws(buf[cur]) && buf[cur] != b'>' && buf[cur] != b'<' {
+                                            cur += 1u32;
+                                        }
+                                        ve = cur;
+                                    }
+                                }
+                                let ahash = hash_ci(buf, as_pos, ae_pos);
+                                let is_event = alen >= 3u32
+                                    && to_lower(buf[as_pos]) == b'o'
+                                    && to_lower(buf[as_pos + 1u32]) == b'n';
+                                if is_event || !is_safe_attr(ahash, alen) {
+                                    stripped_attrs += 1u32;
+                                } else {
+                                    let url_attr = (alen == 4u32 && ahash == 0x9aa418d8u32)
+                                        || (alen == 3u32 && ahash == 0xd33ce1c9u32);
+                                    if has_val && is_dangerous_uri(buf, vs, ve, url_attr) {
+                                        stripped_uris += 1u32;
+                                    } else {
+                                        w = emit_b(out, w, b' ');
+                                        let mut ak = as_pos;
+                                        while ak < ae_pos { w = emit_b(out, w, to_lower(buf[ak])); ak += 1u32; }
+                                        if has_val {
+                                            w = emit_b(out, w, b'=');
+                                            if was_quoted { w = emit_b(out, w, b'"'); }
+                                            let mut vk = vs;
+                                            while vk < ve {
+                                                let vc = buf[vk];
+                                                if vc != b'<' && vc != b'>' && vc != b'"' {
+                                                    w = emit_b(out, w, vc);
+                                                }
+                                                vk += 1u32;
+                                            }
+                                            if was_quoted { w = emit_b(out, w, b'"'); }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    if closed {
+                        w = emit_b(out, w, b'>');
+                    } else {
+                        w = mark_w;
+                        stripped_tags += 1u32;
+                    }
+                    i = cur;
+                }
+            }
+        }
+    }
+
+    let mut cksum = 2166136261u32;
+    let mut ci = 0u32;
+    while ci < w && ci < out.len() {
+        cksum = (cksum ^ u32(out[ci])) * 16777619u32;
+        ci += 1u32;
+    }
+    return SanitizeReport {
+        out_len: w,
+        stripped_tags: stripped_tags,
+        stripped_attrs: stripped_attrs,
+        stripped_uris: stripped_uris,
+        checksum: cksum,
+    };
+}
+
+@export(napi)
+fn sanitize_html_bytes(buf: Buffer<u8>) -> Buffer<u8> effect(pure) {
+    let n = buf.len();
+    let mut scratch = Buffer::<u8>::with_capacity(n);
+    for _k in 0..n {
+        scratch.push(0u8);
+    }
+    let rep = sanitize_html_into(scratch, buf);
+    let mut res = Buffer::<u8>::with_capacity(rep.out_len);
+    for k in 0..rep.out_len {
+        res.push(scratch[k]);
+    }
+    return res;
+}
+
+// Zero-arg parity self-test verified bit-exact across RefEval == C11 == Wasm32 == N-API .node.
+@export(napi)
+fn selftest_email_kernel() -> u32 effect(pure) {
+    // "<ScRiPt>x</ScRiPt><p>Hi</p>" (27 bytes) built via fixed index writes
+    let mut raw = Buffer::<u8>::with_capacity(27u32);
+    for _i in 0..27u32 { raw.push(b' '); }
+    raw[0u32] = b'<'; raw[1u32] = b'S'; raw[2u32] = b'c'; raw[3u32] = b'R'; raw[4u32] = b'i';
+    raw[5u32] = b'P'; raw[6u32] = b't'; raw[7u32] = b'>'; raw[8u32] = b'x'; raw[9u32] = b'<';
+    raw[10u32] = b'/'; raw[11u32] = b'S'; raw[12u32] = b'c'; raw[13u32] = b'R'; raw[14u32] = b'i';
+    raw[15u32] = b'P'; raw[16u32] = b't'; raw[17u32] = b'>'; raw[18u32] = b'<'; raw[19u32] = b'p';
+    raw[20u32] = b'>'; raw[21u32] = b'H'; raw[22u32] = b'i'; raw[23u32] = b'<'; raw[24u32] = b'/';
+    raw[25u32] = b'p'; raw[26u32] = b'>';
+    let clean = sanitize_html_bytes(raw);
+    let mut h = 2166136261u32;
+    for i in 0..clean.len() {
+        h = (h ^ u32(clean[i])) * 16777619u32;
+    }
+    return h ^ clean.len();
+}

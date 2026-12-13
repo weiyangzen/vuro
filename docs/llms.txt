@@ -1,0 +1,76 @@
+# Vuro v1.5 — AI/LLM Reference (vurolang.com, Apache-2.0)
+# Zero-GC, pure-static Verified Kernel & Safe-Sandbox Language.
+# One pipeline: .vuro -> VuroHIR -> Wasm32 | WGSL | ISO C11 | N-API (.node) | VRB2.
+
+## Exact 18 Keywords
+module extern struct enum fn let mut inout if else for in while match return lease effect pre
+
+## Types, Inference & Casts
+Primitives: i32 i64 u32 u64 u8 f32 f64 bool void (literals: 42, 7u32, 0xFFu8, b'\r', 1.5, true).
+Bidirectional local inference: `let x = 10;` adapts to target int/float; `let mut acc = 0;` is mutable.
+Explicit casts: `i32(x)`, `i64(x)`, `u32(x)`, `u64(x)`, `u8(x)`, `f32(x)`, `f64(x)`. No implicit widening.
+Params are pass-by-value unless `inout x: T` (in-place mutation) or `mut x: T` (mutable local).
+
+## Built-in Containers & Reductions
+- `Table<T>`: Auto-SoA flat struct table. `Table::<T>::with_capacity(n)`, `.push(v)`, `.len()`, `t[i].f`, `t.f[i]`.
+- `Pool<T>` / `Handle<T>`: Generational UAF-safe arena. `Pool::<T>::with_capacity(n)`, `.alloc(v)`, `.get(h)`, `.set(h,v)`, `.free(h)`, `.len()`.
+- `Slice<T>`: Contiguous array. `Slice::<T>::new(n)`, `.len()`, `s[i]`, `.map(|x|..)`, `.filter(|x|..)`, `.reduce(init, |a,x|..)`.
+- `Buffer<u8>`: Byte buffer. `Buffer::<u8>::with_capacity(n)`, `.push(b)`, `.len()`, `buf[i]`.
+- `SharedSlice<T>`: Concurrent buffer. `SharedSlice::<T>::new(n)`, `.len()`, `.atomic_load(i)`, `.atomic_store(i,v)`, `.atomic_add(i,v)`.
+- Reductions: `reduce_sum(col_or_slice_or_buf)`, `reduce_max(col_or_slice_or_buf)`.
+
+## ADTs, Generics, Closures, Contracts & Attributes
+- Flat ADTs: `enum Tok { Word(u32), Num(i64), Eof }` with exhaustive `match t { Tok::Word(n) => ..., ... }`.
+- Generics: monomorphized (`max_depth=16`): `fn clamp<T>(x: T, lo: T, hi: T) -> T effect(pure)`, `struct Pair<A,B> { a: A, b: B }`.
+- Closures: non-escaping, lambda-lifted (`|x| x * k`, type `fn(T) -> U`); cannot escape or live in structs.
+- Effects: every fn declares `effect(pure)` or `effect(io)`; `extern "c" fn f(...) -> T effect(io);`.
+- Contracts: `pre(cond)` checked in <15 ms (`StaticProven` elides checks; non-linear -> `CheckedAtRuntime`). Lexical `lease(buf) { ... }` pins against resize/detach.
+- Attributes: `@shader(workgroup = N)`, `@export(napi)`, `@verify(tv)`, `@verify(static_only)`, `@fast_math`.
+
+## 4 Anti-Cartesian Exclusion Laws (Statically Rejected)
+1. `Table<T>` x recursive ADT/struct -> `E_RECURSIVE_IN_TABLE` (use `Pool<T>` + `Handle<T>`).
+2. `lease(buf)` x `await` / resize / detach -> `E_LEASE_ACROSS_AWAIT` / `E_LEASE_MUTATION_OR_DETACH`.
+3. `@shader` x `{effect(io), async/await, Pool/heap}` -> `E_SHADER_FORBIDDEN_EFFECT`.
+4. `SharedSlice<T>` x direct write `sh[i] = v` -> `E_SHARED_NON_ATOMIC_WRITE` (use `atomic_store`/`atomic_add`).
+
+## CLI Commands
+vuro check --json file.vuro                  # <15 ms type + contract + fix_hint JSON
+vuro verify-ir --json file.vuro              # HIR, Auto-SoA & 4 Anti-Cartesian laws
+vuro run file.vuro [--fn main] [--backend ref|c11|wasm]
+vuro build file.vuro --target wasm|c11|native|napi|wgsl|vrb -o out [--verify-ir]
+vuro fmt [--check] file.vuro
+
+## Example 1: Auto-SoA Particle Kernel
+```vuro
+module ex::soa;
+struct Vec3 { x: f32, y: f32, z: f32 }
+struct Particle { pos: Vec3, vel: Vec3, mass: f32 }
+fn step(inout ps: Table<Particle>, dt: f32) -> f32 effect(pure) {
+    for i in 0..ps.len() { ps.pos.x[i] = ps.pos.x[i] + ps.vel.x[i] * dt; }
+    return reduce_sum(ps.pos.x) + reduce_max(ps.mass);
+}
+```
+
+## Example 2: Leased Byte Scanner (N-API)
+```vuro
+module ex::scan;
+@export(napi)
+fn count_crlf(buf: Buffer<u8>) -> u32 effect(pure) pre(buf.len() > 0u32) {
+    let mut n = 0u32;
+    lease(buf) {
+        for i in 0..(buf.len() - 1u32) {
+            if buf[i] == b'\r' && buf[i + 1u32] == b'\n' { n += 1u32; }
+        }
+    }
+    return n;
+}
+```
+
+## Example 3: @shader Workgroup Reduction (WGSL)
+```vuro
+module ex::gpu_reduce;
+@shader(workgroup = 64)
+fn total_energy(xs: Slice<f32>) -> f32 effect(pure) {
+    return reduce_sum(xs);
+}
+```

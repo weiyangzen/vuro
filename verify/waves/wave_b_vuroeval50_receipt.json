@@ -1,0 +1,38 @@
+{
+  "schema": "vuro.wave_b_vuroeval50_receipt.v1",
+  "blueprint_item": "M-016",
+  "stack_id": "vuro-v3_3-verified-v1_5",
+  "license": "Apache-2.0",
+  "llms_txt": {
+    "path": "docs/llms.txt",
+    "bytes": 3985,
+    "budget_max_bytes": 4096,
+    "sha256": "4e6d731ab84c5cf75f36cf33c0e33e84fa024842310c1609dd476afc2e9ad272",
+    "keywords_covered": 18,
+    "anti_cartesian_laws_covered": 4,
+    "worked_examples_live_compiled": 3
+  },
+  "hero5_static_catch": {
+    "bugs_caught_statically": 4,
+    "bugs_total": 4,
+    "max_check_ms": 0.158,
+    "slo_ms": 15.0,
+    "node_ts_counterexamples_missed_statically": 4,
+    "fixed_vuro_ref_eq_wasm": 4
+  },
+  "vuroeval_50": {
+    "tasks_total": 50,
+    "vuro_ref_eq_wasm32_passed": 50,
+    "vuro_max_check_ms": 0.594,
+    "vuro_avg_wasm_bytes": 1238.0,
+    "vuro_wgsl_shaders_verified": 4,
+    "typescript_node22_passed": 50,
+    "rust_arm64_passed": 50,
+    "zig_references_present": 50,
+    "zig_host_runtime": "NOT_INSTALLED",
+    "symmetric_pass3_harness_scenarios_passed": 7,
+    "live_frontier_llm_runs": "PENDING_API_KEYS",
+    "fabricated_llm_scores": false
+  },
+  "measured_loc_mig013": 2714
+}

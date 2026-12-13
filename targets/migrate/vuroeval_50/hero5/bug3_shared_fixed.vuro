@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 3 (FIXED): Explicit atomic_store / atomic_add / atomic_load on SharedSlice<u32>.
+module hero5::bug3_shared_fixed;
+
+fn bump_counter_atomic(inout sh: SharedSlice<u32>, n: u32) -> u32 effect(pure) pre(sh.len() > 0u32) {
+    sh.atomic_store(0u32, 0u32);
+    for _i in 0..n {
+        let _prev = sh.atomic_add(0u32, 1u32);
+    }
+    return sh.atomic_load(0u32);
+}
+
+fn main() -> u32 effect(pure) {
+    let mut sh = SharedSlice::<u32>::new(2u32);
+    return bump_counter_atomic(sh, 4u32);
+}

@@ -1,0 +1,233 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 4 Hotspot 2: 100%-Vuro Streaming NDJSON & CSV Columnar Byte-Line Scanner,
+// Structural Validator & Numeric Threshold Filter (@export(napi), zero externs).
+
+module hero4::ndjson_csv_filter;
+
+struct TableScanResult {
+    lines: u32,
+    valid_lines: u32,
+    matched_rows: u32,
+    total_fields: u32,
+    sum_matched: i64,
+}
+
+// Streams RFC 4180 CSV bytes via lease(buf), counts columns with quote awareness,
+// parses signed i32 in `target_col`, and sums rows where value >= threshold.
+@export(napi)
+fn filter_csv_col_ge(buf: Buffer<u8>, target_col: u32, threshold: i32) -> TableScanResult effect(pure) {
+    let n = buf.len();
+    let mut lines = 0u32;
+    let mut valid_lines = 0u32;
+    let mut matched = 0u32;
+    let mut total_fields = 0u32;
+    let mut sum_matched = 0i64;
+    let mut i = 0u32;
+
+    lease(buf) {
+        while i < n {
+            let ls = i;
+            let mut le = i;
+            while le < n && buf[le] != b'\n' {
+                le += 1u32;
+            }
+            let content_end = if le > ls && buf[le - 1u32] == b'\r' { le - 1u32 } else { le };
+            if content_end > ls {
+                lines += 1u32;
+                let mut col = 0u32;
+                let mut fields = 1u32;
+                let mut in_q = false;
+                let mut p = ls;
+                let mut has_digits = false;
+                let mut neg = false;
+                let mut acc = 0i32;
+                let mut bad_num = false;
+
+                while p < content_end {
+                    let b = buf[p];
+                    if in_q {
+                        if b == b'"' {
+                            if p + 1u32 < content_end && buf[p + 1u32] == b'"' {
+                                p += 2u32;
+                            } else {
+                                in_q = false;
+                                p += 1u32;
+                            }
+                        } else {
+                            p += 1u32;
+                        }
+                    } else if b == b'"' {
+                        in_q = true;
+                        p += 1u32;
+                    } else if b == b',' {
+                        col += 1u32;
+                        fields += 1u32;
+                        p += 1u32;
+                    } else {
+                        if col == target_col && !bad_num {
+                            if b == b'-' && !has_digits && !neg {
+                                neg = true;
+                            } else if b >= b'0' && b <= b'9' {
+                                has_digits = true;
+                                acc = acc * 10 + i32(b - b'0');
+                            } else if b != b' ' && b != b'\t' && b != b'+' {
+                                bad_num = true;
+                            }
+                        }
+                        p += 1u32;
+                    }
+                }
+                if !in_q {
+                    valid_lines += 1u32;
+                    total_fields += fields;
+                    if has_digits && !bad_num {
+                        let val = if neg { 0 - acc } else { acc };
+                        if val >= threshold {
+                            matched += 1u32;
+                            sum_matched += i64(val);
+                        }
+                    }
+                }
+            }
+            i = if le < n { le + 1u32 } else { n };
+        }
+    }
+
+    return TableScanResult {
+        lines: lines,
+        valid_lines: valid_lines,
+        matched_rows: matched,
+        total_fields: total_fields,
+        sum_matched: sum_matched,
+    };
+}
+
+// Streams NDJSON lines (`{"id":...,"val":123,...}\n`), validates brace/quote balance,
+// counts JSON key-value fields, and filters rows where `"val"` >= threshold.
+@export(napi)
+fn scan_ndjson_metric_ge(buf: Buffer<u8>, threshold: i32) -> TableScanResult effect(pure) {
+    let n = buf.len();
+    let mut lines = 0u32;
+    let mut valid_lines = 0u32;
+    let mut matched = 0u32;
+    let mut total_fields = 0u32;
+    let mut sum_matched = 0i64;
+    let mut i = 0u32;
+
+    lease(buf) {
+        while i < n {
+            let ls = i;
+            let mut le = i;
+            while le < n && buf[le] != b'\n' {
+                le += 1u32;
+            }
+            let content_end = if le > ls && buf[le - 1u32] == b'\r' { le - 1u32 } else { le };
+            if content_end > ls {
+                lines += 1u32;
+                let mut p = ls;
+                let mut depth = 0i32;
+                let mut saw_obj = false;
+                let mut malformed = false;
+                let mut in_str = false;
+                let mut fields = 0u32;
+                let mut found_val = false;
+                let mut metric_val = 0i32;
+
+                while p < content_end && !malformed {
+                    let b = buf[p];
+                    if in_str {
+                        if b == b'\\' {
+                            if p + 1u32 < content_end { p += 2u32; }
+                            else { malformed = true; }
+                        } else if b == b'"' {
+                            in_str = false;
+                            p += 1u32;
+                        } else {
+                            p += 1u32;
+                        }
+                    } else if b == b'"' {
+                        // Fast match for `"val"` key immediately followed by `:`
+                        if depth == 1 && p + 4u32 < content_end
+                            && buf[p + 1u32] == b'v'
+                            && buf[p + 2u32] == b'a'
+                            && buf[p + 3u32] == b'l'
+                            && buf[p + 4u32] == b'"'
+                        {
+                            let mut q = p + 5u32;
+                            while q < content_end && (buf[q] == b' ' || buf[q] == b'\t') { q += 1u32; }
+                            if q < content_end && buf[q] == b':' {
+                                fields += 1u32;
+                                q += 1u32;
+                                while q < content_end && (buf[q] == b' ' || buf[q] == b'\t') { q += 1u32; }
+                                let mut neg = false;
+                                if q < content_end && buf[q] == b'-' { neg = true; q += 1u32; }
+                                let mut acc = 0i32;
+                                let mut digs = 0u32;
+                                while q < content_end && buf[q] >= b'0' && buf[q] <= b'9' {
+                                    acc = acc * 10 + i32(buf[q] - b'0');
+                                    digs += 1u32;
+                                    q += 1u32;
+                                }
+                                if digs > 0u32 {
+                                    found_val = true;
+                                    metric_val = if neg { 0 - acc } else { acc };
+                                }
+                                p = q;
+                            } else {
+                                in_str = true;
+                                p += 1u32;
+                            }
+                        } else {
+                            in_str = true;
+                            p += 1u32;
+                        }
+                    } else if b == b'{' {
+                        depth += 1;
+                        saw_obj = true;
+                        p += 1u32;
+                    } else if b == b'}' {
+                        depth -= 1;
+                        if depth < 0 { malformed = true; }
+                        p += 1u32;
+                    } else if b == b':' {
+                        fields += 1u32;
+                        p += 1u32;
+                    } else {
+                        p += 1u32;
+                    }
+                }
+                if !malformed && !in_str && saw_obj && depth == 0 {
+                    valid_lines += 1u32;
+                    total_fields += fields;
+                    if found_val && metric_val >= threshold {
+                        matched += 1u32;
+                        sum_matched += i64(metric_val);
+                    }
+                }
+            }
+            i = if le < n { le + 1u32 } else { n };
+        }
+    }
+
+    return TableScanResult {
+        lines: lines,
+        valid_lines: valid_lines,
+        matched_rows: matched,
+        total_fields: total_fields,
+        sum_matched: sum_matched,
+    };
+}
+
+// Zero-arg parity self-test verified across RefEval == C11 == Wasm32 == N-API .node.
+@export(napi)
+fn selftest_ndjson_csv() -> u32 effect(pure) {
+    // "1,50\n2,120\n3,90\n" (16 bytes)
+    let mut raw = Buffer::<u8>::with_capacity(16u32);
+    for _k in 0..16u32 { raw.push(b'\n'); }
+    raw[0u32] = b'1'; raw[1u32] = b','; raw[2u32] = b'5'; raw[3u32] = b'0'; raw[4u32] = b'\n';
+    raw[5u32] = b'2'; raw[6u32] = b','; raw[7u32] = b'1'; raw[8u32] = b'2'; raw[9u32] = b'0';
+    raw[10u32] = b'\n'; raw[11u32] = b'3'; raw[12u32] = b','; raw[13u32] = b'9'; raw[14u32] = b'0';
+    raw[15u32] = b'\n';
+    let r = filter_csv_col_ge(raw, 1u32, 80);
+    return (r.lines << 24u32) ^ (r.matched_rows << 16u32) ^ (r.total_fields << 8u32) ^ u32(r.sum_matched);
+}

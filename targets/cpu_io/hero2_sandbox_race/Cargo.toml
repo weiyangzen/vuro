@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_hero2_sandbox_race"
+version = "1.5.0"
+edition = "2021"
+description = "Vuro v1.5 Hero 2 (CIO-007) Ring-1 Equalized 100-Sandbox Isolation Race (Class A In-Process phys_footprint/PSS+RSS+VSZ vs Class B OS Seatbelt/Seccomp Workers) and Live Adversarial Red-Team Suite"
+license = "Apache-2.0"
+
+[package.metadata.vuro]
+ring = "ring1"
+blueprint_item = "CIO-007"
+spdx_policy = "docs/open_seams/ring0_ring1_policy_v33.json"
+
+[lib]
+name = "vuro_hero2_sandbox_race"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-hero2-race"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+vuro_v15_codegen = { path = "../../../platform/vuro_v15_codegen" }
+ring1_net_wasm_hitl = { path = "../../../platform/ring1_net_wasm_hitl" }
+vuro-hardening = { path = "../../../platform/hardening" }
+vuro-os-sandbox = { path = "../../../platform/os_sandbox" }
+
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

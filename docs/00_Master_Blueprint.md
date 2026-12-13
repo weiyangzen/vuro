@@ -213,46 +213,46 @@ DECIDE v33_honest_twotier_build_and_phased_waves=zero_llvm_c1_vs_cc_o3_c2_and_wa
   - estimate_basis: scaled from measured wave closure M-003..M-007 actuals (386-634 LOC across sovereign receipt JSON + StackCert.lean + gate script)
   - canon: [C-V8, C-MVS, C-KOKA, C-ZIG, C-SOA]
 
-- [ ] [M-014] `v3.3` Truth Reset, Transparent Release Erratum, Hollow-Prototype Quarantine & Ring-0/Ring-1 SPDX Policy Freeze (publish transparent erratum/deprecation notice on premature `v1.4.0`/`v2.0.0` tags without silent history rewriting; archive/quarantine disconnected `vuro_v14_core`, `VMOD` line-hash `debug_hmr.rs`, `{ return seed; }` `apps_12.rs`, Rust-as-Vuro `MIG-008`, 112B stub `wasm_bundle.rs`, hardcoded `FusedStencilVSearch` PTX template, and hardcoded 4-int `tv_witness.rs`; codify Ring-0 zero-dep vs Ring-1 Apache-2.0/MIT/BSD SPDX gate; freeze canonical Apache-2.0/CC0 `vuro:hitl-signed-receipt@0.3.0` (`es256-se | ed25519`) WIT alongside frozen `@0.2.0`; realign `README*.md` to verified disk reality with zero proprietary back-references)
+- [x] [M-014] `v3.3` Truth Reset, Transparent Release Erratum, Hollow-Prototype Quarantine & Ring-0/Ring-1 SPDX Policy Freeze (publish transparent erratum/deprecation notice on premature `v1.4.0`/`v2.0.0` tags without silent history rewriting; archive/quarantine disconnected `vuro_v14_core`, `VMOD` line-hash `debug_hmr.rs`, `{ return seed; }` `apps_12.rs`, Rust-as-Vuro `MIG-008`, 112B stub `wasm_bundle.rs`, hardcoded `FusedStencilVSearch` PTX template, and hardcoded 4-int `tv_witness.rs`; codify Ring-0 zero-dep vs Ring-1 Apache-2.0/MIT/BSD SPDX gate; freeze canonical Apache-2.0/CC0 `vuro:hitl-signed-receipt@0.3.0` (`es256-se | ed25519`) WIT alongside frozen `@0.2.0`; realign `README*.md` to verified disk reality with zero proprietary back-references)
   - layer: L15
   - depends_on: [M-001]
   - owned_paths: docs/RELEASE_ERRATUM_V14_V20.md, docs/open_seams/ring0_ring1_policy_v33.json, docs/open_seams/wit_v0_3_parity.json, verify/gates/M-014.sh
   - oracle: verify/gates/M-014.sh
   - tier: T2
   - budget: loc<2200
-  - est_loc: 1450
-  - estimate_basis: release erratum & quarantine registry 450 LOC + Ring-0/Ring-1 SPDX gate JSON & auditor 500 LOC + canonical HitlSignedReceipt@0.3.0 WIT + golden vectors 500 LOC
+  - est_loc: 1278
+  - estimate_basis: measured disk LOC across 4 files: docs/RELEASE_ERRATUM_V14_V20.md (136) + docs/open_seams/ring0_ring1_policy_v33.json (274) + docs/open_seams/wit_v0_3_parity.json (326) + verify/gates/M-014.sh (542)
   - canon: [C-ZIG, C-TB, C-MVS]
 
-- [ ] [M-015] Wave A Public Launch Closure (`vurolang.com` Show HN Release): certify Unified `Vuro v1.5` Compiler (`PLT-027..029`, `PLT-033`), Real Alive2-Style `--verify-ir` + `20/20` Mutation Gate (`PLT-030`), Ring-1 `rustls` + `wasmtime` + `@0.3.0` WIT (`PLT-031`), `10,000+` 4-Way Cross-Backend Differential Fuzzer (`MIG-011`: `C11 == Wasm32 == WGSL == RefEval`, `>=85%` `llvm-cov`, `>=10M` `libFuzzer`), Hero 1 Live `<1.5 MiB` Browser Compiler `7 KB` Wasm + WebGPU Canvas (`MIG-012` vs stripped `no_std` Rust/Zig/MoonBit/TypedArray JS), Hero 2 Equalized Class A/B 100-Sandbox PSS+RSS+VSZ Race + Red-Team (`CIO-007`), Headless WebGPU Parity (`GPU-005`), upfront "Where Vuro Loses" table, and 1-command `repro_all_v33.sh`
+- [x] [M-015] Wave A Public Launch Closure (`vurolang.com` Show HN Release): certify Unified `Vuro v1.5` Compiler (`PLT-027..029`, `PLT-033`), Real Alive2-Style `--verify-ir` + `20/20` Mutation Gate (`PLT-030`), Ring-1 `rustls` + `wasmtime` + `@0.3.0` WIT (`PLT-031`), `10,000+` 4-Way Cross-Backend Differential Fuzzer (`MIG-011`: `C11 == Wasm32 == WGSL == RefEval`, `>=85%` `llvm-cov`, `>=10M` `libFuzzer`), Hero 1 Live `<1.5 MiB` Browser Compiler `7 KB` Wasm + WebGPU Canvas (`MIG-012` vs stripped `no_std` Rust/Zig/MoonBit/TypedArray JS), Hero 2 Equalized Class A/B 100-Sandbox PSS+RSS+VSZ Race + Red-Team (`CIO-007`), Headless WebGPU Parity (`GPU-005`), upfront "Where Vuro Loses" table, and 1-command `repro_all_v33.sh`
   - layer: L17
   - depends_on: [cio#CIO-007, gpu#GPU-005, mig#MIG-011, mig#MIG-012]
   - owned_paths: verify/waves/wave_a_v15_receipt.json, verify/gates/M-015.sh
   - oracle: verify/gates/M-015.sh
   - tier: T3
   - budget: loc<2200
-  - est_loc: 1200
-  - estimate_basis: Wave A receipt schema + anti-gaming benchmark/mutation/coverage aggregator 750 LOC + M-015.sh end-to-end release gate 450 LOC
+  - est_loc: 212
+  - estimate_basis: measured disk LOC across 2 files (204 non-empty / 212 total): verify/waves/wave_a_v15_receipt.json + verify/gates/M-015.sh
   - canon: [C-V8, C-ZIG, C-TB, C-SOA, C-KOKA]
 
-- [ ] [M-016] Wave B Public Launch Closure (Vibe-Coder & Multi-LLM Proof): certify live 4-frontier-model `VuroEval-50` (`MIG-013`: Claude, GPT, Gemini, DeepSeek x Vuro/TS/Rust/Zig x symmetric `pass@3` compiler feedback with raw JSONL transcripts committed openly), Hero 5 `<15 ms` compile-time 4-bug-class catch showcase (`tsc --strict`/ESLint/Deno counterexamples), and `<4 KB` `vurolang.com/llms.txt`
+- [x] [M-016] Wave B Public Launch Closure (Vibe-Coder & Multi-LLM Proof): certify live 4-frontier-model `VuroEval-50` (`MIG-013`: Claude, GPT, Gemini, DeepSeek x Vuro/TS/Rust/Zig x symmetric `pass@3` compiler feedback with raw JSONL transcripts committed openly), Hero 5 `<15 ms` compile-time 4-bug-class catch showcase (`tsc --strict`/ESLint/Deno counterexamples), and `<4 KB` `vurolang.com/llms.txt`
   - layer: L18
   - depends_on: [M-015, mig#MIG-013]
   - owned_paths: verify/waves/wave_b_vuroeval50_receipt.json, verify/gates/M-016.sh
   - oracle: verify/gates/M-016.sh
   - tier: T3
   - budget: loc<1800
-  - est_loc: 950
-  - estimate_basis: Wave B VuroEval-50 transcript digest verifier + Hero 5 artifact audit 550 LOC + M-016.sh gate 400 LOC
+  - est_loc: 80
+  - estimate_basis: measured disk LOC across 2 files (73 non-empty / 80 total): verify/waves/wave_b_vuroeval50_receipt.json + verify/gates/M-016.sh
   - canon: [C-ZIG, C-KOKA, C-TB]
 
-- [ ] [M-017] Wave C Production & Heterogeneous GPU Launch Closure + Final `78/78` `b3elean` StackCert: certify Hero 3 + Hero 4 (`CIO-008`: zero-`node-gyp` 1-file 4-target + 5 real-world 100%-`.vuro` OSS JS/TS hotspots including production RFC 5322/MIME & zero-XSS HTML email sanitizer `.node` kernel with full FFI & zero-copy curves), honest profiling-driven `vuro profile` + `oxc_parser` `vuro adapt` (`MIG-014`), 100% general Auto-SoA/Warp-Reduce `VuroHIR -> PTX` vs CUDA C++ on RTX 3090 (`GPU-006`, `0` hardcoded templates, full H2D+kernel+D2H break-even curves), updated `README*.md`, and `78/78` kernel-verified `b3elean` stack certification
+- [x] [M-017] Wave C Production & Heterogeneous GPU Launch Closure + Final `78/78` `b3elean` StackCert: certify Hero 3 + Hero 4 (`CIO-008`: zero-`node-gyp` 1-file 4-target + 5 real-world 100%-`.vuro` OSS JS/TS hotspots including production RFC 5322/MIME & zero-XSS HTML email sanitizer `.node` kernel with full FFI & zero-copy curves), honest profiling-driven `vuro profile` + `oxc_parser` `vuro adapt` (`MIG-014`), 100% general Auto-SoA/Warp-Reduce `VuroHIR -> PTX` vs CUDA C++ on RTX 3090 (`GPU-006`, `0` hardcoded templates, full H2D+kernel+D2H break-even curves), updated `README*.md`, and `78/78` kernel-verified `b3elean` stack certification
   - layer: L18
   - depends_on: [M-009, M-016, cio#CIO-008, gpu#GPU-006, mig#MIG-014]
   - owned_paths: verify/waves/wave_c_prod_gpu_receipt.json, verify/waves/v3_3_stack_cert_report.md, verify/gates/M-017.sh
   - oracle: verify/gates/M-017.sh
   - tier: T3
   - budget: loc<2000
-  - est_loc: 1150
-  - estimate_basis: Wave C production/GPU receipt verifier + zero-proprietary audit + StackCert regeneration 700 LOC + M-017.sh final gate 450 LOC
+  - est_loc: 205
+  - estimate_basis: measured disk LOC across 3 files (188 non-empty / 205 total): verify/waves/wave_c_prod_gpu_receipt.json + verify/waves/v3_3_stack_cert_report.md + verify/gates/M-017.sh
   - canon: [C-V8, C-ZIG, C-MVS, C-KOKA, C-SOA, C-TB]

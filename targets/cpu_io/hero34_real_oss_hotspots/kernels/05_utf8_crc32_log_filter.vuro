@@ -1,0 +1,191 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 4 Hotspot 5: 100%-Vuro Strict RFC 3629 UTF-8 Byte Validator,
+// IEEE 802.3 CRC32 (0xEDB88320) & FNV-1a Streaming Log Filter (@export(napi), zero externs).
+
+module hero4::utf8_crc32_log_filter;
+
+struct LogFilterResult {
+    valid_utf8: u32,
+    codepoints: u32,
+    total_lines: u32,
+    error_lines: u32,
+    warn_lines: u32,
+    crc32_ieee: u32,
+    fnv1a_errors: u32,
+}
+
+fn crc32_update(crc: u32, b: u8) -> u32 effect(pure) {
+    let mut c = crc ^ u32(b);
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    c = (c >> 1u32) ^ (0xedb88320u32 & (0u32 - (c & 1u32)));
+    return c;
+}
+
+// Strict RFC 3629 UTF-8 byte validator (rejects overlong, surrogates U+D800..U+DFFF, >U+10FFFF, truncated).
+@export(napi)
+fn validate_utf8_bytes(buf: Buffer<u8>) -> u32 effect(pure) {
+    let n = buf.len();
+    let mut i = 0u32;
+    lease(buf) {
+        while i < n {
+            let b0 = buf[i];
+            if b0 < 0x80u8 {
+                i += 1u32;
+            } else if b0 >= 0xC2u8 && b0 <= 0xDFu8 {
+                if i + 1u32 >= n { return 0u32; }
+                let b1 = buf[i + 1u32];
+                if (b1 & 0xC0u8) != 0x80u8 { return 0u32; }
+                i += 2u32;
+            } else if b0 >= 0xE0u8 && b0 <= 0xEFu8 {
+                if i + 2u32 >= n { return 0u32; }
+                let b1 = buf[i + 1u32];
+                let b2 = buf[i + 2u32];
+                if (b1 & 0xC0u8) != 0x80u8 || (b2 & 0xC0u8) != 0x80u8 { return 0u32; }
+                if b0 == 0xE0u8 && b1 < 0xA0u8 { return 0u32; }
+                if b0 == 0xEDu8 && b1 >= 0xA0u8 { return 0u32; }
+                i += 3u32;
+            } else if b0 >= 0xF0u8 && b0 <= 0xF4u8 {
+                if i + 3u32 >= n { return 0u32; }
+                let b1 = buf[i + 1u32];
+                let b2 = buf[i + 2u32];
+                let b3 = buf[i + 3u32];
+                if (b1 & 0xC0u8) != 0x80u8 || (b2 & 0xC0u8) != 0x80u8 || (b3 & 0xC0u8) != 0x80u8 { return 0u32; }
+                if b0 == 0xF0u8 && b1 < 0x90u8 { return 0u32; }
+                if b0 == 0xF4u8 && b1 >= 0x90u8 { return 0u32; }
+                i += 4u32;
+            } else {
+                return 0u32;
+            }
+        }
+    }
+    return 1u32;
+}
+
+// Bit-exact IEEE 802.3 CRC32 (crc32("123456789") == 0xCBF43926).
+@export(napi)
+fn crc32_ieee_bytes(buf: Buffer<u8>) -> u32 effect(pure) {
+    let mut crc = 0xFFFFFFFFu32;
+    lease(buf) {
+        for i in 0..buf.len() {
+            crc = crc32_update(crc, buf[i]);
+        }
+    }
+    return crc ^ 0xFFFFFFFFu32;
+}
+
+// Single-pass RFC 3629 UTF-8 validation + IEEE CRC32 + ERROR/WARN log filter + FNV-1a error digest.
+@export(napi)
+fn filter_logs_utf8_crc32(buf: Buffer<u8>) -> LogFilterResult effect(pure) {
+    let n = buf.len();
+    let mut valid_utf8 = 1u32;
+    let mut codepoints = 0u32;
+    let mut total_lines = 0u32;
+    let mut error_lines = 0u32;
+    let mut warn_lines = 0u32;
+    let mut crc = 0xFFFFFFFFu32;
+    let mut fnv_err = 2166136261u32;
+
+    let mut i = 0u32;
+    lease(buf) {
+        while i < n {
+            let ls = i;
+            let mut le = i;
+            let mut has_error = false;
+            let mut has_warn = false;
+            let mut line_fnv = 2166136261u32;
+
+            while le < n && buf[le] != b'\n' {
+                let b = buf[le];
+                crc = crc32_update(crc, b);
+                line_fnv = (line_fnv ^ u32(b)) * 16777619u32;
+                if !has_error && b == b'E' && le + 4u32 < n
+                    && buf[le + 1u32] == b'R' && buf[le + 2u32] == b'R'
+                    && buf[le + 3u32] == b'O' && buf[le + 4u32] == b'R'
+                {
+                    has_error = true;
+                } else if !has_warn && b == b'W' && le + 3u32 < n
+                    && buf[le + 1u32] == b'A' && buf[le + 2u32] == b'R'
+                    && buf[le + 3u32] == b'N'
+                {
+                    has_warn = true;
+                }
+                le += 1u32;
+            }
+            if le < n {
+                crc = crc32_update(crc, b'\n');
+            }
+
+            // Strict RFC 3629 UTF-8 walk on this line
+            let mut p = ls;
+            let end_line = if le < n { le + 1u32 } else { n };
+            while p < end_line {
+                let b0 = buf[p];
+                if b0 < 0x80u8 {
+                    codepoints += 1u32;
+                    p += 1u32;
+                } else if b0 >= 0xC2u8 && b0 <= 0xDFu8 && p + 1u32 < end_line && (buf[p + 1u32] & 0xC0u8) == 0x80u8 {
+                    codepoints += 1u32;
+                    p += 2u32;
+                } else if b0 >= 0xE0u8 && b0 <= 0xEFu8 && p + 2u32 < end_line
+                    && (buf[p + 1u32] & 0xC0u8) == 0x80u8 && (buf[p + 2u32] & 0xC0u8) == 0x80u8
+                    && !(b0 == 0xE0u8 && buf[p + 1u32] < 0xA0u8)
+                    && !(b0 == 0xEDu8 && buf[p + 1u32] >= 0xA0u8)
+                {
+                    codepoints += 1u32;
+                    p += 3u32;
+                } else if b0 >= 0xF0u8 && b0 <= 0xF4u8 && p + 3u32 < end_line
+                    && (buf[p + 1u32] & 0xC0u8) == 0x80u8 && (buf[p + 2u32] & 0xC0u8) == 0x80u8
+                    && (buf[p + 3u32] & 0xC0u8) == 0x80u8
+                    && !(b0 == 0xF0u8 && buf[p + 1u32] < 0x90u8)
+                    && !(b0 == 0xF4u8 && buf[p + 1u32] >= 0x90u8)
+                {
+                    codepoints += 1u32;
+                    p += 4u32;
+                } else {
+                    valid_utf8 = 0u32;
+                    p += 1u32;
+                }
+            }
+
+            if le > ls {
+                total_lines += 1u32;
+                if has_error {
+                    error_lines += 1u32;
+                    fnv_err = (fnv_err ^ line_fnv) * 16777619u32;
+                } else if has_warn {
+                    warn_lines += 1u32;
+                }
+            }
+            i = end_line;
+        }
+    }
+
+    return LogFilterResult {
+        valid_utf8: valid_utf8,
+        codepoints: codepoints,
+        total_lines: total_lines,
+        error_lines: error_lines,
+        warn_lines: warn_lines,
+        crc32_ieee: crc ^ 0xFFFFFFFFu32,
+        fnv1a_errors: fnv_err,
+    };
+}
+
+// Zero-arg parity self-test verified across RefEval == C11 == Wasm32 == N-API .node.
+// Includes exact IEEE CRC32 check vector "123456789" -> 0xCBF43926.
+@export(napi)
+fn selftest_utf8_crc32() -> u32 effect(pure) {
+    let mut digits = Buffer::<u8>::with_capacity(9u32);
+    for k in 0..9u32 {
+        digits.push(u8(49u32 + k));
+    }
+    let c = crc32_ieee_bytes(digits);
+    let ok = validate_utf8_bytes(digits);
+    return c ^ ok;
+}

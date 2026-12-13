@@ -1,268 +1,139 @@
-# VURO — `Vuro` Language + `VuroCore` Engine
+# Vuro — Verified Kernels & Safe Sandboxes for Native, Wasm, WebGPU & CUDA
 
 > ### **Verify Upfront, Run Optimally.**
-> Official site: **[vurolang.com](https://vurolang.com)**
+> Official site: **[vurolang.com](https://vurolang.com)** · AI Quick Reference: **[`docs/llms.txt`](docs/llms.txt)** (`3,985 B`)
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-[![Website: vurolang.com](https://img.shields.io/badge/Website-vurolang.com-0969da.svg)](https://vurolang.com)
 [![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
-[![Lean 4: 102 Theorems · 0 sorry](https://img.shields.io/badge/Lean_4-102_Theorems_%C2%B7_0_sorry-2ea44f.svg)](formal/Proofs/VuroHirTV.lean)
-[![VuroHIR TV: 19/19 Certified](https://img.shields.io/badge/VuroHIR_TV-19%2F19_Certified-2ea44f.svg)](verify/waves/wave4_receipt.json)
-[![State Coverage: 100%](https://img.shields.io/badge/Lean_4_MBT-89%2F89_Reachable_(100%25)-2ea44f.svg)](verify/formal_mbt/mbt_coverage_receipt.json)
-[![Zero External Crates](https://img.shields.io/badge/Rust_Deps-0_External_Crates-informational.svg)](verify/waves/wave4_receipt.json)
+[![Compiler Ring-0: 0 External Crates](https://img.shields.io/badge/Compiler_Ring--0-0_External_Crates-informational.svg)](docs/open_seams/ring0_ring1_policy_v33.json)
+[![Lean 4.34: 0 sorry](https://img.shields.io/badge/Lean_4.34-0_sorry_%C2%B7_78%2F78_b3elean-2ea44f.svg)](verify/waves/v3_3_stack_cert_report.md)
+[![Diff Fuzz: 10,000/10,000 · 0 Mismatches](https://img.shields.io/badge/4--Way_Diff_Fuzz-10%2C000%2F10%2C000_%C2%B7_0_Mismatches-2ea44f.svg)](verify/gates/MIG-011.sh)
+[![Mutation Kill: 20/20](https://img.shields.io/badge/Compiler_Mutation_Gate-20%2F20_(100%25)-2ea44f.svg)](verify/gates/PLT-030.sh)
+[![llvm-cov: 90.74% Core / 87.47% Unified](https://img.shields.io/badge/llvm--cov-90.74%25_Core_%2F_87.47%25_Unified-2ea44f.svg)](verify/gates/MIG-011.sh)
 
-> **A 16-core 3D V-Cache workstation with two RTX 3090s should not spend 90% of its time waiting on a 1995 single-threaded dynamic object graph.**
-
-**VURO** is a co-designed **compiler-friendly, AI-native, zero-GC, pure-static language (`Vuro v1.2`)** and **decoupled tri-backend engine (`VuroCore`)**. Instead of bolting another JIT tier onto JavaScript's dynamic heap, VURO drops 1995 dynamic scripting baggage and compiles a **single `.vuro` source of truth** through Lean 4 translation-validated `VuroHIR` into:
-
-- **Zero-LLVM C11 native binaries (`< 0.1 s` cold `vuro run`)** using only system `cc`,
-- **Zero-copy Node.js / Bun `.node` addons & multi-tenant HTTP Edge sandboxes** (`@export(napi | faas)`, zero `node-gyp`),
-- **Direct CUDA PTX (`sm_86`), WebGPU `.wgsl`, and binary SPIR-V** (`@shader(workgroup = N)`, zero `nvcc` / zero `.cu`), and
-- **Pure-Rust zero-LLVM WebAssembly (`.wasm` + `.mjs`/`.d.ts`)** with bit-exact Web == Native `CRC32` parity.
-
-| Dimension (vs Node.js `v22.14.0` V8 & Standalone Gates) | Result | Scope & Receipt |
-| :--- | :---: | :--- |
-| **Zero-LLVM Local Run** (`vuro run`, C11 fallback) | **`45.6 ms`** Linux / **`86.6 ms`** Mac cold (`6.0 ms` cached) | Representative `PLT-012` gate timings (`< 300 ms` budget), zero LLVM-20 ([gate](verify/gates/PLT-012.sh)) |
-| **`.vuro` -> Node/Bun Hot-Plug** (`@export(napi)` `.node`) | **`7.85x–17.87x`** Node · **`27.66x`** Bun | 100% `.vuro`-compiled (retired `kernels.c` in Wave 4), 9/9 safety ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
-| **Multi-Tenant Edge Runner** (`vuro-edge-serve`) | **`2.28 MiB`** / 100 tenants · **`3/3`** hostile attacks isolated | Linux `/proc/smaps_rollup` PSS (`23.38 KiB/tenant`) ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
-| **`.vuro @shader` GPU Offload** (RTX 3090 direct PTX) | **`697.09x`** kernel (`0.120 ms` vs `83.89 ms`) | 100% `.vuro -> PTX` (zero `nvcc`/`.cu`), exact `argmax` ([receipt](targets/parallel_gpu/shader_dogfood/gpu004_receipt_sansha249.json)) |
-| **`.vuro` -> Pure-Rust Wasm32** (10k-node interactive demo) | **`5.54x`** vs JS VDOM · **`7,005 B`** `.wasm` | 5-way bit-exact `CRC32 0xcdd752c7` (macOS/Linux Wasm == C11 == JS) ([receipt](targets/migrate/web_demo/mig005_receipt_sansha249.json)) |
-| **Native CPU Baseline** (`W1, W3–W6_pool` 6-arm geomean) | **`22.70x`** · `W2` 100-sandbox PSS **`159.11x`** | Full-spectrum native suite + `100,828 LOC` compile in `1.05 s` ([receipt](verify/waves/wave2_receipt.json)) |
-| **Lean 4 Proofs, `VuroHIR` TV & Lock-Step MBT** | **`102`** theorems · **`19/19`** live TV · **`89/89 (100%)`** MBT | `0 sorry`, `0` custom axioms, ASan/UBSan/TSan PASS ([receipt](verify/waves/wave4_receipt.json)) |
+> [!NOTE]
+> **Release Erratum (`v1.4.0` / `v2.0.0`)**: Earlier tags `v1.4.0` and `v2.0.0` contained disconnected prototypes and synthetic placeholders. We preserved git history transparently and quarantined all 9 legacy prototypes in [`docs/RELEASE_ERRATUM_V14_V20.md`](docs/RELEASE_ERRATUM_V14_V20.md). Every number in this README is freshly measured from the unified **`Vuro v1.5` (`b3ehive v3.3.0`)** compiler stack on disk and reproducible with one command: `bash verify/repro_all_v33.sh`.
 
 ---
 
-## What `Vuro v1.2` Looks Like
+## What Vuro v1.5 Is
 
-No tracing GC. No Rust `'a` lifetime puzzles. No hidden object shapes. Every function states its effect and deployment boundary in plain syntax, while `Table<T>` stores structs in 64-byte-aligned Struct-of-Arrays (SoA) columns that `VuroHIR` fuses into single-pass loops — verified by Lean 4 before codegen:
+**Vuro v1.5** is an open-platform, Apache-2.0, **18-keyword** compiled language (`module`, `extern`, `struct`, `enum`, `fn`, `let`, `mut`, `inout`, `if`, `else`, `for`, `in`, `while`, `match`, `return`, `lease`, `effect`, `pre`) designed for **hot data-oriented kernels, zero-GC multi-tenant sandboxes, and portable CPU/Wasm/GPU compute** — running natively on Node.js, Bun, standard browsers, macOS/Linux/Windows, WebGPU, and CUDA with zero proprietary runtime lock-in.
 
-```vuro
-module vuro::w4_bodies;
+From **one `.vuro` source file**, the Ring-0 (`0` external crates) unified compiler checks linear bounds, aliasing `lease(buf)`, `SharedSlice<T>` atomics, and transitive `effect(pure)` in `< 15 ms`, flattens nested flat structs into contiguous **Auto-SoA** columns (`Table<T>`), and emits:
 
-struct Body {
-    x: f64, y: f64,
-    vx: f64, vy: f64,
-    mass: f64, dt_inv_m: f64,
-}
-
-@export(napi, batch)
-fn step_bodies_vuro(bodies: inout Table<Body>, dt: f64, steps: i64) -> Result<f64, i32>
-    effect(pure)
-    pre(dt > 0.0)
-{
-    let checked_steps: i64 = div_checked(steps, 1i64)?;
-    if checked_steps > 0i64 {
-        bodies.where(b -> b.mass > 0.0).update(b -> {
-            b.dt_inv_m = dt / b.mass;
-        });
-        for _s in 0i64..checked_steps {
-            bodies.update(b -> {
-                let r2: f64 = (b.x * b.x + b.y * b.y) + 1.0;
-                let inv_r: f64 = 1.0 / sqrt_pure(r2);
-                let coeff: f64 = (-16.0 * inv_r * inv_r * inv_r - 0.0625) * b.dt_inv_m;
-                b.vx = (b.vx + b.x * coeff) * 0.99609375;
-                b.vy = (b.vy + (b.y * coeff - 9.8125 * dt)) * 0.99609375;
-                b.x = b.x + b.vx * dt;
-                b.y = b.y + b.vy * dt;
-            });
-        }
-    }
-    return ok(bodies.where(b -> b.mass > 0.0)
-        .map(b -> 0.5 * b.mass * (b.vx * b.vx + b.vy * b.vy))
-        .sum(v -> v));
-}
-```
-
-Four co-designed rules make `Vuro` simultaneously **compiler-friendly** and **AI-friendly**:
-
-1. **Canonical zero-sugar syntax + structured diagnostics** — one unambiguous form per construct, 12 explicit scalar widths (`u8..f64`, `f16`, `u8_clamped`) with zero implicit coercion (`VURO3101`), strictly acyclic module DAGs (`100,828 LOC` across 100 modules in `1.05 s` Dev / `4.13 s` Release on 32 threads), and JSON `fix_hint` + `vuro-lsp-lite` quick-fixes built for both humans and coding agents.
-2. **Mutable Value Semantics (MVS) + lexical `lease` + `Pool<T>` / `Handle<T>`** — flat C-ABI structs, explicit `inout` exclusivity with automatic $O(k^2)$ `noalias` guards, and zero-alloc `Result<T, E>` + `?` with uncatchable `!Terminate`. Lexical `lease(buf)` blocks `detach`/`resize`/`memory.grow` while borrowed, paired with unified 30-bit Perceus sticky reuse (`RC_STICKY = -0x4000_0000`) and finite 32-bit generational handles (`RETIRED_GEN = 0xFFFFFFFF`).
-3. **Algebraic Effect Lattice (`pure <= io <= async`)** — `VuroFormal.pure_disjoint_commute` proves in Lean 4 that disjoint `effect(pure)` passes commute across arbitrary thread schedules, breaking JavaScript's single-thread lock without data races (`SharedSlice<T>` enforces atomic-only access).
-4. **Columnar `Table<T>` Deforestation + Static CSR Reactives + `@shader`** — `.where` / `.update` / `.map` / `.sum` chains fuse into single-pass loops with zero temporary heap allocations; `signal` / `derived` lower to static CSR `u64` dirty-bitsets; `@shader(workgroup = N)` lowers one `.vuro` kernel straight to CUDA PTX, WGSL, and SPIR-V.
+1. **Zero-LLVM Pure-Rust WebAssembly (`Tier C1`)**: `<= 10 KB` `.wasm` + `.d.ts` + executable `\0asm` `VRB2` envelope in `< 5 ms`, plus a **`272.8 KiB` gzip-9** self-hosted browser compiler (`vuro_web_compiler.wasm`, `0` host imports).
+2. **ISO C11 Native Binaries & Zero-`node-gyp` Node-API v8 `.node` Addons (`Tier C2`)**: compiled with system `cc -O3` (explicitly credited) and an inline ~100-line N-API header (`0` Python `gyp`, `0` `node-addon-api`).
+3. **General WebGPU `.wgsl` (`Ring-0`)**: zero hardcoded templates, lowering arbitrary `@shader(workgroup = N)` Auto-SoA transforms and `workgroupBarrier()` tree reductions in `< 0.1 ms`.
+4. **General CUDA `sm_86` `.ptx` (`Ring-0`, `0` `nvcc`)**: lowering arbitrary Auto-SoA kernels and `shfl.sync.bfly.b32` warp reductions directly to PTX ISA 7.8.
+5. **Opt-In Alive2-Style Translation Validation (`--verify-ir` / `@verify(tv)`)**: lowers real user pre/post HIR into Lean 4.34 (`bv_decide` + `Init`-only reflective checker), honestly tagging `@fast_math` float and `effect(io)` functions `SKIPPED`.
 
 ---
 
-## Architecture at a Glance
+## Verified Benchmarks & Security Receipts
 
-```text
-  .vuro v1.2 Source (14 real .vuro programs, 1,004 LOC) / .webidl & .wit Interface Specs
-                 │
-                 ▼
-  ┌─────────────────────────────────┐  Acyclic zero-dep Rust frontend + vuro-lsp-lite
-  │ platform/{spec,frontend,vuro_v12,│  12 scalars · MVS · Result+? · lease · SharedSlice
-  │          lsp_lite}              │  @export · @shader · signal/derived CSR · fix_hint
-  └──────────────┬──────────────────┘
-                 ▼
-  ┌─────────────────────────────────┐  Deforestation · Auto-SoA (64B) · 30-bit Perceus
-  │  platform/hir + VuroHIR v1.2     │══▶ formal/ vuro_hir_tv (Lean 4 Translation Validation:
-  └──────────────┬──────────────────┘    37 theorems, 19/19 live TV_PASS before codegen)
-                 ▼
-  ┌─────────────────────────────────────────────────────────────────────────┐
-  │                 Tri-Backend Zero-Friction Execution Spine               │
-  │  1. Fast Path: VuroHIR -> ISO C11 (<0.1s vuro run, zero LLVM, napi/faas)  │
-  │  2. Web Path:  Pure-Rust VuroHIR -> Wasm32 + .mjs/.d.ts + .wgsl (0 LLVM) │
-  │  3. Turbo:     MLIR-20 / LLVM-20 (-O3, AVX-512) · Direct PTX / SPIR-V   │
-  └──────────────┬──────────────────────────────────────────────────────────┘
-                 ▼
-  ┌─────────────────────────────────┐  VirtualCage (PROT_NONE) · TaggedHandle · StackGuard
-  │ platform/{pal,runtime_mem,      │  SandboxQuota · ExternalBufferLease · RFC 8259 JSON
-  │          hardening}             │  Fair FutexQueue · Seeded SipHash-1-3
-  └──────────────┬──────────────────┘
-                 ▼
-  ┌─────────────────────────────────┐  Lean 4: VuroFormal(18) + VuroModel(47) + VuroHirTV(37)
-  │   formal/ + verify/             │  = 102 theorems (0 sorry) · MBT 89/89 (100%) · TSan
-  └─────────────────────────────────┘
-```
+All numbers below were measured live on **Apple M3 Max (Darwin arm64, `rustc 1.99.1`, `node v22.14.0`, `bun 1.2.21`)** and **NVIDIA GeForce RTX 3090 (`sm_86`, CUDA `13.0`)** with bit-exact parity checks and ABBA/BAAB interleaved runs (`N >= 16`).
 
-| Directory | Role | Contents |
+### 1. Hero 1 — Browser Compiler (`274 KiB` gz) & `2.7 KB` Bit-Exact Wasm (`MIG-012`)
+
+10,000 Auto-SoA particles × 64 steps + IEEE 802.3 CRC32 (`0xfac3add9` quantized / `0x37da3f9c` raw 160 KB `Float32Array` columns, `16/16` bounds elided, `N = 17` ABBA/BAAB):
+
+| Implementation | Runtime | Binary Size | Compile Wall | Median (ms) | 95% CI (ms) | CRC32 |
+| :--- | :--- | ---: | ---: | ---: | :---: | :---: |
+| **`vuro_native_c11_o3`** | Native arm64 (`cc -O3`) | `33,736 B` | `87.8 ms` | **`1.531`** | `[1.519, 1.555]` | `0xfac3add9` |
+| `rust_nostd_wasm_bun` | Bun 1.2.21 | `2,195 B` (`826 B` gz) | `176.8 ms` (LLVM) | `3.039` | `[2.935, 3.159]` | `0xfac3add9` |
+| `rust_nostd_wasm_node` | Node v22.14.0 | `2,195 B` (`826 B` gz) | `176.8 ms` (LLVM) | `3.317` | `[3.248, 3.322]` | `0xfac3add9` |
+| **`vuro_wasm_node`** | Node v22.14.0 | **`2,742 B`** (`1,405 B` gz) | **`4.88 ms` (in-browser Wasm)** | **`5.844`** | `[5.770, 5.952]` | `0xfac3add9` |
+| **`vuro_wasm_bun`** | Bun 1.2.21 | **`2,742 B`** (`1,405 B` gz) | reused `.wasm` | **`5.889`** | `[5.873, 5.960]` | `0xfac3add9` |
+| `typedarray_soa_bun` | Bun 1.2.21 (`Float32Array`) | JS source | JIT | `6.518` | `[6.358, 6.566]` | `0xfac3add9` |
+| `typedarray_soa_node` | Node v22.14.0 (`Float32Array`) | JS source | JIT | `10.495` | `[10.313, 10.765]` | `0xfac3add9` |
+
+- Browser compiler `vuro_web_compiler.wasm`: **`847,605 B` raw / `274.37 KiB` gzip-9** (`0` host imports); native stripped `vuro` CLI: **`931.5 KiB`** (`PLT-032`).
+- Absent host toolchains (`zig`, `moonbit`, `wasm-opt`, `wasm-bindgen`) are honestly marked `toolchain_absent_on_host` in receipts.
+
+### 2. Hero 2 — Equalized 100-Sandbox Isolation Race & Live Red-Team (`CIO-007`)
+
+`N = 16` ABBA/BAAB fresh-process trials, measuring macOS kernel `RUSAGE_INFO_V2` `phys_footprint` (cross-checked `< 3%` against `/usr/bin/footprint`), RSS, and VSZ across 100 live bit-exact tenants. Class A (in-process) and Class B (OS-kernel process) are strictly separated:
+
+| Isolation Class & Participant (100 Live Tenants) | Declared Threat Model | Med (ms) | `phys_footprint` (MiB) | RSS (MiB) | Inc (KiB/tenant) |
+| :--- | :--- | ---: | ---: | ---: | ---: |
+| **Class A · Vuro Tier S1** (`VirtualCage` + `vuroc` AOT) | Untrusted `.vuro` source compiled by trusted `vuroc` AOT into Ring-0 `VirtualCage` | **`0.32`** | **`3.53`** | `7.66` | **`17.9`** |
+| **Class A · Vuro Tier S2** (`wasmtime` AOT no-JIT) | Untrusted 3rd-party `.vrb` (`\0asm`) in 100 `wasmtime::Store` linear memories (`4 MiB` + fuel) | **`14.74`** | **`12.28`** | `15.89` | **`106.5`** |
+| Class A · Node v22 (`100 worker_threads`) | 100 distinct V8 Isolates + OS threads | `232.23` | `897.47` | `890.94` | `9,086.4` |
+| Class A · Bun 1.2 (`100 worker_threads`) | 100 distinct JavaScriptCore Workers | `146.35` | `570.31` | `590.19` | `5,703.6` |
+| Class A · Node v22 (`100 vm.Context` ref) | Shared 1 V8 Isolate (not a security boundary per Node docs) | `21.39` | `29.41` | `56.51` | `197.3` |
+| **Class B · 100 Apple Seatbelt OS Workers** | Independent OS processes (`MMU` + kernel MAC `(deny network*)(deny file-write*)`) | `91.90` | `120.27` | `164.02` | `1,231.6` |
+
+- **Live Red-Team (`0/16` escapes, `16/16` blocked)**: 10,000-deep JSON bomb, `>4 MiB` OOM spray (`99/99` siblings survive), generational `Pool<T>` UAF handle replay, infinite-loop `!Terminate` fuel preemption, and Seatbelt kernel `EPERM` egress/FS-write probes.
+
+### 3. Hero 3 & 4 — Zero-`node-gyp` 1-File 4-Target & 5 Pure-`.vuro` OSS Hotspots (`CIO-008`, `MIG-014`)
+
+- **Hero 3 (`particles_4target.vuro`)**: One `.vuro` file compiles to Native arm64 (`34 KB`), Zero-`node-gyp` N-API `.node` (`52 KB`), Zero-LLVM Wasm (`4,840 B`, `95 µs`), and WebGPU WGSL (`2,380 B`, `264 µs`) — bit-exact `0x41f7cccd`.
+- **Hero 4 (5 × 100%-`.vuro` kernels, `0` `extern` declarations, ABBA/BAAB `N = 16`, 64 KB zero-copy `.node` vs TypedArray Node v22)**:
+  - **RFC 5322/MIME & Zero-XSS HTML Email Sanitizer** (`01_rfc5322_mime_html_sanitizer.vuro`, `15/15` XSS vectors `0` residue): **`2.66x`** over Node (`129.26 µs` vs `343.45 µs`; matches `rustc -O3` `125.69 µs`!).
+  - **NDJSON/CSV Columnar Filter**: **`2.66x`** over Node (`127.20 µs` vs `337.78 µs`).
+  - **CommonMark Code-Fence Scanner**: **`3.29x`** over Node (`70.58 µs` vs `232.13 µs`).
+  - **2D Spatial-Hash Auto-SoA ECS**: **`2.30x`** over Node zero-copy (`11.09 µs` vs `25.56 µs`); honestly **`0.65x`** when materializing JS objects (demonstrating why zero-copy TypedArrays matter).
+  - **UTF-8 + IEEE CRC32 Log Filter**: **`1.67x`** over Node (`261.70 µs` vs `436.68 µs`).
+  - **Sub-1 KB FFI Crossover (256 B)**: honestly `0.48x–1.27x` — stay in JS below `1 KB`.
+- **`vuro profile` + MIT `oxc_parser 0.162.0` `vuro adapt` (`MIG-014`)**: parses real V8 `--cpu-prof` hotspots, extracts typed TS signatures (honestly skipping `eval`/`Proxy`/DOM as `SKIP_DYNAMIC_JS`), and emits zero-`node-gyp` `.node` + parity harness (`21.93x` on 64 KB `countDelimiter`).
+
+### 4. Hero 5 — `< 15 ms` Static Bug Catch, `< 4 KB` `llms.txt` & `VuroEval-50` (`MIG-013`)
+
+- **`docs/llms.txt`**: `3,985 B` (`<= 4,096 B`), covering all 18 keywords, 4 Anti-Cartesian laws, and `3/3` live-compiled examples.
+- **Hero 5 (`0.045–0.158 ms` static catch)**: catches linear bounds OOB (`i + 1 <= len`), `lease(buf)` mutation/detach, non-atomic `SharedSlice<T>` writes, and 3-hop transitive `effect(pure)` I/O before codegen — while live Node v22 TypeScript counterexamples miss all 4 statically.
+- **`VuroEval-50`**: **`50/50`** Vuro (`RefEval == Wasm32`, avg `1,238 B` `.wasm`, max check `0.594 ms`), **`50/50`** TypeScript, and **`50/50`** Rust reference oracles pass live (`50/50` Zig references present; Zig not installed on host). Live 4-frontier-LLM API runs remain honestly marked **`PENDING_API_KEYS`** (zero fabricated LLM scores).
+
+### 5. General GPU Backends — Apple M3 Max Metal (`GPU-005`) & NVIDIA RTX 3090 (`GPU-006`)
+
+Zero hardcoded benchmark templates — every `.wgsl` and `.ptx` shader is lowered dynamically from `VuroHIR`:
+
+| Hardware & Backend | Differential Oracle (`GPU == RefEval`) | Fair Peer Benchmark (`Vuro` vs Hand-Written GPU) | Effective BW | Ratio |
+| :--- | :---: | :--- | ---: | ---: |
+| **Apple M3 Max Metal** (`wgpu` WGSL) | **`33/33`** (`431,977` elems, `0` mismatches) | 1M 7-col Auto-SoA particles vs hand WGSL (`0.138 ms` vs `0.139 ms`, 1-ns HW ts) | **`395.7 GB/s`** | **`0.993x`** |
+| **NVIDIA RTX 3090** (`sm_86` PTX, `0` `nvcc`) | **`13/13`** (`33,242` elems, `0` mismatches) | 16M 7-col Auto-SoA particles vs CUDA C++ `nvcc -O3` (`1.047 ms` vs `1.044 ms`) | **`833.6 GB/s`** | **`99.8%` of CUDA C++** |
+| **NVIDIA RTX 3090** (`sm_86` PTX, `0` `nvcc`) | included above | 16M AXPY + clamp vs CUDA C++ `nvcc -O3` (`0.243 ms` vs `0.243 ms`) | **`829.6 GB/s`** | **`100.0%` of CUDA C++** |
+| **NVIDIA RTX 3090** (`sm_86` PTX, `0` `nvcc`) | included above | 16M `shfl.sync.bfly.b32` `reduce_sum` vs CUDA C++ `nvcc -O3` (`0.095 ms` vs `0.095 ms`) | **`708.5 GB/s`** | **`100.5%` of CUDA C++** |
+
+*(Full PCIe H2D + Kernel + D2H residency break-even curves are published honestly in [`rtx3090_verified_receipt.json`](targets/parallel_gpu/ptx_general_roofline/rtx3090_verified_receipt.json).)*
+
+### 6. Formal Verification & Un-Gameable Coverage (`PLT-027`, `PLT-030`, `MIG-011`)
+
+- **Lean 4.34 (`0 sorry`, clean axioms)**: [`AntiCartesianV15.lean`](formal/V15Specs/AntiCartesianV15.lean) (4 Exclusion Laws), [`VerifyIrV15.lean`](formal/V15Specs/VerifyIrV15.lean) (live `--verify-ir` catches single-point $1/2^{32}$ miscompilations invisible to random fuzzing), and `b3elean` **`78/78`** certified stack ([report](verify/waves/v3_3_stack_cert_report.md)).
+- **Compiler Mutation-Kill Gate (`PLT-030`)**: **`20/20` (`100%`)** real miscompilation bugs across HIR, Wasm32, C11, and WGSL killed (`0` survived).
+- **4-Way Out-of-Process Differential Fuzzing (`MIG-011`)**: **`10,000/10,000`** unique programs (`C11 == Wasm32 == VRB2 == RefEval`, plus `2,000` `WGSL`) with **`0` mismatches**, plus **`10,000,000`** structure-aware fuzz runs (`0` panics, `0` XSS invariant violations).
+- **Real `llvm-cov` Coverage (`MIG-011`)**: **`90.74%`** line coverage on `vuro_v15_unified` (`2,421 / 2,668` lines) and **`87.47%`** across all 4 unified `v1.5` compiler crates (`7,211 / 8,244` lines).
+
+---
+
+## Where Vuro Loses Today (Upfront Disclosure)
+
+Do **not** migrate workloads in this table to Vuro v1.5 — keep the right tool for the job ([full matrix](targets/migrate/hero1_vurolang_playground/WHERE_VURO_LOSES.md)):
+
+| Workload | Why Vuro v1.5 Loses | Use Instead |
 | :--- | :--- | :--- |
-| [platform/](platform/) | Language, tri-backend core & LSP | `spec/`, `pal/`, `runtime_mem/`, `hardening/`, `frontend/`, `hir/`, `mlir_backend/`, `vuro_v12/`, `c11_backend/` (`vuro` CLI), `lsp_lite/` (`vuro-lsp-lite`) |
-| [targets/cpu_io/](targets/cpu_io/) | CPU, I/O, N-API & Edge Runner | `io_runtime/`, `codecs/`, `edge_pack/`, `ffi_wasm/`, `napi_plug/` (`vuro_src/*.vuro`), `edge_runner/` (`vuro-edge-serve`) |
-| [targets/parallel_gpu/](targets/parallel_gpu/) | Multi-core & `.vuro @shader` GPU | `multicore/` (M:N work-stealing), `simd_tiling/`, `gpu_offload/`, `shader_dogfood/` (`.vuro -> PTX/WGSL/SPIR-V`, zero `.cu`) |
-| [targets/migrate/](targets/migrate/) | Migration, Cross-OS & Web Wasm | `ts_to_vuro/`, `diff_fuzz/` (60/60 parity), `cross_dist/` (8 targets), `web_plug/`, `wasm_backend/` (`vuro-wasm`), `web_demo/` (`scene_grid.vuro` + `index.html`) |
-| [formal/](formal/) | Lean 4 proofs & TV validator | `VuroFormal` (18), `VuroModel` (47), `VuroHirTV` (37) = **102 theorems**, `vuro_model_oracle`, `vuro_hir_tv`, `StackCert.lean` (34/34) |
-| [verify/](verify/) | Oracle harness, MBT & closures | Frozen `W1–W8` runner, `formal_mbt/` (100% Lean-guided MBT), `gates/` (34 gates), `waves/wave{2,3,4}_receipt.json` |
-| [vurolang/](vurolang/) | Constitution & evolution log | [ARCHITECTURE_CONSTITUTION.md](vurolang/ARCHITECTURE_CONSTITUTION.md) + 7 engineering reflections + `v1.1 -> v2.0` roadmap |
-
-Codebase footprint: **`83,126 LOC`** (`platform: 25,807` · `formal: 6,953` · `targets: 39,925` · `verify: 10,441`) across **`24` Cargo manifests** — **zero external crates.io packages**, **zero npm packages**, and **zero `node-gyp`**.
+| **Sub-1 KB FFI calls / tiny helpers** | JS ↔ N-API / Wasm boundary overhead exceeds compute below `~1–8 KB` | JavaScript / TypeScript |
+| **Dynamic JS / DOM / React web apps** | No dynamic prototypes, `eval`, `Proxy`, JSX, or GC object graph | TypeScript / React / Svelte |
+| **Large `crates.io` / `npm` ecosystem apps** | Tiny Ring-0 stdlib; no massive package registry | Rust / Node.js / Go |
+| **Peak offline LLVM SIMD Wasm loops** | Zero-LLVM `<5 ms` browser Wasm trades peak LLVM optimization for instant compile | Stripped `no_std` Rust or `vuro build --target native --opt O3` |
+| **Tensor-Core GEMM / FlashAttention / tiled 3D stencils** | No `wmma`/`mma.sync`, async TMA, or autotuned tile scheduling | Triton / CUDA C++ / CUTLASS |
+| **Arbitrary recursive heap graphs** | Recursive types banned in `Table<T>` (use `Pool<T>` + `Handle<T>`) | Rust / C++20 |
 
 ---
 
-## Benchmarks: Single-Source `.vuro` Dogfooding & Native Suite
-
-All head-to-head benchmark comparisons vs pinned **Node.js `v22.14.0` (V8)** and **Bun `1.3.14` (JSC)** use paired **`ABBA/BAAB`** trials (`N = 7` valid pairs, warmups discarded, 95% CI, serialized via `flock`) on an **AMD Ryzen 9 9950X3D2** (16C/32T, 192 MiB L3 3D V-Cache, AVX-512) + **2× NVIDIA RTX 3090**, governed by frozen [docs/oracle_contract.md](docs/oracle_contract.md).
-
-### 1. Wave 4 Single-Source-of-Truth `.vuro` Dogfooding (Zero Hand-Written Kernels)
-
-Every benchmark below compiles directly from real `.vuro` files in this repository — passing Lean 4 `vuro_hir_tv` translation validation before emitting native C11, `.node`, CUDA PTX, or `.wasm` (retiring `kernels.c`, `w7_cuda.cu`, and hand-assembled Wasm from all Wave 4 paths; Wave 3 prototypes stay frozen only for historical gates):
-
-| Target & `.vuro` Source | JS / V8 Baseline | `.vuro`-Compiled Output | Geomean Speedup (95% CI) | Parity, Memory & Verification Notes |
-| :--- | ---: | ---: | :---: | :--- |
-| **`vuro run`** (`hello_physics.vuro`, C11 fallback) | — | **`45.6 ms`** Linux / **`86.6 ms`** Mac | **Zero LLVM** (`6.0 ms` cached) | Representative `PLT-012` gate timings (`< 300 ms` budget, system `cc` only); `3/3` Lean TV PASS in `M-006` ([gate](verify/gates/PLT-012.sh), [receipt](verify/waves/wave4_receipt.json)) |
-| **`W4_vx` N-API** (`w4_bodies.vuro -> .node`, Node v22) | `10.57 ms` (med) | `1.34 ms` (med) | **`7.85x`** `[7.84x, 7.86x]` | 65,536 bodies × 50 steps, `rel_err < 1e-11`, 9/9 safety PASS, zero `kernels.c` ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
-| **`W5_vx` N-API** (`w5_scan_hash.vuro -> .node`, Node / Bun) | `185.98 ms` / `286.90 ms` (med) | `10.41 ms` / `10.39 ms` (med) | Node **`17.87x`** `[17.86x, 17.89x]` · Bun **`27.66x`** `[27.55x, 27.84x]` | 16 MiB strict RFC 3629 UTF-8 + SipHash-1-3 (`1,539.8 MiB/s` on Bun) ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
-| **`W3_vx` N-API** (`w3_json_edge.vuro -> .node`, Node v22) | `112.22 ms` (med) | `9.83 ms` (med) | **`11.55x`** `[11.37x, 11.74x]` | Strict RFC 8259 depth-64 + duplicate keys + lone surrogates + SipHash-1-3 ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
-| **Edge Runner** (`vuro-edge-serve` + `w3_json_edge.vuro`) | — | **`2.28 MiB`** / 100 tenants | **`3/3`** hostile attacks isolated | Linux `/proc/smaps_rollup` PSS (`2,338 KiB`); blocks depth-128 (`422`), oversize/quota (`413`), spin-DoS (`408` in `52.1 ms`) ([receipt](targets/cpu_io/edge_runner/cio006_receipt_sansha249.json)) |
-| **`W7_vx` GPU** (`w7_stencil_vsearch.vuro -> PTX`, RTX 3090) | `83.89 ms` (mean) | `0.120 ms` kernel / `0.163 ms` launch+sync+D2H (mean) | **`697.09x`** `[678.62x, 716.06x]` | Direct `.vuro -> PTX sm_86` (zero `nvcc`/`.cu`), `max_rel_err 1.84e-7`, 7/7 exact `argmax`; launch+sync+D2H (excl. 80 MiB H2D) **`513.90x`**; cold in-process `wall_ms`: `251.94 ms` (`303.82 ms` proc-wall incl. `cuCtxDestroy`) vs Node `179.75 ms` ([receipt](targets/parallel_gpu/shader_dogfood/gpu004_receipt_sansha249.json)) |
-| **`Web Demo`** (`scene_grid.vuro -> Wasm32`, 10k nodes × 30f) | `21.90 ms` (mean) | `3.95 ms` (mean) | **`5.54x`** `[5.43x, 5.64x]` | Pure-Rust zero-LLVM `7,005 B` `.wasm` (`817 B` `name` sec); **5-way bit-exact `CRC32 0xcdd752c7`** (macOS & Linux Wasm == macOS & Linux C11 Native == JS Ref; Linux receipt + `MIG-005.sh` cross-OS gate); `memory.grow` epoch guard PASS ([receipt](targets/migrate/web_demo/mig005_receipt_sansha249.json)) |
-
-### 2. Full-Spectrum Native `VuroCore` Baseline (`W1–W8`, Wave 2)
-
-Preserved native engine measurements against Node.js `v22.14.0` ([wave2_receipt.json](verify/waves/wave2_receipt.json)):
-
-| Workload | V8 (`Node v22.14.0`, mean) | `VuroCore` (mean) | Geomean Speedup (95% CI) | Scope & Notes |
-| :--- | ---: | ---: | :---: | :--- |
-| **`W1`** Cold Start (`200` spawns) | `2,288.4 ms` (`11.44 ms/ea`) | `62.5 ms` (`0.313 ms/ea`) | **`36.59x`** `[36.01x, 37.18x]` | Dead-stripped AOT ELF (`edge_pack`) |
-| **`W2`** 100-Sandbox Memory (`PSS`) | `987.71 MiB` (`1,011,419 KiB`) | `6.21 MiB` (`6,357 KiB`) | **`159.11x`** `[158.88x, 159.35x]` | `/proc/smaps_rollup` PSS across 100 live sandboxes |
-| **`W3`** Zero-Copy HTTP/JSON I/O | `49.75 ms` | `3.63 ms` | **`13.72x`** `[12.91x, 14.58x]` | Schema-specialized Rust SIMD codecs + `io_uring` |
-| **`W4`** ECS / SoA Compute | `157.50 ms` | `3.42 ms` | **`46.18x`** `[42.92x, 49.69x]` | `.vuro` -> `VuroHIR` -> MLIR-20/LLVM-20 AOT binary |
-| **`W5`** UTF-8 + BLAKE3 Scan | `1,063.34 ms` | `26.23 ms` | **`40.57x`** `[39.07x, 42.13x]` | AVX-512 SIMD scan pipeline |
-| **`W6`** Multi-Core Graph (vs V8 1T) | `154.42 ms` | `8.01 ms` | **`19.28x`** `[18.56x, 20.03x]` | M:N work-stealing runtime (87% of 96 MiB/CCD L3 gather roofline, [L-001](canon/lessons.tsv)) |
-| **`W6_pool`** Multi-Core (vs `worker_threads`) | `63.75 ms` | `8.46 ms` | **`7.54x`** `[6.94x, 8.20x]` | Zero isolate copy, zero STW GC |
-| **`W8`** Self-Compile (`100,828 LOC`) | — | `1.05 s` Dev / `4.13 s` Rel | **PASS** (upper `1.31 s` / `4.48 s`) | 100 modules, 5,800 fns, 32 threads |
-
-- **6-arm CPU latency geometric mean (`W1, W3, W4, W5, W6, W6_pool`)**: **`22.70x`** vs Node.js v22 *(8-arm Wave 2 composite including `W2` PSS and Wave 2 `W7` GPU prototype: `43.35x`; superseded in Wave 4 by `.vuro`-compiled `W7_vx` above at `697.09x` kernel)*.
-- **V8 differential fuzzer** (`targets/migrate/diff_fuzz/`): **60/60** exact parity (`12.28x` median, `41.40x` SoA pipeline geomean).
-
----
-
-## Fast Is Easy to Fake. Correctness Isn't.
-
-Benchmarks hide the hardest part of building a runtime: **the non-API security invariants and compiler-pass bugs buried inside mature engines**. We audited **16 core V8 source files** line by line (`v8/v8@b280bda3`, 600+ verified `path:line` citations — see [docs/learn/v8_gap_matrix.md](docs/learn/v8_gap_matrix.md)) and closed **13 concrete gap clusters (`G01–G13`)**:
-
-- **Memory & Sandbox**: Out-of-band metadata + `PROT_NONE` guard pages (`VirtualCage`), finite `u32` handles permanently retired at `RETIRED_GEN = 0xFFFFFFFF` with runtime `TagRange` + host `zap()`, and per-sandbox soft/hard OOM quotas with deterministic OOM fault injection.
-- **Execution & Buffer Boundaries**: Lock-free `VuroStackGuard` interrupt lattice (`TerminateOnly < NoHeapWrites < AnyEffect`), uncatchable `!Terminate` propagation across nested `TryFrame`s, lexical `lease(buf)` / `ExternalBufferLease` blocking `detach`/`resize`/`memory.grow` while pinned, and atomic-only `SharedSlice<T>` forbidding non-atomic `&mut` data-race UB.
-- **Numerics, Parsing, Concurrency & Hashing**: Total UB-free `DoubleToInt32`, `f64_to_f16` (round-half-to-even verified across all 65,536 bit patterns), `INT64_MIN / -1` trapping, iterative bounded-depth RFC 8259 JSON defeating 10,000-deep nesting DoS & lone UTF-16 surrogates, fair per-address `FutexQueue` eliminating bucket-collision lost wakeups, and process-seeded SipHash-1-3 (`kZeroHash = 27`).
-
-Formal verification sits at the exact sweet spot — **TCB state machines + one layer up into `VuroHIR` Translation Validation** (keeping all Lean 4 proofs compact at `6,953 LOC`, deliberately avoiding CompCert-scale >100k LOC machine-backend proofs):
-
-- **`102` public Lean 4 theorems** across **`VuroFormal` (18)** + **`VuroModel` (47)** + **`VuroHirTV` (37)**, with **zero `sorry`**, **zero custom `axiom`**, and **zero `native_decide`**, kernel-checked by `leanchecker`.
-- **`VuroHIR` Translation Validation (`VuroHirTV.hir_passes_sound`)**: Proves soundness of Deforestation fusion, 64-byte Auto-SoA columnar layout, and 30-bit Perceus sticky FBIP reuse (`RC_STICKY = -0x4000_0000`), backed by the compiled validator binary `vuro_hir_tv` (`27/27` positive + adversarial witness self-tests, plus **`19/19` live `TV_PASS`** across all 7 dogfooded `.vuro` programs in `M-006`).
-- **Lean 4-Guided Lock-Step MBT**: `12,763` transitions (`63,890` across 5 seeds) drive `vuro_model_oracle` alongside real Rust/C implementations with **0 mismatches**, **`89/89 (100.0%)` reachable cells hit**, and **`0/27` proved-unreachable cells triggered**. The suite adds DDMIN trace shrinking (`65 -> 4` ops), **45/45** 3-way parity (`Lean 4 == MLIR-20 ELF == Node v22 JS/Wasm`), and clean **ASan/LSan/UBSan + 4-thread TSan** on Linux x86_64 *(note: `Miri` is not installed in the test toolchain and is recorded as `not_installed_in_toolchain`)*.
-- **Real bugs caught in the wild**: Live Bun 1.3.14 testing caught a genuine JavaScriptCore N-API `FastTypedArray` pre-materialization stale-pointer trap. Lock-step MBT exposed 5 spec-vs-implementation cracks (Perceus 30-bit sticky guard bands, zero-length lease pinning, deferred `zap()` generation bumps, DMA quarantine bitmasks, and soft-quota `>=` vs `>` boundary), while Clang-20 UBSan caught C11 unsigned wraparound at `w == 1`.
-
----
-
-## Honest Scope, Maturity Matrix & Three-Tier Pluggability Boundary
-
-### Current Maturity Matrix (Wave 4 — `Vuro v1.2`)
-
-| Layer | Shipped & Verified Today | Where It Lives | Planned in `v2.0` ([Constitution](vurolang/ARCHITECTURE_CONSTITUTION.md)) |
-| :--- | :--- | :--- | :--- |
-| **`.vuro` Language (`v1.2`)** | 12 scalar widths (`u8..f64`, `f16`, `u8_clamped`), zero-alloc `Result<T,E>`+`?`, `!Terminate`, `SharedSlice<T>`, lexical `lease`, `extern host/webidl/wit`, `@export(napi\|web\|faas)`, `@shader`, static CSR `signal`/`derived`, 30-bit Perceus sticky, overflow-free `BoundsCheckShift` | `platform/{spec,frontend,hir,vuro_v12}/` | `monotonic enum`, `spec machine` blocks auto-emitting Lean 4 obligations |
-| **Tri-Backend & DX** | Zero-LLVM C11 fallback (`vuro run <0.1s`), pure-Rust zero-LLVM Wasm32 (`vuro-wasm`), MLIR-20/LLVM-20 turbo, direct CUDA PTX/WGSL/SPIR-V (`vuro-shader-dogfood`), `vuro-lsp-lite` + TextMate grammar | `platform/{c11_backend,mlir_backend,lsp_lite}/`, `targets/{migrate/wasm_backend,parallel_gpu/shader_dogfood}/` | Full MLIR-20 GPU/CPU auto-tuning profiles & editor extension packaging |
-| **Runtime, N-API & Edge** | Zero-dep Rust + C11 hardening (`libvuro_hardening.a`), `.vuro`-compiled `vuro_addon_vx.node` (Node & Bun 9/9 PASS), single-command multi-tenant HTTP `vuro-edge-serve`, 10k-node interactive `web_demo` (`index.html`) | `platform/{pal,runtime_mem,hardening}/`, `targets/cpu_io/edge_runner/`, `targets/migrate/web_demo/` | Multi-worker cluster scheduler & expanded WebIDL/WIT binding library |
-
-### Three-Tier Pluggability Boundary
-
-| Tier | Stable Pluggability Boundary | Is `libv8.so` Still Present? | Best Fit |
-| :--- | :--- | :---: | :--- |
-| **1. Server / Desktop Hot-Plug** | Official Node-API v8 (`.node` compiled from `.vuro`) | Yes (runs Express / npm glue) | Drop into Node / Bun / Electron apps to replace the 10–20% hot modules burning 80–95% of CPU |
-| **2. Current Browser Hot-Plug** | Pure-Rust Wasm32 linear memory + WebGPU `.wgsl` + `.mjs`/`.d.ts` | Yes (runs Blink DOM / Web APIs) | Heavy web apps (editors, maps, 3D, local AI, large reactive grids) offloading compute off the main thread |
-| **3. Full Native / Edge FaaS** | Whole process / `vuro-edge-serve` / `NativeVTable` C-ABI | **No — zero `libv8.so`** | Multi-tenant edge FaaS sandboxes (`2.28 MiB` / 100 tenants), native services, CLI tools |
-
-**Three candid answers before you ask:**
-
-- **Can I rename `libvuro.so` to `libv8.so` and drop it straight into Chrome or Node?**
-  **No.** `libv8.so` exposes an unstable internal C++ ABI (`v8.h`, Oilpan GC hooks, hidden-class layouts) tightly coupled to 1995 dynamic JS. Rebuilding `v8.h` would resurrect the exact tracing GC and single-thread locks we eliminated. VURO plugs in one layer up — at **N-API**, **Wasm + WebGPU**, or the **native process / `NativeVTable` boundary**.
-- **Did you re-implement all 3,000+ browser Web APIs?**
-  **No — and by constitutional rule, we will not.** HTML5 parsing, CSS layout, Blink DOM, HarfBuzz, Skia, WebRTC, and media codecs stay delegated to the host browser. VURO ships the **declarative `WebIDL / WIT -> VURO` bindgen pipeline** (`< 0.08 ms` per spec across 3 sample specs / 28 methods) and keeps every subsystem strictly under `100k LOC`.
-- **Does VURO fix JavaScript's single-threaded bottleneck, and can I auto-convert legacy JS?**
-  **Yes on single-threading** — pure SoA parallel execution beats Node 1T by `19.28x` and Node `worker_threads` by `7.54x` with TSan-verified race freedom. **On legacy JS migration**: pure numeric/data-oriented TypeScript hot modules migrate cleanly (`targets/migrate/ts_to_vuro/` + 60/60 diff-fuzz parity), while dynamic legacy code using `eval`/`Proxy`/prototype mutation should stay in V8.
-
----
-
-## Quick Start & Reproducible Verification
-
-Every command below is self-contained (zero external crates.io downloads, zero npm packages, zero `node-gyp`, zero 2 GB LLVM install required for local execution). Prerequisites: **Rust** (`cargo`), a **C11 compiler** (`cc` / `clang`), **Node.js `v22+`**, and optionally **Lean 4** (`elan`, `v4.34.0`).
+## Quick Start & 1-Command Verification
 
 ```bash
-git clone https://github.com/weiyangzen/vuro.git
-cd vuro
+# 1. Reproduce Hero 1 browser compiler (<1.5 MiB), fair peer ABBA/BAAB & anti-gaming linter:
+bash verify/repro_all_v33.sh
 
-# 1. Zero-LLVM sub-0.1s execution of a real .vuro v1.2 program (auto-detects MLIR-20 or falls back to C11)
-cargo build --manifest-path platform/c11_backend/Cargo.toml --release --bin vuro
-./platform/c11_backend/target/release/vuro run platform/c11_backend/examples/hello_physics.vuro --backend auto
+# 2. Run the native Vuro v1.5 CLI (931.5 KiB stripped):
+./platform/vuro_cli_web_compiler/target/release/vuro check --json targets/migrate/hero1_vurolang_playground/particles_10k.vuro
+./platform/vuro_cli_web_compiler/target/release/vuro build targets/migrate/hero1_vurolang_playground/particles_10k.vuro --target wasm -o /tmp/particles.wasm
 
-# 2. Compile real .vuro @export(napi) modules -> vuro_addon_vx.node (zero kernels.c / zero node-gyp)
-#    and verify live Node.js 9/9 parity & safety + multi-tenant Edge Sandbox Runner (3/3 hostile attacks isolated)
-cargo build --manifest-path platform/hardening/Cargo.toml --release
-cargo build --manifest-path targets/cpu_io/edge_runner/Cargo.toml --release --bin vuro-edge-serve
-./targets/cpu_io/edge_runner/target/release/vuro-edge-serve build-napi \
-  --vuro-dir targets/cpu_io/napi_plug/vuro_src --out-dir /tmp/vuro_napi_vuro
-node targets/cpu_io/edge_runner/bench/verify_vuro_napi.mjs --addon /tmp/vuro_napi_vuro/vuro_addon_vx.node
-./targets/cpu_io/edge_runner/target/release/vuro-edge-serve serve \
-  targets/cpu_io/napi_plug/vuro_src/w3_json_edge.vuro --bind 127.0.0.1:0 --self-test
-
-# 3. Compile 10,000-node scene_grid.vuro via pure-Rust zero-LLVM Wasm32 AND native C11 -> verify bit-exact CRC32
-cargo build --manifest-path targets/migrate/wasm_backend/Cargo.toml --release --bin vuro-wasm
-./targets/migrate/wasm_backend/target/release/vuro-wasm build \
-  targets/migrate/web_demo/scene_grid.vuro --out-dir /tmp/vuro_web_demo_dist
-./platform/c11_backend/target/release/vuro build \
-  targets/migrate/web_demo/scene_grid.vuro --target native --backend c11 -o /tmp/scene_grid_native
-node targets/migrate/web_demo/verify_demo.mjs \
-  --dist /tmp/vuro_web_demo_dist --native-bin /tmp/scene_grid_native
-
-# 4. Compile real .vuro @shader kernels -> CUDA PTX + WebGPU WGSL + binary SPIR-V (zero nvcc / zero .cu)
-cargo build --manifest-path targets/parallel_gpu/shader_dogfood/Cargo.toml --release --bin vuro-shader-dogfood
-./targets/parallel_gpu/shader_dogfood/target/release/vuro-shader-dogfood compile \
-  targets/parallel_gpu/shader_dogfood/vuro_src/w7_stencil_vsearch.vuro --out-dir /tmp/vuro_shader_out
-ls -lh /tmp/vuro_shader_out
-
-# 5. Kernel-verify all 102 Lean 4 soundness theorems + VuroHIR Translation Validation self-test (requires elan / Lean v4.34.0)
-(cd formal && lake build && lake build vuro_hir_tv && lake env leanchecker VuroFormal && lake env leanchecker VuroModel && lake env leanchecker VuroHirTV)
-./formal/.lake/build/bin/vuro_hir_tv --self-test
+# 3. Verify Wave A, Wave B, Wave C & full 78/78 b3elean stack certification:
+bash verify/gates/M-017.sh
 ```
 
----
-
-## Architecture Constitution, Roadmap (`vurolang/`) & Governance
-
-- **[Architecture Constitution](vurolang/ARCHITECTURE_CONSTITUTION.md)** — Seven ratified principles governing VURO: focused scope (Node/Bun/Web hot-plug, multi-tenant Edge FaaS, and formally verifiable AI-native core — no 15M-LOC browser shell), strong single-source `.vuro` dogfooding, tri-backend zero-friction spine, 90% AI-native language + zero-friction human CLI/LSP, bounded Lean 4 TCB + `VuroHIR` translation validation, sequenced real-world dogfood verification, and `< 5,000 LOC` atomic delivery.
-- **[Language Evolution Archive (`vurolang/`)](vurolang/README.md)** — Seven post-milestone engineering reflections plus the [`v1.1 -> v2.0` roadmap](vurolang/06_after_M-005_wave3_synthesis.md); Sprint A (`v1.1`) and Sprint B (`v1.2`) plus Sprint C's CSR `signal`/`derived` and unified `@shader` shipped in Wave 4.
-- **Formal Governance (`34/34 [x]`, 83 edges)**: All 5 blueprints (`docs/00_Master_Blueprint.md` .. `docs/04_Leaf_Migrate_Blueprint.md`), boundary rules, and verified receipts (`verify/waves/wave{2,3,4}_receipt.json`) are kernel-certified in [formal/StackCert.lean](formal/StackCert.lean).
-
-## License
-
-Licensed under the [Apache License, Version 2.0](LICENSE).
+Licensed under **[Apache-2.0](LICENSE)** (`0` GPL/AGPL/LGPL dependencies across Ring-0 and Ring-1).

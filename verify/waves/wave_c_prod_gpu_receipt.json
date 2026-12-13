@@ -1,0 +1,65 @@
+{
+  "schema": "vuro.wave_c_prod_gpu_receipt.v1",
+  "blueprint_item": "M-017",
+  "stack_id": "vuro-v3_3-verified-v1_5",
+  "license": "Apache-2.0",
+  "hero3_and_4_cio008": {
+    "hero3_4target_parity_hex": "0x41f7cccd",
+    "hero3_wasm_bytes": 4840,
+    "hero3_napi_zero_node_gyp": true,
+    "pure_vuro_hotspots": 5,
+    "extern_host_fn_count": 0,
+    "xss_mime_vectors_passed": 15,
+    "xss_residues": 0,
+    "email_sanitizer_8kb_vuro_us": 16.38,
+    "email_sanitizer_8kb_rust_o3_us": 15.54,
+    "email_sanitizer_64kb_speedup_vs_node": 2.66,
+    "commonmark_64kb_speedup_vs_node": 3.29,
+    "honest_sub1kb_crossover_disclosed": true,
+    "measured_loc": 3958
+  },
+  "vuro_profile_oxc_adapt_mig014": {
+    "ring": "ring1",
+    "oxc_parser_version": "0.162.0",
+    "oxc_parser_license": "MIT",
+    "resolved_packages": 85,
+    "copyleft_packages": 0,
+    "live_v8_cpuprof_samples": 1267,
+    "count_delimiter_64kb_speedup_vs_node": 21.93,
+    "dynamic_js_honestly_skipped": 3,
+    "measured_loc": 3038
+  },
+  "rtx3090_general_ptx_gpu006": {
+    "ring": "ring0",
+    "external_crates": 0,
+    "nvcc_used_for_vuro_ptx": false,
+    "hardcoded_templates": 0,
+    "receipt_path": "targets/parallel_gpu/ptx_general_roofline/rtx3090_verified_receipt.json",
+    "receipt_sha256": "6964d4ebd31e28e7cfacae2a573bfb8cfca9fd799550d9aaaa61e6522b6c9577",
+    "device": "NVIDIA GeForce RTX 3090 (sm_86, 82 SMs)",
+    "empirical_dtod_roofline_gbs": 838.86,
+    "oracle_passed": 13,
+    "oracle_mismatches": 0,
+    "elements_verified": 33242,
+    "particles_soa_16m_gbs": 833.6,
+    "particles_soa_16m_pct_cuda_o3": 99.8,
+    "axpy_clamp_16m_gbs": 829.6,
+    "axpy_clamp_16m_pct_cuda_o3": 100.0,
+    "reduce_sum_16m_gbs": 708.5,
+    "reduce_sum_16m_pct_cuda_o3": 100.5,
+    "honest_pcie_e2e_curves_disclosed": true,
+    "measured_loc": 3578
+  },
+  "stack_certification": {
+    "blueprints": 5,
+    "items_total": 78,
+    "edges_total": 237,
+    "b3elean_certified": true,
+    "proprietary_firewall_hits": 0,
+    "trilingual_readmes_synced": [
+      "README.md",
+      "README.zh-CN.md",
+      "README.ja.md"
+    ]
+  }
+}

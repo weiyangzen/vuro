@@ -1,0 +1,13 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 1 (BAD): Off-by-one `i + 1 <= len` on Slice<i32>.
+// Vuro catches E_BOUNDS_PROVEN_OOB statically in <1 ms; JS/TS misses it and yields NaN.
+module hero5::bug1_bounds_bad;
+
+fn pairwise_delta_sum(s: Slice<i32>) -> i32 effect(pure) {
+    let len = s.len();
+    let mut acc = 0;
+    for i in 0..len {
+        acc += s[i + 1] - s[i];
+    }
+    return acc;
+}

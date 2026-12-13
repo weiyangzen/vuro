@@ -1,0 +1,147 @@
+{
+  "schema": "vuro.wave_a_v15_receipt.v1",
+  "blueprint_item": "M-015",
+  "stack_id": "vuro-v3_3-verified-v1_5",
+  "license": "Apache-2.0",
+  "host": "Darwin arm64 (Apple M3 Max) | rustc 1.99.1 | node v22.14.0 | bun 1.2.21 | Lean 4.34",
+  "truth_reset": {
+    "item": "M-014",
+    "erratum_path": "docs/RELEASE_ERRATUM_V14_V20.md",
+    "erratum_sha256": "79535ac4a142f6d67175b93ae6a0b18132b934d30f2ed0a6ff213be697299ef6",
+    "quarantined_prototypes": 9,
+    "wit_v0_3_sha256": "61b4f4d5e209b29bf249125c1d102a93c7142761a78016845a3b3a5ed4d748e9",
+    "proprietary_firewall_hits": 0
+  },
+  "unified_compiler_and_formal": {
+    "PLT-027": {
+      "ring": "ring0",
+      "external_crates": 0,
+      "keywords": 18,
+      "rust_tests_passed": 15,
+      "wasm32_lib_check": true,
+      "lean4_spec": "formal/V15Specs/AntiCartesianV15.lean",
+      "lean4_theorems": 5,
+      "lean4_sorry": 0,
+      "measured_loc": 4745
+    },
+    "PLT-028": {
+      "ring": "ring0",
+      "external_crates": 0,
+      "rust_tests_passed": 11,
+      "wasm32_lib_check": true,
+      "latency_51fn_1254loc_ms": 2.801,
+      "slo_ms": 15.0,
+      "measured_loc": 3147
+    },
+    "PLT-029": {
+      "ring": "ring0",
+      "external_crates": 0,
+      "rust_tests_passed": 8,
+      "wasm32_lib_check": true,
+      "particles_wasm_bytes": 2694,
+      "scanner_wasm_bytes": 770,
+      "five_way_bit_exact": true,
+      "measured_loc": 4225
+    },
+    "PLT-033": {
+      "ring": "ring0",
+      "external_crates": 0,
+      "rust_tests_passed": 10,
+      "wasm32_lib_check": true,
+      "particles_wgsl_emit_us": 69,
+      "reduce_max_wgsl_emit_us": 27,
+      "hardcoded_templates": 0,
+      "measured_loc": 3079
+    },
+    "PLT-030": {
+      "ring": "ring0",
+      "external_crates": 0,
+      "rust_tests_passed": 10,
+      "lean4_spec": "formal/V15Specs/VerifyIrV15.lean",
+      "lean4_sorry": 0,
+      "live_verify_ir_verified_fns": 4,
+      "live_verify_ir_skipped_fns_honest": 2,
+      "live_verify_ir_refuted_fns": 0,
+      "mutation_kill_killed": 20,
+      "mutation_kill_total": 20,
+      "measured_loc": 4203
+    },
+    "PLT-031": {
+      "ring": "ring1",
+      "copyleft_packages": 0,
+      "rust_tests_passed": 18,
+      "live_https_tls13": "TLSv1_3 (TLS13_AES_256_GCM_SHA384)",
+      "wasmtime_aot_no_jit_100_tenants": true,
+      "hitl_v03_vectors_passed": 8,
+      "measured_loc": 3651
+    },
+    "PLT-032": {
+      "ring": "ring0",
+      "external_crates": 0,
+      "native_cli_bytes": 953872,
+      "browser_compiler_wasm_raw_bytes": 847605,
+      "browser_compiler_wasm_gzip9_bytes": 279325,
+      "browser_self_host_compile_ms": 4.466,
+      "measured_loc": 3036
+    }
+  },
+  "wave_a_flagships": {
+    "MIG-011_coverage_engine": {
+      "programs_tested": 10000,
+      "unique_programs": 10000,
+      "mismatches": 0,
+      "out_of_process_c11_verified": 10000,
+      "out_of_process_node_wasm_verified": 10000,
+      "wgsl_shaders_verified": 2000,
+      "delta_shrinker_self_test": true,
+      "fuzz_executions": 10000000,
+      "fuzz_panics": 0,
+      "llvm_cov_vuro_v15_unified_lines_pct": 90.74,
+      "llvm_cov_4_unified_crates_lines_pct": 87.47,
+      "measured_loc": 3858
+    },
+    "MIG-012_hero1_playground": {
+      "repro_script": "verify/repro_all_v33.sh",
+      "where_vuro_loses": "targets/migrate/hero1_vurolang_playground/WHERE_VURO_LOSES.md",
+      "compiler_wasm_gzip9_kib": 274.37,
+      "kernel_wasm_bytes": 2742,
+      "rust_nostd_wasm_bytes": 2195,
+      "golden_crc32": "0xfac3add9",
+      "raw_160kb_f32_crc32": "0x37da3f9c",
+      "abba_baab_n": 17,
+      "vuro_native_c11_o3_ms": 1.531,
+      "rust_nostd_wasm_node_ms": 3.317,
+      "vuro_wasm_node_ms": 5.844,
+      "typedarray_soa_node_ms": 10.495,
+      "anti_gaming_linter_cheats_rejected": "8/8",
+      "measured_loc": 2795
+    },
+    "CIO-007_hero2_100_sandbox_race": {
+      "abba_baab_n": 16,
+      "metric": "macos_phys_footprint_kib (RUSAGE_INFO_V2) + RSS + VSZ",
+      "class_a_tier_s1_mib": 3.53,
+      "class_a_tier_s1_ms": 0.32,
+      "class_a_tier_s2_wasmtime_mib": 12.28,
+      "class_a_tier_s2_wasmtime_ms": 14.74,
+      "class_a_node_v8_workers_mib": 897.47,
+      "class_a_node_v8_workers_ms": 232.23,
+      "class_a_bun_jsc_workers_mib": 570.31,
+      "class_b_macos_seatbelt_mib": 120.27,
+      "class_b_macos_seatbelt_ms": 91.90,
+      "redteam_escapes": 0,
+      "redteam_vectors_blocked": 16,
+      "measured_loc": 3805
+    },
+    "GPU-005_metal_webgpu_oracle": {
+      "adapter": "Apple M3 Max (Metal)",
+      "oracle_workloads_passed": 33,
+      "oracle_mismatches": 0,
+      "elements_verified": 431977,
+      "particles_1m_vuro_hw_ms": 0.138,
+      "particles_1m_hand_hw_ms": 0.139,
+      "particles_1m_ratio": 0.993,
+      "particles_1m_eff_bw_gbs": 395.7,
+      "measured_loc": 2272
+    }
+  }
+}

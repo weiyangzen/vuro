@@ -1,0 +1,144 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: Apache-2.0 -->
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>vurolang.com — Live &lt;1.5 MiB Browser Compiler, 2.7 KB Wasm + WebGPU Playground</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <h1>vurolang.com Playground</h1>
+      <span class="tag">Vuro v1.5 • Zero-LLVM Client-Side Compiler</span>
+    </div>
+    <div class="metrics-bar">
+      <span class="pill" id="pill-compiler">Compiler: <strong>loading…</strong></span>
+      <span class="pill" id="pill-kernel">Kernel Wasm: <strong>—</strong></span>
+      <span class="pill" id="pill-compile-ms">Compile: <strong>—</strong></span>
+      <span class="pill" id="pill-proofs">Bounds Elided: <strong>—</strong></span>
+      <span class="pill" id="pill-parity">CRC32 Parity: <strong>—</strong></span>
+    </div>
+  </header>
+
+  <main class="workspace">
+    <!-- Left: Editable .vuro Source + Hero 5 Static-Bug Toggle -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Editable <code>.vuro</code> Auto-SoA + <code>@shader(workgroup = 64)</code></h2>
+        <div class="controls">
+          <select id="hero5-select" aria-label="Hero 5 static bug toggle">
+            <option value="clean">Clean 10k Auto-SoA Particles</option>
+            <option value="oob">Hero 5 Bug 1: s[i + 1] Linear OOB</option>
+            <option value="lease">Hero 5 Bug 2: lease(buf) Detach</option>
+            <option value="shared">Hero 5 Bug 3: Non-Atomic SharedSlice</option>
+            <option value="impure">Hero 5 Bug 4: Transitive effect(pure) I/O</option>
+          </select>
+          <button id="btn-compile" class="primary">Compile &amp; Run</button>
+          <button id="btn-fmt">vuro fmt</button>
+          <button id="btn-dl-wasm">Download .wasm</button>
+          <button id="btn-dl-wgsl">Download .wgsl</button>
+        </div>
+      </div>
+      <textarea id="editor" spellcheck="false" aria-label="Vuro v1.5 source editor"></textarea>
+      <div id="diag-banner" class="diag-banner">Initializing real vuro_web_compiler.wasm…</div>
+    </section>
+
+    <!-- Right: 120fps 10,000-Entity Canvas / WebGPU Viewport + Live CRC32 Parity + Inspector -->
+    <section class="card">
+      <div class="card-head">
+        <h2>Live 10,000-Particle Canvas / WebGPU Stage</h2>
+        <div class="controls">
+          <button id="btn-toggle-run">Pause</button>
+          <button id="btn-reset-sim">Reset Step 0</button>
+          <button id="btn-verify-64">Verify 64-Step CRC32</button>
+          <span class="pill" id="pill-fps">FPS: <strong>0</strong></span>
+        </div>
+      </div>
+      <div class="canvas-wrap">
+        <canvas id="viewport" width="760" height="340"></canvas>
+      </div>
+      <div class="parity-grid">
+        <div class="parity-cell">
+          <span class="label">Browser Wasm32 CRC32</span>
+          <span class="val" id="crc-wasm">—</span>
+        </div>
+        <div class="parity-cell">
+          <span class="label">TypedArray SoA JS CRC32</span>
+          <span class="val" id="crc-js">—</span>
+        </div>
+        <div class="parity-cell">
+          <span class="label">Native C11 (-O3) Golden (64 steps)</span>
+          <span class="val" id="crc-native">—</span>
+        </div>
+      </div>
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="verify">verify-ir &amp; Diagnostics</button>
+        <button class="tab-btn" data-tab="wgsl">Emitted WGSL</button>
+        <button class="tab-btn" data-tab="dts">Emitted .d.ts</button>
+        <button class="tab-btn" data-tab="bench">Fair ABBA/BAAB Bench</button>
+      </div>
+      <pre id="inspector-out" class="inspector-out">Waiting for compiler output…</pre>
+    </section>
+  </main>
+
+  <!-- Upfront Honest "Where Vuro Loses" Disclosure -->
+  <section class="section-full">
+    <div class="card">
+      <div class="card-head">
+        <h2>Where Vuro v1.5 Loses Today (Upfront Honest Disclosure)</h2>
+        <span class="pill">Full disclosure: <code>WHERE_VURO_LOSES.md</code></span>
+      </div>
+      <table class="honest-table">
+        <thead>
+          <tr>
+            <th>Workload / Scenario</th>
+            <th>Where Vuro v1.5 Loses</th>
+            <th>Use This Instead Today</th>
+            <th>Why</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Sub-1 KB FFI / tiny helpers</strong></td>
+            <td>JS-&gt;Wasm / N-API boundary cost beats compute time on payloads <code>&lt; 1 KB</code></td>
+            <td><strong>Stay in JavaScript / TypeScript</strong></td>
+            <td>V8 TurboFan and JSC FTL inline tiny helpers directly; FFI break-even starts around <code>&gt;= 8 KB</code> contiguous buffers or multi-step loops.</td>
+          </tr>
+          <tr>
+            <td><strong>Full dynamic JS / DOM / React apps</strong></td>
+            <td>No dynamic prototypes, <code>eval</code>, <code>Proxy</code>, JSX, or DOM object graph</td>
+            <td><strong>Stay in TypeScript / React / Svelte</strong></td>
+            <td>Embed Vuro strictly for hot numeric/byte/SoA kernels via zero-copy <code>TypedArray</code>/<code>Buffer</code>, never UI/DOM glue.</td>
+          </tr>
+          <tr>
+            <td><strong>Massive <code>crates.io</code> / <code>npm</code> ecosystem apps</strong></td>
+            <td>Minimal Ring-0 stdlib; no large package registry</td>
+            <td><strong>Stay in Rust / Node.js / Go</strong></td>
+            <td>Mature DB drivers, gRPC stacks, ORMs, PDF/media codecs, and cloud SDKs live in Rust and npm today.</td>
+          </tr>
+          <tr>
+            <td><strong>Peak LLVM SIMD offline Wasm loops</strong></td>
+            <td>Zero-LLVM direct Wasm emitter trades offline LLVM SIMD/polyhedral passes for <code>&lt; 1 ms</code> in-browser compilation</td>
+            <td><strong>Stripped <code>no_std</code> Rust Wasm32 or Vuro <code>--target native -O3</code></strong></td>
+            <td>When offline <code>200–800 ms</code> LLVM compile times are fine, stripped <code>no_std</code> Rust (<code>opt-level="z"</code>, LTO) matches tiny size with deeper LLVM loop scheduling.</td>
+          </tr>
+          <tr>
+            <td><strong>Complex GEMM / FlashAttention / Tensor Core ML</strong></td>
+            <td>Portable WGSL has no warp-level <code>wmma</code>/TMA or custom shared-memory tile autotuning</td>
+            <td><strong>Use Triton / CUDA C++</strong></td>
+            <td>Approaching H100/B200 Tensor Core roofline requires hardware intrinsics unavailable in portable WebGPU WGSL.</td>
+          </tr>
+        </tbody>
+      </table>
+      <div class="repro-bar">
+        <span>1-Command Local Reproducibility (builds Vuro CLI + <code>vuro_web_compiler.wasm</code> + ABBA/BAAB peer bench + anti-gaming linter):</span>
+        <code>bash verify/repro_all_v33.sh</code>
+      </div>
+    </div>
+  </section>
+
+  <script type="module" src="./playground.mjs"></script>
+</body>
+</html>

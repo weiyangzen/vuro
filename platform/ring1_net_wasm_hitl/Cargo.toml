@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "ring1_net_wasm_hitl"
+version = "1.5.0"
+edition = "2021"
+description = "Vuro v1.5 Ring-1 Audited Production Iron: rustls TLS 1.3 + SSRF-Pinned Dialer, wasmtime Tier-S2 AOT/Fuel/Memory VRB2 Sandbox, and HitlSignedReceipt@0.3.0 (es256-se | ed25519) Conformance Library"
+license = "Apache-2.0"
+
+[package.metadata.vuro]
+ring = "ring1"
+blueprint_item = "PLT-031"
+spdx_policy = "docs/open_seams/ring0_ring1_policy_v33.json"
+
+[lib]
+name = "ring1_net_wasm_hitl"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-ring1-audit"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_codegen = { path = "../vuro_v15_codegen" }
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+
+# Audited Ring-1 TLS 1.3 + X.509 PKI + OS Native Roots (0 copyleft, 0 MPL)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "logging"] }
+rustls-pki-types = "1"
+rustls-native-certs = "0.8"
+rcgen = { version = "0.13", default-features = false, features = ["crypto", "ring"] }
+
+# Audited Ring-1 Tier-S2 Wasmtime AOT/Fuel/Memory Sandbox (Apache-2.0 WITH LLVM-exception)
+wasmtime = { version = "29", default-features = false, features = ["cranelift", "runtime"] }
+
+# Audited Ring-1 Asymmetric Cryptography for HitlSignedReceipt@0.3.0 (es256-se | ed25519)
+p256 = { version = "0.13", features = ["ecdsa"] }
+ed25519-dalek = { version = "2", default-features = false, features = ["std"] }
+sha2 = "0.10"
+hmac = "0.12"
+
+# Serialization for WIT@0.3.0 parity vectors & receipts
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

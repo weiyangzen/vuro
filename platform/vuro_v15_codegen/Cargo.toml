@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_v15_codegen"
+version = "1.5.0"
+edition = "2021"
+description = "Ring-0 Two-Tier Unified Vuro v1.5 Codegen: Zero-LLVM Pure-Rust Wasm32 + .d.ts, ISO C11 + Inline Zero-node-gyp N-API v8 Linker, and Real Executable \\0asm VRB2 Envelopes"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_v15_codegen"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-codegen"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro-profile-oxc-adapt"
+version = "1.5.0"
+edition = "2021"
+description = "Honest profiling-driven vuro profile (V8 --cpu-prof) + Ring-1 oxc_parser hot-kernel vuro adapt with zero-node-gyp N-API v8 compilation and differential parity harnesses"
+license = "Apache-2.0"
+
+[package.metadata.vuro]
+ring = "ring1"
+
+[lib]
+name = "vuro_profile_oxc_adapt"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-adapt"
+path = "src/main.rs"
+
+[dependencies]
+oxc_allocator = "0.162"
+oxc_ast = "0.162"
+oxc_parser = "0.162"
+oxc_span = "0.162"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+vuro_v15_codegen = { path = "../../../platform/vuro_v15_codegen" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

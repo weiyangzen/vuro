@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 4 (FIXED): Strictly pure 3-hop computation pipeline with zero hidden I/O.
+module hero5::bug4_effect_fixed;
+
+fn compute_metric(x: i32) -> i32 effect(pure) {
+    return x * 2 + 4;
+}
+
+fn format_score(x: i32) -> i32 effect(pure) {
+    return compute_metric(x) + 10;
+}
+
+fn pure_scorer(x: i32) -> i32 effect(pure) {
+    return format_score(x);
+}
+
+fn main() -> i32 effect(pure) {
+    return pure_scorer(35);
+}

@@ -1,0 +1,15 @@
+[package]
+name = "verify_ir_tv"
+version = "1.5.0"
+edition = "2021"
+license = "Apache-2.0"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+vuro_v15_codegen = { path = "../vuro_v15_codegen" }
+wgsl_backend = { path = "../wgsl_backend" }
+
+[[bin]]
+name = "vuro-verify-ir"
+path = "src/main.rs"

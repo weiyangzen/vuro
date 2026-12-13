@@ -1,0 +1,91 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 3: Single .vuro source compiled by `vuro build` to ALL 4 targets simultaneously:
+//   1. Tier C2 Native ARM64 executable (`--target native --opt O3 --fn run_sim`)
+//   2. Tier C2 Zero-node-gyp Node-API v8 addon (`--target napi`)
+//   3. Tier C1 Pure-Rust Zero-LLVM WebAssembly (`--target wasm`, <= 10 KB)
+//   4. Ring-0 General WebGPU Compute Shader (`--target wgsl`)
+
+module hero3::particles_4target;
+
+struct Vec3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+struct Particle {
+    pos: Vec3,
+    vel: Vec3,
+    mass: f32,
+}
+
+// Auto-SoA Table<Particle> compute kernel lowered to:
+//   - WebGPU WGSL (@compute @workgroup_size(64) + workgroupBarrier tree reduction)
+//   - Tier C1 Wasm32 linear-memory columnar loops
+//   - Tier C2 ISO C11 -O3 vectorized columnar loops
+@shader(workgroup = 64)
+fn integrate_particles(inout ps: Table<Particle>, dt: f32, damping: f32) -> f32 effect(pure) {
+    for i in 0..ps.len() {
+        ps.pos.x[i] = ps.pos.x[i] + ps.vel.x[i] * dt;
+        ps[i].pos.y += ps[i].vel.y * dt;
+        ps.pos.z[i] = ps.pos.z[i] + ps.vel.z[i] * dt;
+        ps.vel.z[i] = ps.vel.z[i] * damping;
+    }
+    return reduce_sum(ps.pos.x);
+}
+
+// Zero-copy Float32Array SoA entry exported directly to Node.js (.node) and Wasm32 (.wasm).
+@export(napi)
+fn step_particles_soa(
+    inout px: Slice<f32>,
+    inout py: Slice<f32>,
+    inout pz: Slice<f32>,
+    vx: Slice<f32>,
+    vy: Slice<f32>,
+    inout vz: Slice<f32>,
+    dt: f32,
+    damping: f32,
+) -> f32 effect(pure)
+    pre(px.len() == py.len())
+    pre(px.len() == pz.len())
+    pre(px.len() == vx.len())
+    pre(px.len() == vy.len())
+    pre(px.len() == vz.len())
+{
+    for i in 0..px.len() {
+        px[i] = px[i] + vx[i] * dt;
+        py[i] = py[i] + vy[i] * dt;
+        pz[i] = pz[i] + vz[i] * dt;
+        vz[i] = vz[i] * damping;
+    }
+    return reduce_sum(px);
+}
+
+// Deterministic multi-target parity entrypoint (Native ARM64 == N-API .node == Wasm32 == RefEval).
+@export(napi)
+fn run_sim() -> f32 effect(pure) {
+    let mut ps = Table::<Particle>::with_capacity(8);
+    ps.push(Particle {
+        pos: Vec3 { x: 1.0, y: 2.0, z: 3.0 },
+        vel: Vec3 { x: 2.0, y: 1.0, z: 0.5 },
+        mass: 5.0,
+    });
+    ps.push(Particle {
+        pos: Vec3 { x: 10.0, y: -1.5, z: 0.25 },
+        vel: Vec3 { x: -1.0, y: 3.0, z: 0.25 },
+        mass: 12.5,
+    });
+    ps.push(Particle {
+        pos: Vec3 { x: -4.0, y: 0.5, z: 2.0 },
+        vel: Vec3 { x: 3.5, y: -2.0, z: 1.0 },
+        mass: 8.0,
+    });
+    ps.push(Particle {
+        pos: Vec3 { x: 6.25, y: 4.0, z: -3.0 },
+        vel: Vec3 { x: 0.5, y: 0.25, z: -0.75 },
+        mass: 3.5,
+    });
+    let sum_x = integrate_particles(ps, 0.5, 0.9);
+    let p0 = ps[0];
+    return sum_x + reduce_max(ps.mass) + p0.pos.y + ps[1].vel.z;
+}

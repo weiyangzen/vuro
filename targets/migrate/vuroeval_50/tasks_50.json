@@ -1,0 +1,1004 @@
+{
+  "schema_version": "vuroeval-50.v1",
+  "license": "Apache-2.0",
+  "total_tasks": 50,
+  "categories": {
+    "numeric_linear_bounds": 10,
+    "auto_soa_ecs_sim": 10,
+    "byte_buffer_parsers": 10,
+    "flat_adt_generics_closures": 10,
+    "sandbox_lease_shared_shader": 10
+  },
+  "tasks": [
+    {
+      "id": "VE-01",
+      "category": "numeric_linear_bounds",
+      "title": "Linear prefix sum with proven slice bounds",
+      "prompt": "Write solve() returning i32: build a length-6 Slice<i32> with values [3, 5, 2, 8, 1, 7], compute its prefix sum in-place in a helper with pre(s.len() >= 1u32), and return the sum of all prefix sums.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "84",
+      "tags": [
+        "slice",
+        "linear_bounds",
+        "inout",
+        "pre"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve01;\nfn prefix_total(inout s: Slice<i32>) -> i32 effect(pure) pre(s.len() >= 1u32) {\n    let mut run = 0;\n    let mut total = 0;\n    for i in 0..s.len() {\n        run += s[i];\n        s[i] = run;\n        total += run;\n    }\n    return total;\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(6u32);\n    s[0] = 3; s[1] = 5; s[2] = 2; s[3] = 8; s[4] = 1; s[5] = 7;\n    return prefix_total(s);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [3, 5, 2, 8, 1, 7];\n  let run = 0, total = 0;\n  for (let i = 0; i < s.length; i++) { run += s[i]; s[i] = run; total += run; }\n  return total;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let mut s = [3i32, 5, 2, 8, 1, 7];\n    let (mut run, mut total) = (0i32, 0i32);\n    for x in s.iter_mut() { run += *x; *x = run; total += run; }\n    total\n}",
+      "zig_ref": "pub fn solve() i32 {\n    var s = [_]i32{ 3, 5, 2, 8, 1, 7 };\n    var run: i32 = 0;\n    var total: i32 = 0;\n    for (&s) |*x| { run += x.*; x.* = run; total += run; }\n    return total;\n}"
+    },
+    {
+      "id": "VE-02",
+      "category": "numeric_linear_bounds",
+      "title": "3-point 1D finite-difference stencil",
+      "prompt": "Write solve() returning i32: for Slice<i32> [2, 6, 4, 10, 8, 12], compute sum over interior i in 1..(len-1) of (s[i-1] + 2*s[i] + s[i+1]) using pre(s.len() >= 2u32).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "112",
+      "tags": [
+        "slice",
+        "stencil",
+        "linear_bounds",
+        "pre"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve02;\nfn stencil_sum(s: Slice<i32>) -> i32 effect(pure) pre(s.len() >= 2u32) {\n    let len = s.len();\n    let mut acc = 0;\n    for i in 1u32..(len - 1u32) {\n        acc += s[i - 1u32] + 2 * s[i] + s[i + 1u32];\n    }\n    return acc;\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(6u32);\n    s[0] = 2; s[1] = 6; s[2] = 4; s[3] = 10; s[4] = 8; s[5] = 12;\n    return stencil_sum(s);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [2, 6, 4, 10, 8, 12];\n  let acc = 0;\n  for (let i = 1; i < s.length - 1; i++) acc += s[i - 1] + 2 * s[i] + s[i + 1];\n  return acc;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let s = [2i32, 6, 4, 10, 8, 12];\n    let mut acc = 0;\n    for i in 1..(s.len() - 1) { acc += s[i - 1] + 2 * s[i] + s[i + 1]; }\n    acc\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const s = [_]i32{ 2, 6, 4, 10, 8, 12 };\n    var acc: i32 = 0;\n    var i: usize = 1;\n    while (i + 1 < s.len) : (i += 1) acc += s[i - 1] + 2 * s[i] + s[i + 1];\n    return acc;\n}"
+    },
+    {
+      "id": "VE-03",
+      "category": "numeric_linear_bounds",
+      "title": "Pairwise inversion count on Slice<i32>",
+      "prompt": "Write solve() returning i32: count adjacent inversions where s[i] > s[i+1] on [9, 4, 7, 2, 5, 1, 8, 3] using 0..(len-1).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "4",
+      "tags": [
+        "slice",
+        "linear_bounds",
+        "pre"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve03;\nfn count_drops(s: Slice<i32>) -> i32 effect(pure) pre(s.len() >= 1u32) {\n    let len = s.len();\n    let mut drops = 0;\n    for i in 0..(len - 1u32) {\n        if s[i] > s[i + 1u32] { drops += 1; }\n    }\n    return drops;\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(8u32);\n    s[0] = 9; s[1] = 4; s[2] = 7; s[3] = 2; s[4] = 5; s[5] = 1; s[6] = 8; s[7] = 3;\n    return count_drops(s);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [9, 4, 7, 2, 5, 1, 8, 3];\n  let drops = 0;\n  for (let i = 0; i < s.length - 1; i++) if (s[i] > s[i + 1]) drops++;\n  return drops;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let s = [9i32, 4, 7, 2, 5, 1, 8, 3];\n    s.windows(2).filter(|w| w[0] > w[1]).count() as i32\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const s = [_]i32{ 9, 4, 7, 2, 5, 1, 8, 3 };\n    var drops: i32 = 0;\n    for (0..s.len - 1) |i| { if (s[i] > s[i + 1]) drops += 1; }\n    return drops;\n}"
+    },
+    {
+      "id": "VE-04",
+      "category": "numeric_linear_bounds",
+      "title": "Equal-length Slice<i32> dot product (i64)",
+      "prompt": "Write solve() returning i64: compute dot product of [12, -5, 7, 19, -3] and [4, 11, -2, 6, 8] with pre(a.len() == b.len()).",
+      "entry_fn": "solve",
+      "ret_ty": "i64",
+      "expected": "69",
+      "tags": [
+        "slice",
+        "dot_product",
+        "pre",
+        "i64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve04;\nfn dot_i64(a: Slice<i32>, b: Slice<i32>) -> i64 effect(pure) pre(a.len() == b.len()) {\n    let mut acc = 0i64;\n    for i in 0..a.len() {\n        acc += i64(a[i]) * i64(b[i]);\n    }\n    return acc;\n}\nfn solve() -> i64 effect(pure) {\n    let mut a = Slice::<i32>::new(5u32);\n    let mut b = Slice::<i32>::new(5u32);\n    a[0] = 12; a[1] = -5; a[2] = 7; a[3] = 19; a[4] = -3;\n    b[0] = 4;  b[1] = 11; b[2] = -2; b[3] = 6; b[4] = 8;\n    return dot_i64(a, b);\n}",
+      "ts_ref": "function solve(): number {\n  const a = [12, -5, 7, 19, -3], b = [4, 11, -2, 6, 8];\n  let acc = 0;\n  for (let i = 0; i < a.length; i++) acc += a[i] * b[i];\n  return acc;\n}",
+      "rust_ref": "pub fn solve() -> i64 {\n    let a = [12i32, -5, 7, 19, -3];\n    let b = [4i32, 11, -2, 6, 8];\n    a.iter().zip(b.iter()).map(|(&x, &y)| (x as i64) * (y as i64)).sum()\n}",
+      "zig_ref": "pub fn solve() i64 {\n    const a = [_]i32{ 12, -5, 7, 19, -3 };\n    const b = [_]i32{ 4, 11, -2, 6, 8 };\n    var acc: i64 = 0;\n    for (a, b) |x, y| acc += @as(i64, x) * @as(i64, y);\n    return acc;\n}"
+    },
+    {
+      "id": "VE-05",
+      "category": "numeric_linear_bounds",
+      "title": "Proven non-zero divisor scaled average",
+      "prompt": "Write solve() returning i32: given Slice<i32> [100, 250, 350, 500, 800] and divisor d = 5 (with pre(d != 0)), compute sum(s[i] / d) + total_sum / i32(s.len()).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "800",
+      "tags": [
+        "divisor_proof",
+        "pre",
+        "slice"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve05;\nfn scaled_avg(s: Slice<i32>, d: i32) -> i32 effect(pure) pre(s.len() > 0u32) pre(d != 0) {\n    let mut qsum = 0;\n    let mut raw = 0;\n    for i in 0..s.len() {\n        qsum += s[i] / d;\n        raw += s[i];\n    }\n    return qsum + raw / i32(s.len());\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(5u32);\n    s[0] = 100; s[1] = 250; s[2] = 350; s[3] = 500; s[4] = 800;\n    return scaled_avg(s, 5);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [100, 250, 350, 500, 800], d = 5;\n  let q = 0, raw = 0;\n  for (const x of s) { q += Math.trunc(x / d); raw += x; }\n  return q + Math.trunc(raw / s.length);\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let s = [100i32, 250, 350, 500, 800];\n    let q: i32 = s.iter().map(|&x| x / 5).sum();\n    let raw: i32 = s.iter().sum();\n    q + raw / (s.len() as i32)\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const s = [_]i32{ 100, 250, 350, 500, 800 };\n    var q: i32 = 0;\n    var raw: i32 = 0;\n    for (s) |x| { q += @divTrunc(x, 5); raw += x; }\n    return q + @divTrunc(raw, @as(i32, @intCast(s.len)));\n}"
+    },
+    {
+      "id": "VE-06",
+      "category": "numeric_linear_bounds",
+      "title": "Binary search on sorted Slice<i32>",
+      "prompt": "Write solve() returning i32: binary search sorted [3, 8, 14, 21, 35, 42, 67, 90] for 42 (returns index) and for 50 (returns -1), returning idx(42)*100 + idx(50).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "499",
+      "tags": [
+        "binary_search",
+        "while",
+        "slice"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve06;\nfn bsearch(s: Slice<i32>, target: i32) -> i32 effect(pure) {\n    let mut lo = 0u32;\n    let mut hi = s.len();\n    while lo < hi {\n        let mid = lo + (hi - lo) / 2u32;\n        if s[mid] == target { return i32(mid); }\n        if s[mid] < target { lo = mid + 1u32; } else { hi = mid; }\n    }\n    return -1;\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(8u32);\n    s[0] = 3; s[1] = 8; s[2] = 14; s[3] = 21;\n    s[4] = 35; s[5] = 42; s[6] = 67; s[7] = 90;\n    return bsearch(s, 42) * 100 + bsearch(s, 50);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [3, 8, 14, 21, 35, 42, 67, 90];\n  const bs = (t: number): number => {\n    let lo = 0, hi = s.length;\n    while (lo < hi) {\n      const m = lo + ((hi - lo) >> 1);\n      if (s[m] === t) return m;\n      if (s[m] < t) lo = m + 1; else hi = m;\n    }\n    return -1;\n  };\n  return bs(42) * 100 + bs(50);\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let s = [3i32, 8, 14, 21, 35, 42, 67, 90];\n    let a = s.binary_search(&42).map(|i| i as i32).unwrap_or(-1);\n    let b = s.binary_search(&50).map(|i| i as i32).unwrap_or(-1);\n    a * 100 + b\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const s = [_]i32{ 3, 8, 14, 21, 35, 42, 67, 90 };\n    const targets = [_]i32{ 42, 50 };\n    var out: [2]i32 = .{ -1, -1 };\n    for (targets, 0..) |t, k| {\n        var lo: usize = 0; var hi: usize = s.len;\n        while (lo < hi) {\n            const m = lo + (hi - lo) / 2;\n            if (s[m] == t) { out[k] = @intCast(m); break; }\n            if (s[m] < t) lo = m + 1 else hi = m;\n        }\n    }\n    return out[0] * 100 + out[1];\n}"
+    },
+    {
+      "id": "VE-07",
+      "category": "numeric_linear_bounds",
+      "title": "Horner polynomial evaluation (i64)",
+      "prompt": "Write solve() returning i64: evaluate polynomial 2*x^4 - 3*x^3 + 5*x^2 - 7*x + 11 at x = 6 using Horner's method over Slice<i64>.",
+      "entry_fn": "solve",
+      "ret_ty": "i64",
+      "expected": "2093",
+      "tags": [
+        "horner",
+        "polynomial",
+        "slice",
+        "i64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve07;\nfn horner(coeffs: Slice<i64>, x: i64) -> i64 effect(pure) {\n    let mut acc = 0i64;\n    for i in 0..coeffs.len() {\n        acc = acc * x + coeffs[i];\n    }\n    return acc;\n}\nfn solve() -> i64 effect(pure) {\n    let mut c = Slice::<i64>::new(5u32);\n    c[0] = 2; c[1] = -3; c[2] = 5; c[3] = -7; c[4] = 11;\n    return horner(c, 6);\n}",
+      "ts_ref": "function solve(): number {\n  let acc = 0;\n  for (const c of [2, -3, 5, -7, 11]) acc = acc * 6 + c;\n  return acc;\n}",
+      "rust_ref": "pub fn solve() -> i64 {\n    [2i64, -3, 5, -7, 11].iter().fold(0i64, |acc, &c| acc * 6 + c)\n}",
+      "zig_ref": "pub fn solve() i64 {\n    var acc: i64 = 0;\n    for ([_]i64{ 2, -3, 5, -7, 11 }) |c| acc = acc * 6 + c;\n    return acc;\n}"
+    },
+    {
+      "id": "VE-08",
+      "category": "numeric_linear_bounds",
+      "title": "Sliding 2-element max window sum",
+      "prompt": "Write solve() returning i32: find maximum adjacent pair sum s[i] + s[i+1] in [-4, 11, 8, -2, 15, 9, -6, 13] with pre(s.len() >= 2u32).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "24",
+      "tags": [
+        "sliding_window",
+        "linear_bounds",
+        "pre"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve08;\nfn max_pair(s: Slice<i32>) -> i32 effect(pure) pre(s.len() >= 2u32) {\n    let len = s.len();\n    let mut best = s[0] + s[1];\n    for i in 1u32..(len - 1u32) {\n        let cur = s[i] + s[i + 1u32];\n        if cur > best { best = cur; }\n    }\n    return best;\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(8u32);\n    s[0] = -4; s[1] = 11; s[2] = 8; s[3] = -2;\n    s[4] = 15; s[5] = 9; s[6] = -6; s[7] = 13;\n    return max_pair(s);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [-4, 11, 8, -2, 15, 9, -6, 13];\n  let best = s[0] + s[1];\n  for (let i = 1; i < s.length - 1; i++) best = Math.max(best, s[i] + s[i + 1]);\n  return best;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    [-4i32, 11, 8, -2, 15, 9, -6, 13].windows(2).map(|w| w[0] + w[1]).max().unwrap()\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const s = [_]i32{ -4, 11, 8, -2, 15, 9, -6, 13 };\n    var best = s[0] + s[1];\n    for (1..s.len - 1) |i| { if (s[i] + s[i + 1] > best) best = s[i] + s[i + 1]; }\n    return best;\n}"
+    },
+    {
+      "id": "VE-09",
+      "category": "numeric_linear_bounds",
+      "title": "Euclidean GCD and LCM checksum (i64)",
+      "prompt": "Write solve() returning i64: compute gcd(1071, 462) + lcm(36, 48) using a pure Euclidean while loop.",
+      "entry_fn": "solve",
+      "ret_ty": "i64",
+      "expected": "165",
+      "tags": [
+        "gcd",
+        "lcm",
+        "while",
+        "i64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve09;\nfn gcd_i64(mut a: i64, mut b: i64) -> i64 effect(pure) {\n    while b != 0 {\n        let t = a % b;\n        a = b;\n        b = t;\n    }\n    return a;\n}\nfn solve() -> i64 effect(pure) {\n    let g1 = gcd_i64(1071, 462);\n    let g2 = gcd_i64(36, 48);\n    let lcm = (36 / g2) * 48;\n    return g1 + lcm;\n}",
+      "ts_ref": "function solve(): number {\n  const gcd = (a: number, b: number): number => { while (b !== 0) { const t = a % b; a = b; b = t; } return a; };\n  return gcd(1071, 462) + (36 / gcd(36, 48)) * 48;\n}",
+      "rust_ref": "pub fn solve() -> i64 {\n    fn gcd(mut a: i64, mut b: i64) -> i64 { while b != 0 { let t = a % b; a = b; b = t; } a }\n    gcd(1071, 462) + (36 / gcd(36, 48)) * 48\n}",
+      "zig_ref": "pub fn solve() i64 {\n    var a: i64 = 1071; var b: i64 = 462;\n    while (b != 0) { const t = @rem(a, b); a = b; b = t; }\n    var c: i64 = 36; var d: i64 = 48;\n    while (d != 0) { const t = @rem(c, d); c = d; d = t; }\n    return a + @divTrunc(36, c) * 48;\n}"
+    },
+    {
+      "id": "VE-10",
+      "category": "numeric_linear_bounds",
+      "title": "In-place slice reversal and weighted checksum",
+      "prompt": "Write solve() returning i32: reverse [10, 20, 30, 40, 50, 60] in-place via inout Slice<i32>, then return sum((i + 1) * s[i]).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "560",
+      "tags": [
+        "inout",
+        "reverse",
+        "slice"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve10;\nfn reverse_in_place(inout s: Slice<i32>) -> void effect(pure) {\n    let n = s.len();\n    let half = n / 2u32;\n    for i in 0..half {\n        let j = n - 1u32 - i;\n        let tmp = s[i];\n        s[i] = s[j];\n        s[j] = tmp;\n    }\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(6u32);\n    for i in 0..6u32 { s[i] = (i32(i) + 1) * 10; }\n    reverse_in_place(s);\n    let mut acc = 0;\n    for i in 0..s.len() { acc += (i32(i) + 1) * s[i]; }\n    return acc;\n}",
+      "ts_ref": "function solve(): number {\n  const s = [10, 20, 30, 40, 50, 60].reverse();\n  return s.reduce((a, x, i) => a + (i + 1) * x, 0);\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let mut s = [10i32, 20, 30, 40, 50, 60];\n    s.reverse();\n    s.iter().enumerate().map(|(i, &x)| (i as i32 + 1) * x).sum()\n}",
+      "zig_ref": "pub fn solve() i32 {\n    var s = [_]i32{ 10, 20, 30, 40, 50, 60 };\n    var i: usize = 0;\n    while (i < s.len / 2) : (i += 1) { const tmp = s[i]; s[i] = s[s.len - 1 - i]; s[s.len - 1 - i] = tmp; }\n    var acc: i32 = 0;\n    for (s, 0..) |x, idx| acc += @as(i32, @intCast(idx + 1)) * x;\n    return acc;\n}"
+    },
+    {
+      "id": "VE-11",
+      "category": "auto_soa_ecs_sim",
+      "title": "Auto-SoA 3D particle Euler step + reductions",
+      "prompt": "Write solve() returning f32: build Table<Particle> with 2 particles (pos=(1,2,3), vel=(2,1,0), mass=5.0) and (pos=(10,0,0), vel=(-1,3,0.5), mass=12.5), step with dt=0.5, and return reduce_sum(ps.pos.x) + reduce_max(ps.mass) + ps[0].pos.y.",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "26.5 0x41d40000",
+      "tags": [
+        "auto_soa",
+        "table",
+        "reduce_sum",
+        "reduce_max",
+        "f32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve11;\nstruct Vec3 { x: f32, y: f32, z: f32 }\nstruct Particle { pos: Vec3, vel: Vec3, mass: f32 }\nfn step_particles(inout ps: Table<Particle>, dt: f32) -> f32 effect(pure) {\n    for i in 0..ps.len() {\n        ps[i].pos.x += ps[i].vel.x * dt;\n        ps.pos.y[i] = ps.pos.y[i] + ps.vel.y[i] * dt;\n        ps[i].pos.z += ps[i].vel.z * dt;\n    }\n    return reduce_sum(ps.pos.x) + reduce_max(ps.mass);\n}\nfn solve() -> f32 effect(pure) {\n    let mut ps = Table::<Particle>::with_capacity(4u32);\n    ps.push(Particle { pos: Vec3 { x: 1.0, y: 2.0, z: 3.0 }, vel: Vec3 { x: 2.0, y: 1.0, z: 0.0 }, mass: 5.0 });\n    ps.push(Particle { pos: Vec3 { x: 10.0, y: 0.0, z: 0.0 }, vel: Vec3 { x: -1.0, y: 3.0, z: 0.5 }, mass: 12.5 });\n    let s = step_particles(ps, 0.5);\n    return s + ps[0].pos.y;\n}",
+      "ts_ref": "function solve(): number {\n  const ps = [{ x: 1, y: 2, vx: 2, vy: 1, m: 5 }, { x: 10, y: 0, vx: -1, vy: 3, m: 12.5 }];\n  for (const p of ps) { p.x = Math.fround(p.x + p.vx * 0.5); p.y = Math.fround(p.y + p.vy * 0.5); }\n  return Math.fround(ps[0].x + ps[1].x + Math.max(ps[0].m, ps[1].m) + ps[0].y);\n}",
+      "rust_ref": "pub fn solve() -> f32 {\n    let (mut x0, mut y0, vx0, vy0, m0) = (1.0f32, 2.0f32, 2.0f32, 1.0f32, 5.0f32);\n    let (mut x1, mut y1, vx1, vy1, m1) = (10.0f32, 0.0f32, -1.0f32, 3.0f32, 12.5f32);\n    x0 += vx0 * 0.5; y0 += vy0 * 0.5; x1 += vx1 * 0.5; y1 += vy1 * 0.5;\n    let _ = y1;\n    (x0 + x1) + m0.max(m1) + y0\n}",
+      "zig_ref": "pub fn solve() f32 {\n    const x0: f32 = 1.0 + 2.0 * 0.5;\n    const y0: f32 = 2.0 + 1.0 * 0.5;\n    const x1: f32 = 10.0 + (-1.0) * 0.5;\n    return (x0 + x1) + 12.5 + y0;\n}"
+    },
+    {
+      "id": "VE-12",
+      "category": "auto_soa_ecs_sim",
+      "title": "2D AABB overlap pair count over Table<Box2D>",
+      "prompt": "Write solve() returning i32: build Table<Box2D> of 4 boxes [(0,0,4,4), (3,3,7,7), (6,6,9,9), (10,10,12,12)] and count unordered overlapping pairs (i < j).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "2",
+      "tags": [
+        "auto_soa",
+        "aabb",
+        "collision",
+        "table"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve12;\nstruct Box2D { x0: i32, y0: i32, x1: i32, y1: i32 }\nfn count_overlaps(bs: Table<Box2D>) -> i32 effect(pure) {\n    let n = bs.len();\n    let mut hits = 0;\n    for i in 0..n {\n        for j in (i + 1u32)..n {\n            if bs.x0[i] < bs.x1[j] && bs.x0[j] < bs.x1[i] && bs.y0[i] < bs.y1[j] && bs.y0[j] < bs.y1[i] {\n                hits += 1;\n            }\n        }\n    }\n    return hits;\n}\nfn solve() -> i32 effect(pure) {\n    let mut bs = Table::<Box2D>::with_capacity(4u32);\n    bs.push(Box2D { x0: 0, y0: 0, x1: 4, y1: 4 });\n    bs.push(Box2D { x0: 3, y0: 3, x1: 7, y1: 7 });\n    bs.push(Box2D { x0: 6, y0: 6, x1: 9, y1: 9 });\n    bs.push(Box2D { x0: 10, y0: 10, x1: 12, y1: 12 });\n    return count_overlaps(bs);\n}",
+      "ts_ref": "function solve(): number {\n  const b = [[0,0,4,4],[3,3,7,7],[6,6,9,9],[10,10,12,12]];\n  let h = 0;\n  for (let i = 0; i < b.length; i++)\n    for (let j = i + 1; j < b.length; j++)\n      if (b[i][0] < b[j][2] && b[j][0] < b[i][2] && b[i][1] < b[j][3] && b[j][1] < b[i][3]) h++;\n  return h;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let b = [(0,0,4,4),(3,3,7,7),(6,6,9,9),(10,10,12,12)];\n    let mut h = 0;\n    for i in 0..b.len() { for j in (i+1)..b.len() { if b[i].0 < b[j].2 && b[j].0 < b[i].2 && b[i].1 < b[j].3 && b[j].1 < b[i].3 { h += 1; } } }\n    h\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const b = [_][4]i32{ .{0,0,4,4}, .{3,3,7,7}, .{6,6,9,9}, .{10,10,12,12} };\n    var h: i32 = 0;\n    for (0..b.len) |i| for (i+1..b.len) |j| { if (b[i][0] < b[j][2] and b[j][0] < b[i][2] and b[i][1] < b[j][3] and b[j][1] < b[i][3]) h += 1; };\n    return h;\n}"
+    },
+    {
+      "id": "VE-13",
+      "category": "auto_soa_ecs_sim",
+      "title": "Auto-SoA kinetic energy accumulation",
+      "prompt": "Write solve() returning f32: compute total kinetic energy sum(0.5 * m * (vx*vx + vy*vy)) over Table<Body> with 3 bodies: (m=2,vx=3,vy=4), (m=4,vx=1,vy=2), (m=6,vx=2,vy=0).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "47 0x423c0000",
+      "tags": [
+        "auto_soa",
+        "physics",
+        "table",
+        "f32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve13;\nstruct Body { m: f32, vx: f32, vy: f32 }\nfn total_ke(bs: Table<Body>) -> f32 effect(pure) {\n    let mut ke = 0.0f32;\n    for i in 0..bs.len() {\n        let v2 = bs.vx[i] * bs.vx[i] + bs.vy[i] * bs.vy[i];\n        ke += 0.5f32 * bs.m[i] * v2;\n    }\n    return ke;\n}\nfn solve() -> f32 effect(pure) {\n    let mut bs = Table::<Body>::with_capacity(3u32);\n    bs.push(Body { m: 2.0, vx: 3.0, vy: 4.0 });\n    bs.push(Body { m: 4.0, vx: 1.0, vy: 2.0 });\n    bs.push(Body { m: 6.0, vx: 2.0, vy: 0.0 });\n    return total_ke(bs);\n}",
+      "ts_ref": "function solve(): number {\n  const bs = [[2,3,4],[4,1,2],[6,2,0]];\n  let ke = 0;\n  for (const [m, vx, vy] of bs) ke = Math.fround(ke + Math.fround(0.5 * m * (vx * vx + vy * vy)));\n  return ke;\n}",
+      "rust_ref": "pub fn solve() -> f32 {\n    [(2.0f32, 3.0f32, 4.0f32), (4.0, 1.0, 2.0), (6.0, 2.0, 0.0)].iter().map(|&(m, vx, vy)| 0.5 * m * (vx*vx + vy*vy)).sum()\n}",
+      "zig_ref": "pub fn solve() f32 {\n    const bs = [_][3]f32{ .{2,3,4}, .{4,1,2}, .{6,2,0} };\n    var ke: f32 = 0.0;\n    for (bs) |b| ke += 0.5 * b[0] * (b[1]*b[1] + b[2]*b[2]);\n    return ke;\n}"
+    },
+    {
+      "id": "VE-14",
+      "category": "auto_soa_ecs_sim",
+      "title": "ECS shield/health damage tick with floor clamp",
+      "prompt": "Write solve() returning i32: apply 15 damage to 4 units [(hp=20,sh=10), (hp=10,sh=3), (hp=30,sh=20), (hp=5,sh=5)] (shield absorbs first, remainder hits hp clamped >= 0); return sum(hp) + alive_count * 100.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "245",
+      "tags": [
+        "auto_soa",
+        "ecs",
+        "inout",
+        "table"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve14;\nstruct Unit { hp: i32, shield: i32 }\nfn apply_dmg(inout us: Table<Unit>, dmg: i32) -> i32 effect(pure) {\n    let mut alive = 0;\n    for i in 0..us.len() {\n        let mut rem = dmg;\n        if us.shield[i] >= rem {\n            us.shield[i] -= rem;\n            rem = 0;\n        } else {\n            rem -= us.shield[i];\n            us.shield[i] = 0;\n        }\n        if us.hp[i] > rem {\n            us.hp[i] -= rem;\n            alive += 1;\n        } else {\n            us.hp[i] = 0;\n        }\n    }\n    return reduce_sum(us.hp) + alive * 100;\n}\nfn solve() -> i32 effect(pure) {\n    let mut us = Table::<Unit>::with_capacity(4u32);\n    us.push(Unit { hp: 20, shield: 10 });\n    us.push(Unit { hp: 10, shield: 3 });\n    us.push(Unit { hp: 30, shield: 20 });\n    us.push(Unit { hp: 5, shield: 5 });\n    return apply_dmg(us, 15);\n}",
+      "ts_ref": "function solve(): number {\n  const us = [{ hp: 20, sh: 10 }, { hp: 10, sh: 3 }, { hp: 30, sh: 20 }, { hp: 5, sh: 5 }];\n  let alive = 0, hpSum = 0;\n  for (const u of us) {\n    const rem = Math.max(0, 15 - u.sh);\n    u.hp = Math.max(0, u.hp - rem);\n    if (u.hp > 0) alive++;\n    hpSum += u.hp;\n  }\n  return hpSum + alive * 100;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let mut us = [(20i32, 10i32), (10, 3), (30, 20), (5, 5)];\n    let (mut alive, mut hp_sum) = (0, 0);\n    for (hp, sh) in us.iter_mut() {\n        let rem = (15 - *sh).max(0);\n        *hp = (*hp - rem).max(0);\n        if *hp > 0 { alive += 1; }\n        hp_sum += *hp;\n    }\n    hp_sum + alive * 100\n}",
+      "zig_ref": "pub fn solve() i32 {\n    var hp = [_]i32{ 20, 10, 30, 5 };\n    const sh = [_]i32{ 10, 3, 20, 5 };\n    var alive: i32 = 0; var hp_sum: i32 = 0;\n    for (0..4) |i| {\n        const rem = if (sh[i] >= 15) 0 else 15 - sh[i];\n        hp[i] = if (hp[i] > rem) hp[i] - rem else 0;\n        if (hp[i] > 0) alive += 1;\n        hp_sum += hp[i];\n    }\n    return hp_sum + alive * 100;\n}"
+    },
+    {
+      "id": "VE-15",
+      "category": "auto_soa_ecs_sim",
+      "title": "Multi-step gravity + damping simulation on Table<Ball>",
+      "prompt": "Write solve() returning f32: simulate 2 balls [(y=10, vy=0), (y=20, vy=4)] for 2 steps with gravity=-2.0 and dt=0.5 (vy += g*dt; y += vy*dt; vy *= 0.5), returning reduce_sum(bs.y).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "30.5 0x41f40000",
+      "tags": [
+        "auto_soa",
+        "simulation",
+        "table",
+        "f32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve15;\nstruct Ball { y: f32, vy: f32 }\nfn sim_step(inout bs: Table<Ball>, g: f32, dt: f32) -> void effect(pure) {\n    for i in 0..bs.len() {\n        bs.vy[i] = bs.vy[i] + g * dt;\n        bs.y[i] = bs.y[i] + bs.vy[i] * dt;\n        bs.vy[i] = bs.vy[i] * 0.5f32;\n    }\n}\nfn solve() -> f32 effect(pure) {\n    let mut bs = Table::<Ball>::with_capacity(2u32);\n    bs.push(Ball { y: 10.0, vy: 0.0 });\n    bs.push(Ball { y: 20.0, vy: 4.0 });\n    for _step in 0..2u32 { sim_step(bs, -2.0, 0.5); }\n    return reduce_sum(bs.y);\n}",
+      "ts_ref": "function solve(): number {\n  const bs = [{ y: 10, vy: 0 }, { y: 20, vy: 4 }];\n  for (let k = 0; k < 2; k++) for (const b of bs) {\n    b.vy = Math.fround(b.vy - 1.0);\n    b.y = Math.fround(b.y + b.vy * 0.5);\n    b.vy = Math.fround(b.vy * 0.5);\n  }\n  return Math.fround(bs[0].y + bs[1].y);\n}",
+      "rust_ref": "pub fn solve() -> f32 {\n    let mut bs = [(10.0f32, 0.0f32), (20.0, 4.0)];\n    for _ in 0..2 { for (y, vy) in bs.iter_mut() { *vy += -2.0 * 0.5; *y += *vy * 0.5; *vy *= 0.5; } }\n    bs[0].0 + bs[1].0\n}",
+      "zig_ref": "pub fn solve() f32 {\n    var y = [_]f32{ 10.0, 20.0 };\n    var vy = [_]f32{ 0.0, 4.0 };\n    for (0..2) |_| for (0..2) |i| { vy[i] += -1.0; y[i] += vy[i] * 0.5; vy[i] *= 0.5; };\n    return y[0] + y[1];\n}"
+    },
+    {
+      "id": "VE-16",
+      "category": "auto_soa_ecs_sim",
+      "title": "Columnar orderbook valuation and max price",
+      "prompt": "Write solve() returning i64: build Table<Order> with [(qty=10, price=150), (qty=25, price=220), (qty=8, price=180)] and return sum(qty * price) + reduce_max(price).",
+      "entry_fn": "solve",
+      "ret_ty": "i64",
+      "expected": "8660",
+      "tags": [
+        "auto_soa",
+        "fintech",
+        "table",
+        "i64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve16;\nstruct Order { qty: i64, price: i64 }\nfn portfolio_val(os: Table<Order>) -> i64 effect(pure) {\n    let mut total = 0i64;\n    for i in 0..os.len() { total += os.qty[i] * os.price[i]; }\n    return total + reduce_max(os.price);\n}\nfn solve() -> i64 effect(pure) {\n    let mut os = Table::<Order>::with_capacity(3u32);\n    os.push(Order { qty: 10, price: 150 });\n    os.push(Order { qty: 25, price: 220 });\n    os.push(Order { qty: 8, price: 180 });\n    return portfolio_val(os);\n}",
+      "ts_ref": "function solve(): number {\n  const os = [[10,150],[25,220],[8,180]];\n  return os.reduce((a, [q, p]) => a + q * p, 0) + Math.max(...os.map(([, p]) => p));\n}",
+      "rust_ref": "pub fn solve() -> i64 {\n    let os = [(10i64, 150i64), (25, 220), (8, 180)];\n    os.iter().map(|&(q, p)| q * p).sum::<i64>() + os.iter().map(|&(_, p)| p).max().unwrap()\n}",
+      "zig_ref": "pub fn solve() i64 {\n    const q = [_]i64{ 10, 25, 8 };\n    const p = [_]i64{ 150, 220, 180 };\n    var total: i64 = 0; var mx: i64 = p[0];\n    for (0..3) |i| { total += q[i] * p[i]; if (p[i] > mx) mx = p[i]; }\n    return total + mx;\n}"
+    },
+    {
+      "id": "VE-17",
+      "category": "auto_soa_ecs_sim",
+      "title": "OHLC candle spread sum and max high",
+      "prompt": "Write solve() returning f32: build Table<Candle> with [(high=10.5, low=8.0), (high=14.25, low=11.0), (high=12.0, low=9.5)] and return sum(high - low) + reduce_max(high).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "22.5 0x41b40000",
+      "tags": [
+        "auto_soa",
+        "ohlc",
+        "reduce_max",
+        "f32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve17;\nstruct Candle { high: f32, low: f32 }\nfn candle_metric(cs: Table<Candle>) -> f32 effect(pure) {\n    let mut spread = 0.0f32;\n    for i in 0..cs.len() { spread += cs.high[i] - cs.low[i]; }\n    return spread + reduce_max(cs.high);\n}\nfn solve() -> f32 effect(pure) {\n    let mut cs = Table::<Candle>::with_capacity(3u32);\n    cs.push(Candle { high: 10.5, low: 8.0 });\n    cs.push(Candle { high: 14.25, low: 11.0 });\n    cs.push(Candle { high: 12.0, low: 9.5 });\n    return candle_metric(cs);\n}",
+      "ts_ref": "function solve(): number {\n  const cs = [[10.5, 8.0], [14.25, 11.0], [12.0, 9.5]];\n  let sp = 0, mx = 0;\n  for (const [h, l] of cs) { sp = Math.fround(sp + (h - l)); if (h > mx) mx = h; }\n  return Math.fround(sp + mx);\n}",
+      "rust_ref": "pub fn solve() -> f32 {\n    let cs = [(10.5f32, 8.0f32), (14.25, 11.0), (12.0, 9.5)];\n    cs.iter().map(|&(h, l)| h - l).sum::<f32>() + cs.iter().map(|&(h, _)| h).fold(f32::NEG_INFINITY, f32::max)\n}",
+      "zig_ref": "pub fn solve() f32 {\n    const hi = [_]f32{ 10.5, 14.25, 12.0 };\n    const lo = [_]f32{ 8.0, 11.0, 9.5 };\n    var sp: f32 = 0.0; var mx: f32 = hi[0];\n    for (0..3) |i| { sp += hi[i] - lo[i]; if (hi[i] > mx) mx = hi[i]; }\n    return sp + mx;\n}"
+    },
+    {
+      "id": "VE-18",
+      "category": "auto_soa_ecs_sim",
+      "title": "2D boid centroid via Auto-SoA reduce_sum",
+      "prompt": "Write solve() returning f32: build Table<Boid> with 4 boids [(2,4), (6,8), (10,12), (14,16)] and return centroid_x + centroid_y using reduce_sum(bs.x) and reduce_sum(bs.y).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "18 0x41900000",
+      "tags": [
+        "auto_soa",
+        "reduce_sum",
+        "table",
+        "f32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve18;\nstruct Boid { x: f32, y: f32 }\nfn centroid_sum(bs: Table<Boid>) -> f32 effect(pure) pre(bs.len() > 0u32) {\n    let n = f32(bs.len());\n    return reduce_sum(bs.x) / n + reduce_sum(bs.y) / n;\n}\nfn solve() -> f32 effect(pure) {\n    let mut bs = Table::<Boid>::with_capacity(4u32);\n    bs.push(Boid { x: 2.0, y: 4.0 });\n    bs.push(Boid { x: 6.0, y: 8.0 });\n    bs.push(Boid { x: 10.0, y: 12.0 });\n    bs.push(Boid { x: 14.0, y: 16.0 });\n    return centroid_sum(bs);\n}",
+      "ts_ref": "function solve(): number {\n  const xs = [2, 6, 10, 14], ys = [4, 8, 12, 16];\n  return (xs.reduce((a, b) => a + b, 0) + ys.reduce((a, b) => a + b, 0)) / 4;\n}",
+      "rust_ref": "pub fn solve() -> f32 {\n    let xs = [2.0f32, 6.0, 10.0, 14.0];\n    let ys = [4.0f32, 8.0, 12.0, 16.0];\n    xs.iter().sum::<f32>() / 4.0 + ys.iter().sum::<f32>() / 4.0\n}",
+      "zig_ref": "pub fn solve() f32 {\n    return (2.0 + 6.0 + 10.0 + 14.0) / 4.0 + (4.0 + 8.0 + 12.0 + 16.0) / 4.0;\n}"
+    },
+    {
+      "id": "VE-19",
+      "category": "auto_soa_ecs_sim",
+      "title": "Generational Pool<i32> alloc, mutate, free, and slot reuse",
+      "prompt": "Write solve() returning i32: allocate 10 and 20 in Pool<i32>, set h1 to 15, sum h1+h2, free h1, allocate 99 into reused slot h3, and return s + p.get(h3) + i32(p.len()).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "136",
+      "tags": [
+        "pool",
+        "handle",
+        "generational_arena"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve19;\nfn solve() -> i32 effect(pure) {\n    let mut p = Pool::<i32>::with_capacity(4u32);\n    let h1 = p.alloc(10);\n    let h2 = p.alloc(20);\n    p.set(h1, 15);\n    let s = p.get(h1) + p.get(h2);\n    p.free(h1);\n    let h3 = p.alloc(99);\n    return s + p.get(h3) + i32(p.len());\n}",
+      "ts_ref": "function solve(): number {\n  const slots: (number | null)[] = [10, 20];\n  slots[0] = 15;\n  const s = (slots[0] ?? 0) + (slots[1] ?? 0);\n  slots[0] = null;\n  slots[0] = 99;\n  const alive = slots.filter((v) => v !== null).length;\n  return s + (slots[0] ?? 0) + alive;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let mut slots: Vec<Option<i32>> = vec![Some(10), Some(20)];\n    slots[0] = Some(15);\n    let s = slots[0].unwrap() + slots[1].unwrap();\n    slots[0] = None;\n    slots[0] = Some(99);\n    let alive = slots.iter().filter(|x| x.is_some()).count() as i32;\n    s + slots[0].unwrap() + alive\n}",
+      "zig_ref": "pub fn solve() i32 {\n    var slots = [_]?i32{ 10, 20 };\n    slots[0] = 15;\n    const s = slots[0].? + slots[1].?;\n    slots[0] = null;\n    slots[0] = 99;\n    return s + slots[0].? + 2;\n}"
+    },
+    {
+      "id": "VE-20",
+      "category": "auto_soa_ecs_sim",
+      "title": "Batch inventory restock and low-stock alert count",
+      "prompt": "Write solve() returning i32: build Table<Sku> with [(stock=3, min_lvl=10), (stock=15, min_lvl=10), (stock=4, min_lvl=12), (stock=20, min_lvl=5)], add 5 to any SKU below min_lvl, and return reduce_sum(skus.stock) + still_low * 100.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "252",
+      "tags": [
+        "auto_soa",
+        "inout",
+        "table",
+        "reduce_sum"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve20;\nstruct Sku { stock: i32, min_lvl: i32 }\nfn restock_batch(inout skus: Table<Sku>, add: i32) -> i32 effect(pure) {\n    let mut still_low = 0;\n    for i in 0..skus.len() {\n        if skus.stock[i] < skus.min_lvl[i] { skus.stock[i] += add; }\n        if skus.stock[i] < skus.min_lvl[i] { still_low += 1; }\n    }\n    return reduce_sum(skus.stock) + still_low * 100;\n}\nfn solve() -> i32 effect(pure) {\n    let mut skus = Table::<Sku>::with_capacity(4u32);\n    skus.push(Sku { stock: 3, min_lvl: 10 });\n    skus.push(Sku { stock: 15, min_lvl: 10 });\n    skus.push(Sku { stock: 4, min_lvl: 12 });\n    skus.push(Sku { stock: 20, min_lvl: 5 });\n    return restock_batch(skus, 5);\n}",
+      "ts_ref": "function solve(): number {\n  const skus = [[3,10],[15,10],[4,12],[20,5]];\n  let sum = 0, low = 0;\n  for (const s of skus) { if (s[0] < s[1]) s[0] += 5; if (s[0] < s[1]) low++; sum += s[0]; }\n  return sum + low * 100;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    let mut skus = [(3i32, 10), (15, 10), (4, 12), (20, 5)];\n    let (mut sum, mut low) = (0, 0);\n    for (st, mn) in skus.iter_mut() { if *st < *mn { *st += 5; } if *st < *mn { low += 1; } sum += *st; }\n    sum + low * 100\n}",
+      "zig_ref": "pub fn solve() i32 {\n    var st = [_]i32{ 3, 15, 4, 20 };\n    const mn = [_]i32{ 10, 10, 12, 5 };\n    var sum: i32 = 0; var low: i32 = 0;\n    for (0..4) |i| { if (st[i] < mn[i]) st[i] += 5; if (st[i] < mn[i]) low += 1; sum += st[i]; }\n    return sum + low * 100;\n}"
+    },
+    {
+      "id": "VE-21",
+      "category": "byte_buffer_parsers",
+      "title": "FNV-1a 32-bit checksum over Buffer<u8>",
+      "prompt": "Write solve() returning u32: compute FNV-1a 32-bit hash (offset 2166136261, prime 16777619) over ASCII bytes \"vuro\" under lease(buf).",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "3434171431",
+      "tags": [
+        "buffer",
+        "fnv1a",
+        "lease",
+        "u32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve21;\nfn fnv1a(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut h = 2166136261u32;\n    lease(buf) {\n        for i in 0..buf.len() {\n            h = (h ^ u32(buf[i])) * 16777619u32;\n        }\n    }\n    return h;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(4u32);\n    b.push(b'v'); b.push(b'u'); b.push(b'r'); b.push(b'o');\n    return fnv1a(b);\n}",
+      "ts_ref": "function solve(): number {\n  let h = 2166136261 >>> 0;\n  for (const b of Buffer.from(\"vuro\")) h = Math.imul(h ^ b, 16777619) >>> 0;\n  return h >>> 0;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let mut h = 2166136261u32;\n    for &b in b\"vuro\" { h = (h ^ (b as u32)).wrapping_mul(16777619); }\n    h\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var h: u32 = 2166136261;\n    for (\"vuro\") |b| h = (h ^ @as(u32, b)) *% 16777619;\n    return h;\n}"
+    },
+    {
+      "id": "VE-22",
+      "category": "byte_buffer_parsers",
+      "title": "RFC 5322 email header count and body offset scanner",
+      "prompt": "Write solve() returning u32: scan Buffer<u8> \"A:1\\r\\nB:2\\r\\n\\r\\nOK\" under lease(buf) to count headers with ':' and locate body_offset after \\r\\n\\r\\n, returning headers * 100 + body_offset.",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "212",
+      "tags": [
+        "rfc5322",
+        "buffer",
+        "lease",
+        "parser"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve22;\nfn scan_rfc5322(buf: Buffer<u8>) -> u32 effect(pure) pre(buf.len() > 0u32) {\n    let mut headers = 0u32;\n    let mut i = 0u32;\n    let mut has_colon = false;\n    let mut line_len = 0u32;\n    lease(buf) {\n        while i < buf.len() {\n            let b = buf[i];\n            if b == b':' { has_colon = true; }\n            if b == b'\\r' && i + 1u32 < buf.len() && buf[i + 1u32] == b'\\n' {\n                if line_len == 0u32 { return headers * 100u32 + (i + 2u32); }\n                if has_colon { headers += 1u32; }\n                has_colon = false;\n                line_len = 0u32;\n                i += 2u32;\n            } else {\n                line_len += 1u32;\n                i += 1u32;\n            }\n        }\n    }\n    return headers * 100u32 + buf.len();\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(16u32);\n    b.push(b'A'); b.push(b':'); b.push(b'1'); b.push(b'\\r'); b.push(b'\\n');\n    b.push(b'B'); b.push(b':'); b.push(b'2'); b.push(b'\\r'); b.push(b'\\n');\n    b.push(b'\\r'); b.push(b'\\n'); b.push(b'O'); b.push(b'K');\n    return scan_rfc5322(b);\n}",
+      "ts_ref": "function solve(): number {\n  const s = \"A:1\\r\\nB:2\\r\\n\\r\\nOK\";\n  const sep = s.indexOf(\"\\r\\n\\r\\n\");\n  const hdrs = s.slice(0, sep).split(\"\\r\\n\").filter((l) => l.includes(\":\")).length;\n  return hdrs * 100 + (sep + 4);\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let b = b\"A:1\\r\\nB:2\\r\\n\\r\\nOK\";\n    let (mut headers, mut i, mut has_colon, mut line_len) = (0u32, 0usize, false, 0usize);\n    while i < b.len() {\n        if b[i] == b':' { has_colon = true; }\n        if b[i] == b'\\r' && i + 1 < b.len() && b[i + 1] == b'\\n' {\n            if line_len == 0 { return headers * 100 + (i + 2) as u32; }\n            if has_colon { headers += 1; }\n            has_colon = false; line_len = 0; i += 2;\n        } else { line_len += 1; i += 1; }\n    }\n    headers * 100 + b.len() as u32\n}",
+      "zig_ref": "pub fn solve() u32 {\n    const b = \"A:1\\r\\nB:2\\r\\n\\r\\nOK\";\n    var headers: u32 = 0; var i: usize = 0; var has_colon = false; var line_len: usize = 0;\n    while (i < b.len) {\n        if (b[i] == ':') has_colon = true;\n        if (b[i] == '\\r' and i + 1 < b.len and b[i + 1] == '\\n') {\n            if (line_len == 0) return headers * 100 + @as(u32, @intCast(i + 2));\n            if (has_colon) headers += 1;\n            has_colon = false; line_len = 0; i += 2;\n        } else { line_len += 1; i += 1; }\n    }\n    return headers * 100 + @as(u32, @intCast(b.len));\n}"
+    },
+    {
+      "id": "VE-23",
+      "category": "byte_buffer_parsers",
+      "title": "CRLF sequence counter under lexical lease(buf)",
+      "prompt": "Write solve() returning u32: count \\r\\n pairs in \"x\\r\\ny\\r\\n\\r\\nz\" using 0..(buf.len() - 1u32) under lease(buf).",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "3",
+      "tags": [
+        "buffer",
+        "lease",
+        "linear_bounds"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve23;\nfn count_crlf(buf: Buffer<u8>) -> u32 effect(pure) pre(buf.len() >= 1u32) {\n    let mut n = 0u32;\n    lease(buf) {\n        for i in 0..(buf.len() - 1u32) {\n            if buf[i] == b'\\r' && buf[i + 1u32] == b'\\n' { n += 1u32; }\n        }\n    }\n    return n;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(10u32);\n    b.push(b'x'); b.push(b'\\r'); b.push(b'\\n');\n    b.push(b'y'); b.push(b'\\r'); b.push(b'\\n');\n    b.push(b'\\r'); b.push(b'\\n'); b.push(b'z');\n    return count_crlf(b);\n}",
+      "ts_ref": "function solve(): number {\n  const b = Buffer.from(\"x\\r\\ny\\r\\n\\r\\nz\");\n  let n = 0;\n  for (let i = 0; i < b.length - 1; i++) if (b[i] === 13 && b[i + 1] === 10) n++;\n  return n;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    b\"x\\r\\ny\\r\\n\\r\\nz\".windows(2).filter(|w| w == b\"\\r\\n\").count() as u32\n}",
+      "zig_ref": "pub fn solve() u32 {\n    const b = \"x\\r\\ny\\r\\n\\r\\nz\";\n    var n: u32 = 0;\n    for (0..b.len - 1) |i| { if (b[i] == '\\r' and b[i + 1] == '\\n') n += 1; }\n    return n;\n}"
+    },
+    {
+      "id": "VE-24",
+      "category": "byte_buffer_parsers",
+      "title": "ASCII lowercase-to-uppercase transform + reduce_sum",
+      "prompt": "Write solve() returning u64: transform \"vuro15\" to uppercase \"VURO15\" into a new Buffer<u8> and return reduce_sum(out).",
+      "entry_fn": "solve",
+      "ret_ty": "u64",
+      "expected": "434",
+      "tags": [
+        "buffer",
+        "ascii",
+        "reduce_sum",
+        "u64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve24;\nfn upper_sum(inp: Buffer<u8>) -> u64 effect(pure) {\n    let mut out = Buffer::<u8>::with_capacity(inp.len());\n    lease(inp) {\n        for i in 0..inp.len() {\n            let b = inp[i];\n            if b >= b'a' && b <= b'z' { out.push(b - 32u8); } else { out.push(b); }\n        }\n    }\n    return reduce_sum(out);\n}\nfn solve() -> u64 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(6u32);\n    b.push(b'v'); b.push(b'u'); b.push(b'r'); b.push(b'o'); b.push(b'1'); b.push(b'5');\n    return upper_sum(b);\n}",
+      "ts_ref": "function solve(): number {\n  return [...Buffer.from(\"vuro15\".toUpperCase())].reduce((a, b) => a + b, 0);\n}",
+      "rust_ref": "pub fn solve() -> u64 {\n    b\"vuro15\".iter().map(|b| b.to_ascii_uppercase() as u64).sum()\n}",
+      "zig_ref": "pub fn solve() u64 {\n    var s: u64 = 0;\n    for (\"vuro15\") |b| s += if (b >= 'a' and b <= 'z') b - 32 else b;\n    return s;\n}"
+    },
+    {
+      "id": "VE-25",
+      "category": "byte_buffer_parsers",
+      "title": "DJB2 32-bit hash over Buffer<u8>",
+      "prompt": "Write solve() returning u32: compute DJB2 hash (init 5381, h = h * 33 + b) over ASCII \"kernel\".",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "148574086",
+      "tags": [
+        "buffer",
+        "djb2",
+        "hash",
+        "u32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve25;\nfn djb2(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut h = 5381u32;\n    lease(buf) {\n        for i in 0..buf.len() {\n            h = ((h << 5u32) + h) + u32(buf[i]);\n        }\n    }\n    return h;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(6u32);\n    b.push(b'k'); b.push(b'e'); b.push(b'r'); b.push(b'n'); b.push(b'e'); b.push(b'l');\n    return djb2(b);\n}",
+      "ts_ref": "function solve(): number {\n  let h = 5381 >>> 0;\n  for (const b of Buffer.from(\"kernel\")) h = (((h << 5) + h) + b) >>> 0;\n  return h >>> 0;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let mut h = 5381u32;\n    for &b in b\"kernel\" { h = (h << 5).wrapping_add(h).wrapping_add(b as u32); }\n    h\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var h: u32 = 5381;\n    for (\"kernel\") |b| h = ((h << 5) +% h) +% @as(u32, b);\n    return h;\n}"
+    },
+    {
+      "id": "VE-26",
+      "category": "byte_buffer_parsers",
+      "title": "CSV row and field counter under lease(buf)",
+      "prompt": "Write solve() returning u32: scan CSV buffer \"a,b,c\\nd,e\\nf,g,h,i\\n\" and return rows * 100 + fields (where each newline ends a row and fields = commas + rows).",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "309",
+      "tags": [
+        "buffer",
+        "csv",
+        "lease",
+        "parser"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve26;\nfn count_csv(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut rows = 0u32;\n    let mut commas = 0u32;\n    lease(buf) {\n        for i in 0..buf.len() {\n            if buf[i] == b',' { commas += 1u32; }\n            if buf[i] == b'\\n' { rows += 1u32; }\n        }\n    }\n    return rows * 100u32 + (commas + rows);\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(18u32);\n    b.push(b'a'); b.push(b','); b.push(b'b'); b.push(b','); b.push(b'c'); b.push(b'\\n');\n    b.push(b'd'); b.push(b','); b.push(b'e'); b.push(b'\\n');\n    b.push(b'f'); b.push(b','); b.push(b'g'); b.push(b','); b.push(b'h'); b.push(b','); b.push(b'i'); b.push(b'\\n');\n    return count_csv(b);\n}",
+      "ts_ref": "function solve(): number {\n  const s = \"a,b,c\\nd,e\\nf,g,h,i\\n\";\n  const rows = [...s].filter((c) => c === \"\\n\").length;\n  const commas = [...s].filter((c) => c === \",\").length;\n  return rows * 100 + (commas + rows);\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let b = b\"a,b,c\\nd,e\\nf,g,h,i\\n\";\n    let rows = b.iter().filter(|&&c| c == b'\\n').count() as u32;\n    let commas = b.iter().filter(|&&c| c == b',').count() as u32;\n    rows * 100 + commas + rows\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var rows: u32 = 0; var commas: u32 = 0;\n    for (\"a,b,c\\nd,e\\nf,g,h,i\\n\") |c| { if (c == ',') commas += 1; if (c == '\\n') rows += 1; }\n    return rows * 100 + commas + rows;\n}"
+    },
+    {
+      "id": "VE-27",
+      "category": "byte_buffer_parsers",
+      "title": "Adler-32 checksum over Buffer<u8>",
+      "prompt": "Write solve() returning u32: compute RFC 1950 Adler-32 checksum (mod 65521) over ASCII \"Wikipedia\".",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "300286872",
+      "tags": [
+        "buffer",
+        "adler32",
+        "checksum",
+        "u32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve27;\nfn adler32(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut s1 = 1u32;\n    let mut s2 = 0u32;\n    lease(buf) {\n        for i in 0..buf.len() {\n            s1 = (s1 + u32(buf[i])) % 65521u32;\n            s2 = (s2 + s1) % 65521u32;\n        }\n    }\n    return (s2 << 16u32) | s1;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(9u32);\n    b.push(b'W'); b.push(b'i'); b.push(b'k'); b.push(b'i');\n    b.push(b'p'); b.push(b'e'); b.push(b'd'); b.push(b'i'); b.push(b'a');\n    return adler32(b);\n}",
+      "ts_ref": "function solve(): number {\n  let s1 = 1, s2 = 0;\n  for (const b of Buffer.from(\"Wikipedia\")) { s1 = (s1 + b) % 65521; s2 = (s2 + s1) % 65521; }\n  return ((s2 << 16) | s1) >>> 0;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let (mut s1, mut s2) = (1u32, 0u32);\n    for &b in b\"Wikipedia\" { s1 = (s1 + b as u32) % 65521; s2 = (s2 + s1) % 65521; }\n    (s2 << 16) | s1\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var s1: u32 = 1; var s2: u32 = 0;\n    for (\"Wikipedia\") |b| { s1 = (s1 + @as(u32, b)) % 65521; s2 = (s2 + s1) % 65521; }\n    return (s2 << 16) | s1;\n}"
+    },
+    {
+      "id": "VE-28",
+      "category": "byte_buffer_parsers",
+      "title": "HTML angle-bracket XSS sanitizer escaped byte length",
+      "prompt": "Write solve() returning u32: scan \"<b>a&c</b>\" and compute escaped byte length where '<' and '>' expand to 4 bytes (&lt;/&gt;), '&' expands to 5 bytes (&amp;), and all other bytes stay 1 byte.",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "26",
+      "tags": [
+        "buffer",
+        "html_sanitizer",
+        "lease",
+        "security"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve28;\nfn escaped_len(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut out_len = 0u32;\n    lease(buf) {\n        for i in 0..buf.len() {\n            let b = buf[i];\n            if b == b'<' || b == b'>' {\n                out_len += 4u32;\n            } else {\n                if b == b'&' { out_len += 5u32; } else { out_len += 1u32; }\n            }\n        }\n    }\n    return out_len;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(10u32);\n    b.push(b'<'); b.push(b'b'); b.push(b'>'); b.push(b'a'); b.push(b'&');\n    b.push(b'c'); b.push(b'<'); b.push(b'/'); b.push(b'b'); b.push(b'>');\n    return escaped_len(b);\n}",
+      "ts_ref": "function solve(): number {\n  let n = 0;\n  for (const c of \"<b>a&c</b>\") n += (c === \"<\" || c === \">\") ? 4 : (c === \"&\" ? 5 : 1);\n  return n;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    b\"<b>a&c</b>\".iter().map(|&b| match b { b'<' | b'>' => 4u32, b'&' => 5, _ => 1 }).sum()\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var n: u32 = 0;\n    for (\"<b>a&c</b>\") |b| n += if (b == '<' or b == '>') 4 else if (b == '&') 5 else 1;\n    return n;\n}"
+    },
+    {
+      "id": "VE-29",
+      "category": "byte_buffer_parsers",
+      "title": "Run-length encoding (RLE) run count over Buffer<u8>",
+      "prompt": "Write solve() returning u32: count maximal contiguous runs in \"aaabbcdddda\" under lease(buf) with pre(buf.len() >= 1u32).",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "5",
+      "tags": [
+        "buffer",
+        "rle",
+        "lease",
+        "linear_bounds"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve29;\nfn count_runs(buf: Buffer<u8>) -> u32 effect(pure) pre(buf.len() >= 1u32) {\n    let mut runs = 1u32;\n    lease(buf) {\n        for i in 0..(buf.len() - 1u32) {\n            if buf[i] != buf[i + 1u32] { runs += 1u32; }\n        }\n    }\n    return runs;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(11u32);\n    b.push(b'a'); b.push(b'a'); b.push(b'a'); b.push(b'b'); b.push(b'b');\n    b.push(b'c'); b.push(b'd'); b.push(b'd'); b.push(b'd'); b.push(b'd'); b.push(b'a');\n    return count_runs(b);\n}",
+      "ts_ref": "function solve(): number {\n  const s = \"aaabbcdddda\";\n  let r = 1;\n  for (let i = 0; i < s.length - 1; i++) if (s[i] !== s[i + 1]) r++;\n  return r;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    1 + b\"aaabbcdddda\".windows(2).filter(|w| w[0] != w[1]).count() as u32\n}",
+      "zig_ref": "pub fn solve() u32 {\n    const b = \"aaabbcdddda\";\n    var r: u32 = 1;\n    for (0..b.len - 1) |i| { if (b[i] != b[i + 1]) r += 1; }\n    return r;\n}"
+    },
+    {
+      "id": "VE-30",
+      "category": "byte_buffer_parsers",
+      "title": "Unsigned ASCII decimal integer parser from Buffer<u8>",
+      "prompt": "Write solve() returning u32: parse ASCII digits \"42918\" from Buffer<u8> under lease(buf) without stdlib string parsing.",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "42918",
+      "tags": [
+        "buffer",
+        "parser",
+        "ascii",
+        "lease"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve30;\nfn parse_u32(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut val = 0u32;\n    lease(buf) {\n        for i in 0..buf.len() {\n            let b = buf[i];\n            if b >= b'0' && b <= b'9' {\n                val = val * 10u32 + u32(b - b'0');\n            }\n        }\n    }\n    return val;\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(5u32);\n    b.push(b'4'); b.push(b'2'); b.push(b'9'); b.push(b'1'); b.push(b'8');\n    return parse_u32(b);\n}",
+      "ts_ref": "function solve(): number {\n  let val = 0;\n  for (const b of Buffer.from(\"42918\")) val = val * 10 + (b - 48);\n  return val;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    b\"42918\".iter().fold(0u32, |v, &b| v * 10 + (b - b'0') as u32)\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var v: u32 = 0;\n    for (\"42918\") |b| v = v * 10 + @as(u32, b - '0');\n    return v;\n}"
+    },
+    {
+      "id": "VE-31",
+      "category": "flat_adt_generics_closures",
+      "title": "Flat ADT Token table with exhaustive match",
+      "prompt": "Write solve() returning i64: score Table<Token> containing [Word(4), Num(7), Word(3), Eof] where Word(n) => n*10, Num(v) => v, Eof => -1.",
+      "entry_fn": "solve",
+      "ret_ty": "i64",
+      "expected": "76",
+      "tags": [
+        "adt",
+        "match",
+        "table",
+        "i64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve31;\nenum Token { Word(u32), Num(i64), Eof }\nfn score(t: Token) -> i64 effect(pure) {\n    return match t {\n        Token::Word(n) => i64(n) * 10,\n        Token::Num(v) => v,\n        Token::Eof => -1,\n    };\n}\nfn solve() -> i64 effect(pure) {\n    let mut ts = Table::<Token>::with_capacity(4u32);\n    ts.push(Token::Word(4u32));\n    ts.push(Token::Num(7));\n    ts.push(Token::Word(3u32));\n    ts.push(Token::Eof);\n    let mut total = 0i64;\n    for i in 0..ts.len() { total += score(ts[i]); }\n    return total;\n}",
+      "ts_ref": "function solve(): number {\n  const ts = [{ k: \"W\", v: 4 }, { k: \"N\", v: 7 }, { k: \"W\", v: 3 }, { k: \"E\", v: 0 }];\n  return ts.reduce((a, t) => a + (t.k === \"W\" ? t.v * 10 : t.k === \"N\" ? t.v : -1), 0);\n}",
+      "rust_ref": "pub fn solve() -> i64 {\n    enum Token { Word(u32), Num(i64), Eof }\n    let ts = [Token::Word(4), Token::Num(7), Token::Word(3), Token::Eof];\n    ts.iter().map(|t| match t { Token::Word(n) => (*n as i64) * 10, Token::Num(v) => *v, Token::Eof => -1 }).sum()\n}",
+      "zig_ref": "pub fn solve() i64 {\n    const Token = union(enum) { word: u32, num: i64, eof: void };\n    const ts = [_]Token{ .{ .word = 4 }, .{ .num = 7 }, .{ .word = 3 }, .eof };\n    var total: i64 = 0;\n    for (ts) |t| total += switch (t) { .word => |n| @as(i64, n) * 10, .num => |v| v, .eof => -1 };\n    return total;\n}"
+    },
+    {
+      "id": "VE-32",
+      "category": "flat_adt_generics_closures",
+      "title": "Monomorphized generic clamp<T> and Pair<A, B>",
+      "prompt": "Write solve() returning i32: instantiate generic clamp<T> at i32 (clamp(25, 0, 10)) and f32 (clamp(-2.5, 1.0, 5.0)), store in Pair<i32, f32>, and return p.first * 10 + i32(p.second).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "101",
+      "tags": [
+        "generics",
+        "monomorphization",
+        "struct"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve32;\nstruct Pair<A, B> { first: A, second: B }\nfn clamp<T>(x: T, lo: T, hi: T) -> T effect(pure) {\n    if x < lo { return lo; }\n    if x > hi { return hi; }\n    return x;\n}\nfn solve() -> i32 effect(pure) {\n    let a = clamp(25, 0, 10);\n    let b = clamp::<f32>(-2.5, 1.0, 5.0);\n    let p = Pair::<i32, f32> { first: a, second: b };\n    return p.first * 10 + i32(p.second);\n}",
+      "ts_ref": "function solve(): number {\n  const clamp = (x: number, lo: number, hi: number): number => Math.min(hi, Math.max(lo, x));\n  return clamp(25, 0, 10) * 10 + Math.trunc(clamp(-2.5, 1.0, 5.0));\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    fn clamp<T: PartialOrd>(x: T, lo: T, hi: T) -> T { if x < lo { lo } else if x > hi { hi } else { x } }\n    clamp(25i32, 0, 10) * 10 + (clamp(-2.5f32, 1.0, 5.0) as i32)\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const a: i32 = @min(@max(@as(i32, 25), 0), 10);\n    const b: f32 = @min(@max(@as(f32, -2.5), 1.0), 5.0);\n    return a * 10 + @as(i32, @intFromFloat(b));\n}"
+    },
+    {
+      "id": "VE-33",
+      "category": "flat_adt_generics_closures",
+      "title": "Lambda-lifted closures with map/filter/reduce",
+      "prompt": "Write solve() returning i32: apply_twice(3, |v| v * 2 + 1) plus sum of [1..5].map(|x| x * 2).filter(|x| x > 4).reduce(0, |a, x| a + x).",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "39",
+      "tags": [
+        "closures",
+        "hof",
+        "map_filter_reduce",
+        "generics"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve33;\nfn apply_twice<T>(x: T, f: fn(T) -> T) -> T effect(pure) {\n    return f(f(x));\n}\nfn solve() -> i32 effect(pure) {\n    let scale = 2;\n    let bias = 1;\n    let twice = apply_twice(3, |v| v * scale + bias);\n    let mut xs = Slice::<i32>::new(5u32);\n    for i in 0..5u32 { xs[i] = i32(i) + 1; }\n    let doubled = xs.map(|x| x * scale);\n    let big = doubled.filter(|x| x > 4);\n    let sum = big.reduce(0, |acc, x| acc + x);\n    return twice + sum;\n}",
+      "ts_ref": "function solve(): number {\n  const applyTwice = (x: number, f: (v: number) => number): number => f(f(x));\n  const twice = applyTwice(3, (v) => v * 2 + 1);\n  const sum = [1, 2, 3, 4, 5].map((x) => x * 2).filter((x) => x > 4).reduce((a, x) => a + x, 0);\n  return twice + sum;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    fn apply_twice<T>(x: T, f: impl Fn(T) -> T) -> T { f(f(x)) }\n    let twice = apply_twice(3i32, |v| v * 2 + 1);\n    let sum: i32 = [1i32, 2, 3, 4, 5].iter().map(|&x| x * 2).filter(|&x| x > 4).sum();\n    twice + sum\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const twice: i32 = (3 * 2 + 1) * 2 + 1;\n    var sum: i32 = 0;\n    for ([_]i32{ 1, 2, 3, 4, 5 }) |x| { const d = x * 2; if (d > 4) sum += d; }\n    return twice + sum;\n}"
+    },
+    {
+      "id": "VE-34",
+      "category": "flat_adt_generics_closures",
+      "title": "Flat ADT protocol state machine transitions",
+      "prompt": "Write solve() returning u32: step enum State { Start, Header(u32), Body(u32), Done(u32) } through inputs [1, 10, 20, 99] (Start->Header(1), Header(h)->Header(h+x) if x<15 else Body(h+x), Body(b)->Done(b+x)), returning final payload.",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "130",
+      "tags": [
+        "adt",
+        "fsm",
+        "match"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve34;\nenum State { Start, Header(u32), Body(u32), Done(u32) }\nfn step_fsm(st: State, x: u32) -> State effect(pure) {\n    return match st {\n        State::Start => State::Header(x),\n        State::Header(h) => if x < 15u32 { State::Header(h + x) } else { State::Body(h + x) },\n        State::Body(b) => State::Done(b + x),\n        State::Done(d) => State::Done(d),\n    };\n}\nfn extract(st: State) -> u32 effect(pure) {\n    return match st {\n        State::Start => 0u32,\n        State::Header(h) => h,\n        State::Body(b) => b,\n        State::Done(d) => d,\n    };\n}\nfn solve() -> u32 effect(pure) {\n    let mut st = State::Start;\n    st = step_fsm(st, 1u32);\n    st = step_fsm(st, 10u32);\n    st = step_fsm(st, 20u32);\n    st = step_fsm(st, 99u32);\n    return extract(st);\n}",
+      "ts_ref": "function solve(): number {\n  let state = \"Start\", val = 0;\n  for (const x of [1, 10, 20, 99]) {\n    if (state === \"Start\") { state = \"Header\"; val = x; }\n    else if (state === \"Header\") { val += x; if (x >= 15) state = \"Body\"; }\n    else if (state === \"Body\") { val += x; state = \"Done\"; }\n  }\n  return val;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    enum State { Start, Header(u32), Body(u32), Done(u32) }\n    let mut st = State::Start;\n    for x in [1u32, 10, 20, 99] {\n        st = match st {\n            State::Start => State::Header(x),\n            State::Header(h) => if x < 15 { State::Header(h + x) } else { State::Body(h + x) },\n            State::Body(b) => State::Done(b + x),\n            State::Done(d) => State::Done(d),\n        };\n    }\n    match st { State::Done(d) => d, _ => 0 }\n}",
+      "zig_ref": "pub fn solve() u32 {\n    const State = union(enum) { start: void, header: u32, body: u32, done: u32 };\n    var st: State = .start;\n    for ([_]u32{ 1, 10, 20, 99 }) |x| {\n        st = switch (st) {\n            .start => .{ .header = x },\n            .header => |h| if (x < 15) .{ .header = h + x } else .{ .body = h + x },\n            .body => |b| .{ .done = b + x },\n            .done => |d| .{ .done = d },\n        };\n    }\n    return switch (st) { .done => |d| d, else => 0 };\n}"
+    },
+    {
+      "id": "VE-35",
+      "category": "flat_adt_generics_closures",
+      "title": "Monomorphized generic min_val<T> and max_val<T>",
+      "prompt": "Write solve() returning i64: compute i64(min_val(18, -4)) + max_val::<i64>(120, 95) + min_val::<i64>(44, 60).",
+      "entry_fn": "solve",
+      "ret_ty": "i64",
+      "expected": "160",
+      "tags": [
+        "generics",
+        "monomorphization",
+        "i64"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve35;\nfn min_val<T>(a: T, b: T) -> T effect(pure) { if a < b { return a; } return b; }\nfn max_val<T>(a: T, b: T) -> T effect(pure) { if a > b { return a; } return b; }\nfn solve() -> i64 effect(pure) {\n    let x = min_val(18, -4);\n    let y = max_val::<i64>(120, 95);\n    let z = min_val::<i64>(44, 60);\n    return i64(x) + y + z;\n}",
+      "ts_ref": "function solve(): number { return Math.min(18, -4) + Math.max(120, 95) + Math.min(44, 60); }",
+      "rust_ref": "pub fn solve() -> i64 { (18i32.min(-4) as i64) + 120i64.max(95) + 44i64.min(60) }",
+      "zig_ref": "pub fn solve() i64 { return @as(i64, @min(@as(i32, 18), -4)) + @max(@as(i64, 120), 95) + @min(@as(i64, 44), 60); }"
+    },
+    {
+      "id": "VE-36",
+      "category": "flat_adt_generics_closures",
+      "title": "Flat ADT stackless opcode interpreter over Table<Op>",
+      "prompt": "Write solve() returning i32: execute opcodes [Add(10), Mul(3), Sub(4), Reset, Add(7), Mul(6)] starting from acc=0 over Table<Op>.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "42",
+      "tags": [
+        "adt",
+        "interpreter",
+        "match",
+        "table"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve36;\nenum Op { Add(i32), Sub(i32), Mul(i32), Reset }\nfn exec_op(acc: i32, op: Op) -> i32 effect(pure) {\n    return match op {\n        Op::Add(v) => acc + v,\n        Op::Sub(v) => acc - v,\n        Op::Mul(v) => acc * v,\n        Op::Reset => 0,\n    };\n}\nfn solve() -> i32 effect(pure) {\n    let mut ops = Table::<Op>::with_capacity(6u32);\n    ops.push(Op::Add(10)); ops.push(Op::Mul(3)); ops.push(Op::Sub(4));\n    ops.push(Op::Reset); ops.push(Op::Add(7)); ops.push(Op::Mul(6));\n    let mut acc = 0;\n    for i in 0..ops.len() { acc = exec_op(acc, ops[i]); }\n    return acc;\n}",
+      "ts_ref": "function solve(): number {\n  let acc = 0;\n  for (const [op, v] of [[\"A\",10],[\"M\",3],[\"S\",4],[\"R\",0],[\"A\",7],[\"M\",6]] as const) {\n    acc = op === \"A\" ? acc + v : op === \"S\" ? acc - v : op === \"M\" ? acc * v : 0;\n  }\n  return acc;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    enum Op { Add(i32), Sub(i32), Mul(i32), Reset }\n    [Op::Add(10), Op::Mul(3), Op::Sub(4), Op::Reset, Op::Add(7), Op::Mul(6)].iter().fold(0, |a, o| match o {\n        Op::Add(v) => a + v, Op::Sub(v) => a - v, Op::Mul(v) => a * v, Op::Reset => 0,\n    })\n}",
+      "zig_ref": "pub fn solve() i32 {\n    const Op = union(enum) { add: i32, sub: i32, mul: i32, reset: void };\n    var acc: i32 = 0;\n    for ([_]Op{ .{.add=10}, .{.mul=3}, .{.sub=4}, .reset, .{.add=7}, .{.mul=6} }) |o| {\n        acc = switch (o) { .add => |v| acc + v, .sub => |v| acc - v, .mul => |v| acc * v, .reset => 0 };\n    }\n    return acc;\n}"
+    },
+    {
+      "id": "VE-37",
+      "category": "flat_adt_generics_closures",
+      "title": "Higher-order fold_range closure with captured weight",
+      "prompt": "Write solve() returning i32: implement fold_range(n, init, f) and compute fold_range(6, 5, |acc, i| acc + i * weight) with captured weight = 3.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "50",
+      "tags": [
+        "closures",
+        "hof",
+        "capture"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve37;\nfn fold_range(n: i32, init: i32, f: fn(i32, i32) -> i32) -> i32 effect(pure) {\n    let mut acc = init;\n    for i in 0..n { acc = f(acc, i); }\n    return acc;\n}\nfn solve() -> i32 effect(pure) {\n    let weight = 3;\n    return fold_range(6, 5, |acc, i| acc + i * weight);\n}",
+      "ts_ref": "function solve(): number {\n  let acc = 5;\n  for (let i = 0; i < 6; i++) acc += i * 3;\n  return acc;\n}",
+      "rust_ref": "pub fn solve() -> i32 { (0..6i32).fold(5, |acc, i| acc + i * 3) }",
+      "zig_ref": "pub fn solve() i32 {\n    var acc: i32 = 5;\n    for (0..6) |i| acc += @as(i32, @intCast(i)) * 3;\n    return acc;\n}"
+    },
+    {
+      "id": "VE-38",
+      "category": "flat_adt_generics_closures",
+      "title": "Protocol handshake FSM over 5 ticks",
+      "prompt": "Write solve() returning u32: tick enum Phase { Init, Handshake(u32), Ready(u32), Closed } 5 times (Init->Handshake(1), Handshake(n)->Handshake(n+1) if n<2 else Ready(10), Ready(k)->Ready(k+5) if k<20 else Closed), returning final numeric state code (Closed => 999).",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "20",
+      "tags": [
+        "adt",
+        "fsm",
+        "match"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve38;\nenum Phase { Init, Handshake(u32), Ready(u32), Closed }\nfn tick(p: Phase) -> Phase effect(pure) {\n    return match p {\n        Phase::Init => Phase::Handshake(1u32),\n        Phase::Handshake(n) => if n < 2u32 { Phase::Handshake(n + 1u32) } else { Phase::Ready(10u32) },\n        Phase::Ready(k) => if k < 20u32 { Phase::Ready(k + 5u32) } else { Phase::Closed },\n        Phase::Closed => Phase::Closed,\n    };\n}\nfn code(p: Phase) -> u32 effect(pure) {\n    return match p {\n        Phase::Init => 0u32,\n        Phase::Handshake(n) => n,\n        Phase::Ready(k) => k,\n        Phase::Closed => 999u32,\n    };\n}\nfn solve() -> u32 effect(pure) {\n    let mut p = Phase::Init;\n    for _t in 0..5u32 { p = tick(p); }\n    return code(p);\n}",
+      "ts_ref": "function solve(): number {\n  let tag = \"Init\", v = 0;\n  for (let i = 0; i < 5; i++) {\n    if (tag === \"Init\") { tag = \"HS\"; v = 1; }\n    else if (tag === \"HS\") { if (v < 2) v++; else { tag = \"Ready\"; v = 10; } }\n    else if (tag === \"Ready\") { if (v < 20) v += 5; else { tag = \"Closed\"; v = 999; } }\n  }\n  return v;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    enum Phase { Init, Handshake(u32), Ready(u32), Closed }\n    let mut p = Phase::Init;\n    for _ in 0..5 {\n        p = match p {\n            Phase::Init => Phase::Handshake(1),\n            Phase::Handshake(n) => if n < 2 { Phase::Handshake(n + 1) } else { Phase::Ready(10) },\n            Phase::Ready(k) => if k < 20 { Phase::Ready(k + 5) } else { Phase::Closed },\n            Phase::Closed => Phase::Closed,\n        };\n    }\n    match p { Phase::Init => 0, Phase::Handshake(n) => n, Phase::Ready(k) => k, Phase::Closed => 999 }\n}",
+      "zig_ref": "pub fn solve() u32 {\n    const Phase = union(enum) { init: void, hs: u32, ready: u32, closed: void };\n    var p: Phase = .init;\n    for (0..5) |_| {\n        p = switch (p) {\n            .init => .{ .hs = 1 },\n            .hs => |n| if (n < 2) .{ .hs = n + 1 } else .{ .ready = 10 },\n            .ready => |k| if (k < 20) .{ .ready = k + 5 } else .closed,\n            .closed => .closed,\n        };\n    }\n    return switch (p) { .init => 0, .hs => |n| n, .ready => |k| k, .closed => 999 };\n}"
+    },
+    {
+      "id": "VE-39",
+      "category": "flat_adt_generics_closures",
+      "title": "Generic Box<T> + Slice filter/map/reduce even squares",
+      "prompt": "Write solve() returning i32: build Slice<i32> [1,2,3,4,5,6], filter evens, square each element, reduce sum, and add generic Box<i32>{val: 10}.val.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "66",
+      "tags": [
+        "generics",
+        "closures",
+        "map_filter_reduce"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve39;\nstruct Box<T> { val: T }\nfn unwrap_box<T>(b: Box<T>) -> T effect(pure) { return b.val; }\nfn solve() -> i32 effect(pure) {\n    let mut xs = Slice::<i32>::new(6u32);\n    for i in 0..6u32 { xs[i] = i32(i) + 1; }\n    let evens = xs.filter(|x| x % 2 == 0);\n    let sq = evens.map(|x| x * x);\n    let sum = sq.reduce(0, |a, x| a + x);\n    let b = Box::<i32> { val: 10 };\n    return sum + unwrap_box(b);\n}",
+      "ts_ref": "function solve(): number {\n  return [1,2,3,4,5,6].filter((x) => x % 2 === 0).map((x) => x * x).reduce((a, x) => a + x, 0) + 10;\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    [1i32, 2, 3, 4, 5, 6].iter().filter(|&&x| x % 2 == 0).map(|&x| x * x).sum::<i32>() + 10\n}",
+      "zig_ref": "pub fn solve() i32 {\n    var s: i32 = 10;\n    for ([_]i32{ 1, 2, 3, 4, 5, 6 }) |x| { if (@rem(x, 2) == 0) s += x * x; }\n    return s;\n}"
+    },
+    {
+      "id": "VE-40",
+      "category": "flat_adt_generics_closures",
+      "title": "Flat ADT multi-payload billing plan calculator",
+      "prompt": "Write solve() returning u32: sum monthly bill over Table<Plan> [Free, Pro(4), Enterprise(10, 50)] where Free=>0, Pro(seats)=>seats*20, Enterprise(seats, base)=>base + seats*15.",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "280",
+      "tags": [
+        "adt",
+        "match",
+        "table",
+        "u32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve40;\nenum Plan { Free, Pro(u32), Enterprise(u32, u32) }\nfn bill(p: Plan) -> u32 effect(pure) {\n    return match p {\n        Plan::Free => 0u32,\n        Plan::Pro(seats) => seats * 20u32,\n        Plan::Enterprise(seats, base) => base + seats * 15u32,\n    };\n}\nfn solve() -> u32 effect(pure) {\n    let mut ps = Table::<Plan>::with_capacity(3u32);\n    ps.push(Plan::Free);\n    ps.push(Plan::Pro(4u32));\n    ps.push(Plan::Enterprise(10u32, 50u32));\n    let mut total = 0u32;\n    for i in 0..ps.len() { total += bill(ps[i]); }\n    return total;\n}",
+      "ts_ref": "function solve(): number { return 0 + 4 * 20 + (50 + 10 * 15); }",
+      "rust_ref": "pub fn solve() -> u32 {\n    enum Plan { Free, Pro(u32), Enterprise(u32, u32) }\n    [Plan::Free, Plan::Pro(4), Plan::Enterprise(10, 50)].iter().map(|p| match p {\n        Plan::Free => 0, Plan::Pro(s) => s * 20, Plan::Enterprise(s, b) => b + s * 15,\n    }).sum()\n}",
+      "zig_ref": "pub fn solve() u32 { return 4 * 20 + (50 + 10 * 15); }"
+    },
+    {
+      "id": "VE-41",
+      "category": "sandbox_lease_shared_shader",
+      "title": "@shader(workgroup = 64) GPU reduce_sum kernel",
+      "prompt": "Write @shader(workgroup = 64) total_energy(xs: Slice<f32>) -> f32 using reduce_sum(xs), plus solve() returning total_energy([1.5, 2.5, 3.0, 5.0]).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "12 0x41400000",
+      "tags": [
+        "shader",
+        "wgsl",
+        "reduce_sum",
+        "f32"
+      ],
+      "check_wgsl": true,
+      "vuro_ref": "module vuroeval::ve41;\n@shader(workgroup = 64)\nfn total_energy(xs: Slice<f32>) -> f32 effect(pure) {\n    return reduce_sum(xs);\n}\nfn solve() -> f32 effect(pure) {\n    let mut xs = Slice::<f32>::new(4u32);\n    xs[0] = 1.5; xs[1] = 2.5; xs[2] = 3.0; xs[3] = 5.0;\n    return total_energy(xs);\n}",
+      "ts_ref": "function solve(): number { return [1.5, 2.5, 3.0, 5.0].reduce((a, x) => Math.fround(a + x), 0); }",
+      "rust_ref": "pub fn solve() -> f32 { [1.5f32, 2.5, 3.0, 5.0].iter().sum() }",
+      "zig_ref": "pub fn solve() f32 { return 1.5 + 2.5 + 3.0 + 5.0; }"
+    },
+    {
+      "id": "VE-42",
+      "category": "sandbox_lease_shared_shader",
+      "title": "@shader(workgroup = 64) SAXPY elementwise GPU kernel",
+      "prompt": "Write @shader(workgroup = 64) saxpy(inout y: Slice<f32>, a: f32, x: Slice<f32>) with pre(x.len() == y.len()), plus solve() returning reduce_sum(y) for a=2.0, x=[1,2,3,4], y=[0.5,1.5,2.5,3.5].",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "28 0x41e00000",
+      "tags": [
+        "shader",
+        "wgsl",
+        "saxpy",
+        "pre",
+        "f32"
+      ],
+      "check_wgsl": true,
+      "vuro_ref": "module vuroeval::ve42;\n@shader(workgroup = 64)\nfn saxpy(inout y: Slice<f32>, a: f32, x: Slice<f32>) -> void effect(pure) pre(x.len() == y.len()) {\n    for i in 0..x.len() { y[i] = a * x[i] + y[i]; }\n}\nfn solve() -> f32 effect(pure) {\n    let mut x = Slice::<f32>::new(4u32);\n    let mut y = Slice::<f32>::new(4u32);\n    x[0] = 1.0; x[1] = 2.0; x[2] = 3.0; x[3] = 4.0;\n    y[0] = 0.5; y[1] = 1.5; y[2] = 2.5; y[3] = 3.5;\n    saxpy(y, 2.0, x);\n    return reduce_sum(y);\n}",
+      "ts_ref": "function solve(): number {\n  const x = [1, 2, 3, 4], y = [0.5, 1.5, 2.5, 3.5];\n  let s = 0;\n  for (let i = 0; i < 4; i++) s = Math.fround(s + Math.fround(2.0 * x[i] + y[i]));\n  return s;\n}",
+      "rust_ref": "pub fn solve() -> f32 {\n    let x = [1.0f32, 2.0, 3.0, 4.0]; let y = [0.5f32, 1.5, 2.5, 3.5];\n    x.iter().zip(y.iter()).map(|(&a, &b)| 2.0 * a + b).sum()\n}",
+      "zig_ref": "pub fn solve() f32 {\n    const x = [_]f32{ 1, 2, 3, 4 }; const y = [_]f32{ 0.5, 1.5, 2.5, 3.5 };\n    var s: f32 = 0.0;\n    for (0..4) |i| s += 2.0 * x[i] + y[i];\n    return s;\n}"
+    },
+    {
+      "id": "VE-43",
+      "category": "sandbox_lease_shared_shader",
+      "title": "@shader(workgroup = 64) Auto-SoA Table<Particle> integrator",
+      "prompt": "Write @shader(workgroup = 64) integrate_gpu(inout ps: Table<Particle>, dt: f32, damp: f32) updating pos.x/pos.y/vel.y, plus solve() returning reduce_sum(ps.pos.x) + reduce_sum(ps.vel.y).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "16 0x41800000",
+      "tags": [
+        "shader",
+        "wgsl",
+        "auto_soa",
+        "table",
+        "f32"
+      ],
+      "check_wgsl": true,
+      "vuro_ref": "module vuroeval::ve43;\nstruct Vec2 { x: f32, y: f32 }\nstruct Particle { pos: Vec2, vel: Vec2 }\n@shader(workgroup = 64)\nfn integrate_gpu(inout ps: Table<Particle>, dt: f32, damp: f32) -> void effect(pure) {\n    for i in 0..ps.len() {\n        ps.pos.x[i] = ps.pos.x[i] + ps.vel.x[i] * dt;\n        ps.pos.y[i] = ps.pos.y[i] + ps.vel.y[i] * dt;\n        ps.vel.y[i] = ps.vel.y[i] * damp;\n    }\n}\nfn solve() -> f32 effect(pure) {\n    let mut ps = Table::<Particle>::with_capacity(2u32);\n    ps.push(Particle { pos: Vec2 { x: 2.0, y: 0.0 }, vel: Vec2 { x: 4.0, y: 2.0 } });\n    ps.push(Particle { pos: Vec2 { x: 8.0, y: 1.0 }, vel: Vec2 { x: 2.0, y: 4.0 } });\n    integrate_gpu(ps, 0.5, 0.5);\n    return reduce_sum(ps.pos.x) + reduce_sum(ps.vel.y);\n}",
+      "ts_ref": "function solve(): number {\n  const x0 = 2.0 + 4.0 * 0.5, x1 = 8.0 + 2.0 * 0.5;\n  const vy0 = 2.0 * 0.5, vy1 = 4.0 * 0.5;\n  return x0 + x1 + vy0 + vy1;\n}",
+      "rust_ref": "pub fn solve() -> f32 { (2.0f32 + 4.0*0.5) + (8.0 + 2.0*0.5) + (2.0*0.5 + 4.0*0.5) }",
+      "zig_ref": "pub fn solve() f32 { return (2.0 + 2.0) + (8.0 + 1.0) + (1.0 + 2.0); }"
+    },
+    {
+      "id": "VE-44",
+      "category": "sandbox_lease_shared_shader",
+      "title": "@shader(workgroup = 64) GPU reduce_max peak detector",
+      "prompt": "Write @shader(workgroup = 64) peak_signal(xs: Slice<f32>) -> f32 using reduce_max(xs), plus solve() returning peak_signal([-3.5, 7.25, 19.5, 4.0]).",
+      "entry_fn": "solve",
+      "ret_ty": "f32",
+      "expected": "19.5 0x419c0000",
+      "tags": [
+        "shader",
+        "wgsl",
+        "reduce_max",
+        "f32"
+      ],
+      "check_wgsl": true,
+      "vuro_ref": "module vuroeval::ve44;\n@shader(workgroup = 64)\nfn peak_signal(xs: Slice<f32>) -> f32 effect(pure) {\n    return reduce_max(xs);\n}\nfn solve() -> f32 effect(pure) {\n    let mut xs = Slice::<f32>::new(4u32);\n    xs[0] = -3.5; xs[1] = 7.25; xs[2] = 19.5; xs[3] = 4.0;\n    return peak_signal(xs);\n}",
+      "ts_ref": "function solve(): number { return Math.max(-3.5, 7.25, 19.5, 4.0); }",
+      "rust_ref": "pub fn solve() -> f32 { [-3.5f32, 7.25, 19.5, 4.0].iter().copied().fold(f32::NEG_INFINITY, f32::max) }",
+      "zig_ref": "pub fn solve() f32 { return 19.5; }"
+    },
+    {
+      "id": "VE-45",
+      "category": "sandbox_lease_shared_shader",
+      "title": "SharedSlice<u32> atomic counter accumulation (Law 4)",
+      "prompt": "Write solve() returning u32: initialize SharedSlice<u32> slot 0 to 10 via atomic_store, atomically add 0..6 via atomic_add, and return atomic_load(0).",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "25",
+      "tags": [
+        "shared_slice",
+        "atomics",
+        "law4",
+        "u32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve45;\nfn atomic_accum(inout sh: SharedSlice<u32>, n: u32) -> u32 effect(pure) pre(sh.len() >= 1u32) {\n    sh.atomic_store(0u32, 10u32);\n    for i in 0..n { let _old = sh.atomic_add(0u32, i); }\n    return sh.atomic_load(0u32);\n}\nfn solve() -> u32 effect(pure) {\n    let mut sh = SharedSlice::<u32>::new(4u32);\n    return atomic_accum(sh, 6u32);\n}",
+      "ts_ref": "function solve(): number {\n  const v = new Uint32Array(new SharedArrayBuffer(16));\n  Atomics.store(v, 0, 10);\n  for (let i = 0; i < 6; i++) Atomics.add(v, 0, i);\n  return Atomics.load(v, 0);\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    use std::sync::atomic::{AtomicU32, Ordering};\n    let a = AtomicU32::new(10);\n    for i in 0..6u32 { a.fetch_add(i, Ordering::SeqCst); }\n    a.load(Ordering::SeqCst)\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var v: u32 = 10;\n    for (0..6) |i| _ = @atomicRmw(u32, &v, .Add, @as(u32, @intCast(i)), .seq_cst);\n    return @atomicLoad(u32, &v, .seq_cst);\n}"
+    },
+    {
+      "id": "VE-46",
+      "category": "sandbox_lease_shared_shader",
+      "title": "SharedSlice<u32> 4-lane atomic histogram",
+      "prompt": "Write solve() returning u32: accumulate [0,1,2,3,1,3,3,2] modulo 4 into 4-lane SharedSlice<u32> via atomic_add and return weighted sum lane[0]*1 + lane[1]*10 + lane[2]*100 + lane[3]*1000.",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "3221",
+      "tags": [
+        "shared_slice",
+        "atomics",
+        "histogram",
+        "u32"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve46;\nfn solve() -> u32 effect(pure) {\n    let mut sh = SharedSlice::<u32>::new(4u32);\n    for i in 0..4u32 { sh.atomic_store(i, 0u32); }\n    let mut inp = Slice::<u32>::new(8u32);\n    inp[0] = 0u32; inp[1] = 1u32; inp[2] = 2u32; inp[3] = 3u32;\n    inp[4] = 1u32; inp[5] = 3u32; inp[6] = 3u32; inp[7] = 2u32;\n    for i in 0..inp.len() {\n        let bucket = inp[i] % 4u32;\n        let _old = sh.atomic_add(bucket, 1u32);\n    }\n    return sh.atomic_load(0u32) + sh.atomic_load(1u32) * 10u32\n         + sh.atomic_load(2u32) * 100u32 + sh.atomic_load(3u32) * 1000u32;\n}",
+      "ts_ref": "function solve(): number {\n  const v = new Uint32Array(new SharedArrayBuffer(16));\n  for (const x of [0, 1, 2, 3, 1, 3, 3, 2]) Atomics.add(v, x % 4, 1);\n  return v[0] + v[1] * 10 + v[2] * 100 + v[3] * 1000;\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let mut c = [0u32; 4];\n    for x in [0usize, 1, 2, 3, 1, 3, 3, 2] { c[x % 4] += 1; }\n    c[0] + c[1] * 10 + c[2] * 100 + c[3] * 1000\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var c = [_]u32{ 0, 0, 0, 0 };\n    for ([_]usize{ 0, 1, 2, 3, 1, 3, 3, 2 }) |x| c[x % 4] += 1;\n    return c[0] + c[1] * 10 + c[2] * 100 + c[3] * 1000;\n}"
+    },
+    {
+      "id": "VE-47",
+      "category": "sandbox_lease_shared_shader",
+      "title": "Dual-buffer lexical lease(a, b) XOR integrity sum",
+      "prompt": "Write solve() returning u32: under lexical lease(a) and lease(b) with pre(a.len() == b.len()), compute sum(u32(a[i] ^ b[i])) for [10,20,30,40] and [15,18,27,42].",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "18",
+      "tags": [
+        "lease",
+        "buffer",
+        "pre",
+        "security"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve47;\nfn xor_diff(a: Buffer<u8>, b: Buffer<u8>) -> u32 effect(pure) pre(a.len() == b.len()) {\n    let mut acc = 0u32;\n    lease(a) {\n        lease(b) {\n            for i in 0..a.len() { acc += u32(a[i] ^ b[i]); }\n        }\n    }\n    return acc;\n}\nfn solve() -> u32 effect(pure) {\n    let mut a = Buffer::<u8>::with_capacity(4u32);\n    let mut b = Buffer::<u8>::with_capacity(4u32);\n    a.push(10u8); a.push(20u8); a.push(30u8); a.push(40u8);\n    b.push(15u8); b.push(18u8); b.push(27u8); b.push(42u8);\n    return xor_diff(a, b);\n}",
+      "ts_ref": "function solve(): number {\n  const a = [10, 20, 30, 40], b = [15, 18, 27, 42];\n  return a.reduce((s, x, i) => s + (x ^ b[i]), 0);\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    [10u8, 20, 30, 40].iter().zip([15u8, 18, 27, 42].iter()).map(|(&x, &y)| (x ^ y) as u32).sum()\n}",
+      "zig_ref": "pub fn solve() u32 {\n    const a = [_]u8{ 10, 20, 30, 40 }; const b = [_]u8{ 15, 18, 27, 42 };\n    var acc: u32 = 0;\n    for (a, b) |x, y| acc += @as(u32, x ^ y);\n    return acc;\n}"
+    },
+    {
+      "id": "VE-48",
+      "category": "sandbox_lease_shared_shader",
+      "title": "@verify(static_only) proven-safe affine slice & non-zero div",
+      "prompt": "Write @verify(static_only) safe_kernel(s: Slice<i32>, d: i32) with pre(s.len() >= 1u32) pre(d != 0) summing (s[i] + s[i+1]) / d over 0..(len-1), plus solve() on [12, 18, 24, 30] and d = 6.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "21",
+      "tags": [
+        "verify_static_only",
+        "linear_bounds",
+        "divisor_proof"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve48;\n@verify(static_only)\nfn safe_kernel(s: Slice<i32>, d: i32) -> i32 effect(pure) pre(s.len() >= 1u32) pre(d != 0) {\n    let len = s.len();\n    let mut acc = 0;\n    for i in 0..(len - 1u32) { acc += (s[i] + s[i + 1u32]) / d; }\n    return acc;\n}\nfn solve() -> i32 effect(pure) {\n    let mut s = Slice::<i32>::new(4u32);\n    s[0] = 12; s[1] = 18; s[2] = 24; s[3] = 30;\n    return safe_kernel(s, 6);\n}",
+      "ts_ref": "function solve(): number {\n  const s = [12, 18, 24, 30];\n  let a = 0;\n  for (let i = 0; i < s.length - 1; i++) a += Math.trunc((s[i] + s[i + 1]) / 6);\n  return a;\n}",
+      "rust_ref": "pub fn solve() -> i32 { [12i32, 18, 24, 30].windows(2).map(|w| (w[0] + w[1]) / 6).sum() }",
+      "zig_ref": "pub fn solve() i32 {\n    const s = [_]i32{ 12, 18, 24, 30 };\n    var a: i32 = 0;\n    for (0..s.len - 1) |i| a += @divTrunc(s[i] + s[i + 1], 6);\n    return a;\n}"
+    },
+    {
+      "id": "VE-49",
+      "category": "sandbox_lease_shared_shader",
+      "title": "@export(napi) leased byte frequency peak count",
+      "prompt": "Write @export(napi) peak_byte_freq(buf: Buffer<u8>) -> u32 using lease(buf) and a 16-bucket modulo frequency slice, plus solve() returning peak count over \"abracadabra\".",
+      "entry_fn": "solve",
+      "ret_ty": "u32",
+      "expected": "5",
+      "tags": [
+        "export_napi",
+        "lease",
+        "buffer",
+        "histogram"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve49;\n@export(napi)\nfn peak_byte_freq(buf: Buffer<u8>) -> u32 effect(pure) {\n    let mut counts = Slice::<u32>::new(16u32);\n    for i in 0..16u32 { counts[i] = 0u32; }\n    lease(buf) {\n        for i in 0..buf.len() {\n            let slot = u32(buf[i]) % 16u32;\n            counts[slot] += 1u32;\n        }\n    }\n    return reduce_max(counts);\n}\nfn solve() -> u32 effect(pure) {\n    let mut b = Buffer::<u8>::with_capacity(11u32);\n    b.push(b'a'); b.push(b'b'); b.push(b'r'); b.push(b'a'); b.push(b'c');\n    b.push(b'a'); b.push(b'd'); b.push(b'a'); b.push(b'b'); b.push(b'r'); b.push(b'a');\n    return peak_byte_freq(b);\n}",
+      "ts_ref": "function solve(): number {\n  const c = new Uint32Array(16);\n  for (const b of Buffer.from(\"abracadabra\")) c[b % 16]++;\n  return Math.max(...c);\n}",
+      "rust_ref": "pub fn solve() -> u32 {\n    let mut c = [0u32; 16];\n    for &b in b\"abracadabra\" { c[(b as usize) % 16] += 1; }\n    *c.iter().max().unwrap()\n}",
+      "zig_ref": "pub fn solve() u32 {\n    var c = [_]u32{0} ** 16;\n    for (\"abracadabra\") |b| c[b % 16] += 1;\n    var mx: u32 = 0;\n    for (c) |v| if (v > mx) { mx = v; };\n    return mx;\n}"
+    },
+    {
+      "id": "VE-50",
+      "category": "sandbox_lease_shared_shader",
+      "title": "End-to-end pure sandbox combining Pool, Buffer lease & SharedSlice",
+      "prompt": "Write solve() returning i32 combining: Pool<i32> alloc(40)+alloc(20) with set/free/reuse(30), Buffer<u8> [1,2,3,4] summed under lease(buf), and SharedSlice<u32> atomic_add(0, 5)+atomic_add(0, 7); return pool_sum + buf_sum + atomic_val.",
+      "entry_fn": "solve",
+      "ret_ty": "i32",
+      "expected": "72",
+      "tags": [
+        "sandbox",
+        "pool",
+        "lease",
+        "shared_slice",
+        "effect_pure"
+      ],
+      "check_wgsl": false,
+      "vuro_ref": "module vuroeval::ve50;\nfn solve() -> i32 effect(pure) {\n    let mut p = Pool::<i32>::with_capacity(4u32);\n    let h1 = p.alloc(40);\n    let h2 = p.alloc(20);\n    p.free(h1);\n    let h3 = p.alloc(30);\n    let pool_sum = p.get(h2) + p.get(h3);\n\n    let mut b = Buffer::<u8>::with_capacity(4u32);\n    b.push(1u8); b.push(2u8); b.push(3u8); b.push(4u8);\n    let mut buf_sum = 0;\n    lease(b) {\n        for i in 0..b.len() { buf_sum += i32(b[i]); }\n    }\n\n    let mut sh = SharedSlice::<u32>::new(2u32);\n    sh.atomic_store(0u32, 0u32);\n    let _a = sh.atomic_add(0u32, 5u32);\n    let _b = sh.atomic_add(0u32, 7u32);\n    return pool_sum + buf_sum + i32(sh.atomic_load(0u32));\n}",
+      "ts_ref": "function solve(): number {\n  const poolSum = 20 + 30;\n  const bufSum = 1 + 2 + 3 + 4;\n  const sh = new Uint32Array(new SharedArrayBuffer(8));\n  Atomics.add(sh, 0, 5); Atomics.add(sh, 0, 7);\n  return poolSum + bufSum + Atomics.load(sh, 0);\n}",
+      "rust_ref": "pub fn solve() -> i32 {\n    use std::sync::atomic::{AtomicU32, Ordering};\n    let a = AtomicU32::new(0);\n    a.fetch_add(5, Ordering::SeqCst); a.fetch_add(7, Ordering::SeqCst);\n    (20 + 30) + (1 + 2 + 3 + 4) + (a.load(Ordering::SeqCst) as i32)\n}",
+      "zig_ref": "pub fn solve() i32 { return (20 + 30) + (1 + 2 + 3 + 4) + (5 + 7); }"
+    }
+  ]
+}

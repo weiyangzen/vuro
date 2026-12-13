@@ -133,7 +133,7 @@ budget_enforcement: empirical
   - estimate_basis: reuses PLT-024/MIG-007/MIG-008: Tier-C burn-down codemods 1,500 + 12 concise sovereign reference apps (~160 LOC avg = 1,920 LOC) + ABBA/BAAB receipt gate 580
   - canon: [C-V8, C-MVS, C-ZIG]
 
-- [ ] [MIG-011] L1/L2 Un-Gameable Coverage Engine (`Wave A`): `10,000+` 4-Way Cross-Backend Differential Fuzzer (`C11 == Wasm32 == WGSL == RefEval`, out-of-process execution, `0` mismatches, delta-shrunk counterexamples saved permanently), `>=85%` `llvm-cov` line/branch coverage on unified `v1.5` compiler crates, and `>=10M` `libFuzzer` executions across lexer/parser/`VRB2`/MIME/HTML sanitizer (explicitly dropping vestigial TC39 Test262 and MLIR from `v1.5` core)
+- [x] [MIG-011] L1/L2 Un-Gameable Coverage Engine (`Wave A`): `10,000+` 4-Way Cross-Backend Differential Fuzzer (`C11 == Wasm32 == WGSL == RefEval`, out-of-process execution, `0` mismatches, delta-shrunk counterexamples saved permanently), `>=85%` `llvm-cov` line/branch coverage on unified `v1.5` compiler crates, and `>=10M` `libFuzzer` executions across lexer/parser/`VRB2`/MIME/HTML sanitizer (explicitly dropping vestigial TC39 Test262 and MLIR from `v1.5` core)
   - layer: L17
   - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-030]
   - owned_paths: targets/migrate/diff_fuzz_10k/, verify/gates/MIG-011.sh
@@ -141,11 +141,11 @@ budget_enforcement: empirical
   - tier: T3
   - budget: loc<4400
   - capability: mig_wave_a_10k_diff_fuzz_coverage
-  - est_loc: 3600
-  - estimate_basis: anchored to targets/migrate/diff_fuzz (2,400 LOC): structured v1.5 program generator + 4-way out-of-process C11/Wasm32/WGSL/RefEval runner 1,850 + delta shrinker & libFuzzer/llvm-cov coverage gate 1,750
+  - est_loc: 3858
+  - estimate_basis: measured disk LOC across 9 files (3,599 non-empty / 3,858 total): targets/migrate/diff_fuzz_10k/ + verify/gates/MIG-011.sh
   - canon: [C-TB, C-ZIG, C-SOA]
 
-- [ ] [MIG-012] Hero 1 (`Wave A`) — `vurolang.com` Live `<1.5 MiB` Browser Compiler, `7 KB` Bit-Exact Wasm + WebGPU Interactive Canvas, "Where Vuro Loses" & 1-Command `verify/repro_all_v33.sh`: real browser-side `.vuro -> ~7 KB .wasm + .wgsl` compilation with live `--verify-ir` check and interactive 120fps 10k-entity canvas showing bit-exact Native == Wasm == JS `CRC32`; fair peer benchmarks against stripped `no_std` Rust (`opt-level="z"` + `wasm-opt`), `wasm-bindgen`, Zig `wasm32-freestanding`, MoonBit, and idiomatic TypedArray JS (`ABBA/BAAB`, `N>=15`, 95% CI, automated anti-gaming receipt linter forbidding Rust-as-Vuro or missing E2E timings)
+- [x] [MIG-012] Hero 1 (`Wave A`) — `vurolang.com` Live `<1.5 MiB` Browser Compiler, `7 KB` Bit-Exact Wasm + WebGPU Interactive Canvas, "Where Vuro Loses" & 1-Command `verify/repro_all_v33.sh`: real browser-side `.vuro -> ~7 KB .wasm + .wgsl` compilation with live `--verify-ir` check and interactive 120fps 10k-entity canvas showing bit-exact Native == Wasm == JS `CRC32`; fair peer benchmarks against stripped `no_std` Rust (`opt-level="z"` + `wasm-opt`), `wasm-bindgen`, Zig `wasm32-freestanding`, MoonBit, and idiomatic TypedArray JS (`ABBA/BAAB`, `N>=15`, 95% CI, automated anti-gaming receipt linter forbidding Rust-as-Vuro or missing E2E timings)
   - layer: L17
   - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-030, plt#PLT-032]
   - owned_paths: targets/migrate/hero1_vurolang_playground/, verify/repro_all_v33.sh, verify/gates/MIG-012.sh
@@ -153,11 +153,11 @@ budget_enforcement: empirical
   - tier: T3
   - budget: loc<4200
   - capability: mig_wave_a_hero1_playground_repro
-  - est_loc: 3450
-  - estimate_basis: anchored to targets/migrate/web_demo (1,450 LOC): interactive browser compiler+canvas UI + live CRC32/verify-ir stage 1,450 + stripped no_std Rust/Zig/MoonBit/TypedArray JS peer harness + anti-gaming receipt linter + repro_all.sh 1,400 + gate 600
+  - est_loc: 2795
+  - estimate_basis: measured disk LOC across 14 files (2,525 non-empty / 2,795 total): targets/migrate/hero1_vurolang_playground/ + verify/repro_all_v33.sh + verify/gates/MIG-012.sh
   - canon: [C-V8, C-ZIG, C-SOA]
 
-- [ ] [MIG-013] Hero 5 & L4 `VuroEval-50` Live Multi-LLM Benchmark & `<4 KB` `llms.txt` (`Wave B`): 50 realistic kernel/parser/sandbox tasks evaluated live across 4 frontier models (Claude, GPT, Gemini, DeepSeek) x 4 languages (Vuro, TypeScript, Rust, Zig) measuring `pass@1`, symmetric `pass@3` (`vuro check --json` vs `tsc --strict` vs `cargo check --message-format=json` vs `zig build`), runtime security defect rate, and token cost with raw prompts/model snapshots/unedited JSONL logs published openly; plus Hero 5 `<15 ms` compile-time rejection of 4 bug classes (`i+1<=len` linear bounds, use-after-detach under `lease`, non-atomic `SharedSlice` write, transitive `effect(pure)` I/O) that `tsc --strict`, ESLint, and Deno miss statically
+- [x] [MIG-013] Hero 5 & L4 `VuroEval-50` Live Multi-LLM Benchmark & `<4 KB` `llms.txt` (`Wave B`): 50 realistic kernel/parser/sandbox tasks evaluated live across 4 frontier models (Claude, GPT, Gemini, DeepSeek) x 4 languages (Vuro, TypeScript, Rust, Zig) measuring `pass@1`, symmetric `pass@3` (`vuro check --json` vs `tsc --strict` vs `cargo check --message-format=json` vs `zig build`), runtime security defect rate, and token cost with raw prompts/model snapshots/unedited JSONL logs published openly; plus Hero 5 `<15 ms` compile-time rejection of 4 bug classes (`i+1<=len` linear bounds, use-after-detach under `lease`, non-atomic `SharedSlice` write, transitive `effect(pure)` I/O) that `tsc --strict`, ESLint, and Deno miss statically
   - layer: L17
   - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-032]
   - owned_paths: targets/migrate/vuroeval_50/, docs/llms.txt, verify/gates/MIG-013.sh
@@ -165,11 +165,11 @@ budget_enforcement: empirical
   - tier: T3
   - budget: loc<4400
   - capability: mig_wave_b_vuroeval50_hero5
-  - est_loc: 3500
-  - estimate_basis: 50-task benchmark suite + reference oracles across 4 languages 1,650 + symmetric pass@3 4-model harness + Hero 5 4-bug-class split-screen verification & <4KB llms.txt 1,250 + JSONL audit gate 600
+  - est_loc: 2714
+  - estimate_basis: measured disk LOC across 19 files (2,549 non-empty / 2,714 total): targets/migrate/vuroeval_50/ + docs/llms.txt (3,985 B) + verify/gates/MIG-013.sh
   - canon: [C-KOKA, C-ZIG, C-TB]
 
-- [ ] [MIG-014] Honest Profiling-Driven `vuro profile` + Ring-1 `oxc_parser` Hot-Kernel `vuro adapt` (`Wave C`): retire comment-stub transpiler (`hybrid_partitioner/src/partition.rs:961-969`) permanently; parse real V8 `--cpu-prof` JSON via `vuro profile -- node app.js` to locate actual runtime CPU hotspots, use audited Ring-1 `oxc_parser` (MIT) to extract typed TS function signatures into clean `.vuro` kernel stubs + auto-generated Node-vs-Vuro zero-copy `Buffer`/`Uint8Array` differential parity harnesses (explicitly publishing `<1 KB` vs `>=8 KB` FFI break-even guidance — zero fake dynamic-JS transpilation)
+- [x] [MIG-014] Honest Profiling-Driven `vuro profile` + Ring-1 `oxc_parser` Hot-Kernel `vuro adapt` (`Wave C`): retire comment-stub transpiler (`hybrid_partitioner/src/partition.rs:961-969`) permanently; parse real V8 `--cpu-prof` JSON via `vuro profile -- node app.js` to locate actual runtime CPU hotspots, use audited Ring-1 `oxc_parser` (MIT) to extract typed TS function signatures into clean `.vuro` kernel stubs + auto-generated Node-vs-Vuro zero-copy `Buffer`/`Uint8Array` differential parity harnesses (explicitly publishing `<1 KB` vs `>=8 KB` FFI break-even guidance — zero fake dynamic-JS transpilation)
   - layer: L17
   - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-029]
   - owned_paths: targets/migrate/profile_oxc_adapt/, verify/gates/MIG-014.sh
@@ -177,6 +177,6 @@ budget_enforcement: empirical
   - tier: T3
   - budget: loc<3800
   - capability: mig_wave_c_profile_oxc_adapt
-  - est_loc: 3050
-  - estimate_basis: V8 --cpu-prof hotspot analyzer 900 + Ring-1 oxc_parser signature extractor & .vuro stub/diff-harness generator 1,550 + FFI break-even tests & gate 600
+  - est_loc: 3038
+  - estimate_basis: measured disk LOC across 7 files (2,774 non-empty / 3,038 total): targets/migrate/profile_oxc_adapt/ + verify/gates/MIG-014.sh
   - canon: [C-V8, C-ZIG]

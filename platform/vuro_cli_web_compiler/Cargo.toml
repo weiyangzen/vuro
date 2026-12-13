@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_cli_web_compiler"
+version = "1.5.0"
+edition = "2021"
+description = "Ring-0 unified Vuro v1.5 CLI (<8 MiB stripped) and <1.5 MiB gzipped wasm32-unknown-unknown browser compiler (vuro-web-compiler)"
+license = "Apache-2.0"
+
+[lib]
+name = "vuro_web_compiler"
+path = "src/lib.rs"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "vuro"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+vuro_v15_codegen = { path = "../vuro_v15_codegen" }
+wgsl_backend = { path = "../wgsl_backend" }
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

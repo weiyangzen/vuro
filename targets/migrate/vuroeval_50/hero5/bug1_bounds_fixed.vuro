@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 1 (FIXED): Linear loop bound `0..(len - 1u32)` + `pre(s.len() >= 1u32)` -> StaticProven.
+module hero5::bug1_bounds_fixed;
+
+fn pairwise_delta_sum(s: Slice<i32>) -> i32 effect(pure) pre(s.len() >= 1u32) {
+    let len = s.len();
+    let mut acc = 0;
+    for i in 0..(len - 1u32) {
+        acc += s[i + 1u32] - s[i];
+    }
+    return acc;
+}
+
+fn main() -> i32 effect(pure) {
+    let mut s = Slice::<i32>::new(4u32);
+    s[0] = 10;
+    s[1] = 15;
+    s[2] = 22;
+    s[3] = 40;
+    return pairwise_delta_sum(s);
+}

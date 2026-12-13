@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 4 Hotspot 3: 100%-Vuro CommonMark Heading, Fenced Code-Block (``` / ~~~),
+// Inline Code Span & Link Delimiter State-Machine Scanner (@export(napi), zero externs).
+
+module hero4::commonmark_fence_scanner;
+
+struct MarkdownStats {
+    headings: u32,
+    heading_weight: u32,
+    code_fences: u32,
+    fence_lines: u32,
+    links: u32,
+    inline_code: u32,
+    total_lines: u32,
+}
+
+@export(napi)
+fn scan_commonmark(buf: Buffer<u8>) -> MarkdownStats effect(pure) {
+    let n = buf.len();
+    let mut headings = 0u32;
+    let mut heading_weight = 0u32;
+    let mut code_fences = 0u32;
+    let mut fence_lines = 0u32;
+    let mut links = 0u32;
+    let mut inline_code = 0u32;
+    let mut total_lines = 0u32;
+
+    let mut in_fence = false;
+    let mut fence_ch = 0u8;
+    let mut fence_len = 0u32;
+    let mut i = 0u32;
+
+    lease(buf) {
+        while i < n {
+            let ls = i;
+            let mut le = i;
+            while le < n && buf[le] != b'\n' {
+                le += 1u32;
+            }
+            let ce = if le > ls && buf[le - 1u32] == b'\r' { le - 1u32 } else { le };
+            total_lines += 1u32;
+
+            // CommonMark: skip up to 3 leading spaces for block markers
+            let mut p = ls;
+            let mut indent = 0u32;
+            while p < ce && buf[p] == b' ' && indent < 3u32 {
+                p += 1u32;
+                indent += 1u32;
+            }
+
+            // Detect fenced code block opener/closer (``` or ~~~, length >= 3)
+            let mut handled_fence = false;
+            if p < ce && (buf[p] == b'`' || buf[p] == b'~') {
+                let ch = buf[p];
+                let mut q = p;
+                while q < ce && buf[q] == ch {
+                    q += 1u32;
+                }
+                let run = q - p;
+                if run >= 3u32 {
+                    if !in_fence {
+                        // CommonMark rule: backtick fence info string cannot contain backticks
+                        let mut info_ok = true;
+                        if ch == b'`' {
+                            let mut r = q;
+                            while r < ce {
+                                if buf[r] == b'`' { info_ok = false; }
+                                r += 1u32;
+                            }
+                        }
+                        if info_ok {
+                            in_fence = true;
+                            fence_ch = ch;
+                            fence_len = run;
+                            code_fences += 1u32;
+                            handled_fence = true;
+                        }
+                    } else if ch == fence_ch && run >= fence_len {
+                        let mut r = q;
+                        let mut only_ws = true;
+                        while r < ce {
+                            if buf[r] != b' ' && buf[r] != b'\t' { only_ws = false; }
+                            r += 1u32;
+                        }
+                        if only_ws {
+                            in_fence = false;
+                            handled_fence = true;
+                        }
+                    }
+                }
+            }
+
+            if !handled_fence {
+                if in_fence {
+                    fence_lines += 1u32;
+                } else {
+                    // ATX Heading: 1..=6 '#' followed by space/tab/EOL
+                    let mut scan_start = p;
+                    if p < ce && buf[p] == b'#' {
+                        let mut q = p;
+                        while q < ce && buf[q] == b'#' {
+                            q += 1u32;
+                        }
+                        let hlen = q - p;
+                        if hlen >= 1u32 && hlen <= 6u32 && (q == ce || buf[q] == b' ' || buf[q] == b'\t') {
+                            headings += 1u32;
+                            heading_weight += hlen;
+                            scan_start = q;
+                        }
+                    }
+
+                    // Inline scanner: backtick code spans & `[text](url)` link delimiters
+                    let mut k = scan_start;
+                    while k < ce {
+                        let b = buf[k];
+                        if b == b'\\' && k + 1u32 < ce {
+                            k += 2u32;
+                        } else if b == b'`' {
+                            let mut run = 0u32;
+                            while k < ce && buf[k] == b'`' {
+                                run += 1u32;
+                                k += 1u32;
+                            }
+                            let mut close_pos = k;
+                            let mut closed = false;
+                            while close_pos < ce && !closed {
+                                if buf[close_pos] == b'`' {
+                                    let mut crun = 0u32;
+                                    while close_pos < ce && buf[close_pos] == b'`' {
+                                        crun += 1u32;
+                                        close_pos += 1u32;
+                                    }
+                                    if crun == run {
+                                        closed = true;
+                                    }
+                                } else {
+                                    close_pos += 1u32;
+                                }
+                            }
+                            if closed {
+                                inline_code += 1u32;
+                                k = close_pos;
+                            }
+                        } else if b == b'[' {
+                            let mut q = k + 1u32;
+                            let mut found_rb = false;
+                            while q < ce && !found_rb {
+                                if buf[q] == b'\\' && q + 1u32 < ce {
+                                    q += 2u32;
+                                } else if buf[q] == b']' {
+                                    found_rb = true;
+                                } else if buf[q] == b'[' {
+                                    q = ce;
+                                } else {
+                                    q += 1u32;
+                                }
+                            }
+                            if found_rb && q > k + 1u32 && q + 2u32 < ce && buf[q + 1u32] == b'(' {
+                                let mut u = q + 2u32;
+                                let mut found_rp = false;
+                                while u < ce && !found_rp {
+                                    if buf[u] == b')' { found_rp = true; }
+                                    else { u += 1u32; }
+                                }
+                                if found_rp && u > q + 2u32 {
+                                    links += 1u32;
+                                    k = u + 1u32;
+                                } else {
+                                    k += 1u32;
+                                }
+                            } else {
+                                k += 1u32;
+                            }
+                        } else {
+                            k += 1u32;
+                        }
+                    }
+                }
+            }
+
+            i = if le < n { le + 1u32 } else { n };
+        }
+    }
+
+    return MarkdownStats {
+        headings: headings,
+        heading_weight: heading_weight,
+        code_fences: code_fences,
+        fence_lines: fence_lines,
+        links: links,
+        inline_code: inline_code,
+        total_lines: total_lines,
+    };
+}
+
+// Zero-arg parity self-test verified across RefEval == C11 == Wasm32 == N-API .node.
+@export(napi)
+fn selftest_commonmark() -> u32 effect(pure) {
+    // "# Hi\n```\n# no\n```\n[a](b)\n" (25 bytes)
+    let mut raw = Buffer::<u8>::with_capacity(25u32);
+    for _k in 0..25u32 { raw.push(b' '); }
+    raw[0u32] = b'#'; raw[1u32] = b' '; raw[2u32] = b'H'; raw[3u32] = b'i'; raw[4u32] = b'\n';
+    raw[5u32] = b'`'; raw[6u32] = b'`'; raw[7u32] = b'`'; raw[8u32] = b'\n';
+    raw[9u32] = b'#'; raw[10u32] = b' '; raw[11u32] = b'n'; raw[12u32] = b'o'; raw[13u32] = b'\n';
+    raw[14u32] = b'`'; raw[15u32] = b'`'; raw[16u32] = b'`'; raw[17u32] = b'\n';
+    raw[18u32] = b'['; raw[19u32] = b'a'; raw[20u32] = b']'; raw[21u32] = b'('; raw[22u32] = b'b';
+    raw[23u32] = b')'; raw[24u32] = b'\n';
+    let s = scan_commonmark(raw);
+    return (s.headings << 20u32) ^ (s.code_fences << 16u32) ^ (s.fence_lines << 12u32)
+        ^ (s.links << 8u32) ^ (s.total_lines << 4u32) ^ s.heading_weight;
+}

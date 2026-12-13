@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 2 (FIXED): Resize happens BEFORE entering lexical `lease(buf)` -> StaticProven.
+module hero5::bug2_lease_fixed;
+
+fn append_then_lease(mut buf: Buffer<u8>) -> u32 effect(pure) {
+    buf.push(65u8);
+    let mut sum = 0u32;
+    lease(buf) {
+        for i in 0..buf.len() {
+            sum += u32(buf[i]);
+        }
+    }
+    return sum;
+}
+
+fn main() -> u32 effect(pure) {
+    let mut b = Buffer::<u8>::with_capacity(4u32);
+    b.push(10u8);
+    return append_then_lease(b);
+}

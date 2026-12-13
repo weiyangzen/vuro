@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "wgsl_general_oracle"
+version = "1.5.0"
+edition = "2021"
+description = "Ring-1 headless WebGPU (wgpu/Metal) differential oracle (WGSL == RefEval) and fair ABBA/BAAB WGSL benchmark harness for Vuro v1.5"
+license = "Apache-2.0"
+
+[package.metadata.vuro]
+ring = "ring1"
+blueprint_item = "GPU-005"
+spdx_policy = "docs/open_seams/ring0_ring1_policy_v33.json"
+
+[lib]
+name = "wgsl_general_oracle"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-wgsl-oracle"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+wgsl_backend = { path = "../../../platform/wgsl_backend" }
+
+# Audited permissive Ring-1 WebGPU & serialization crates (0 GPL/AGPL/LGPL/MPL)
+wgpu = { version = "27", default-features = false, features = ["std", "parking_lot", "metal", "wgsl"] }
+pollster = "0.4"
+bytemuck = { version = "1", features = ["derive"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

@@ -1,0 +1,149 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 4 Hotspot 4: 100%-Vuro 2D Auto-SoA Spatial-Hash ECS Neighbor/Cell-Bucket
+// Update (`Table<Entity>` + `reduce_sum` + zero-copy SoA TypedArray entry, zero externs).
+
+module hero4::spatial_hash_ecs;
+
+struct Vec2 {
+    x: f32,
+    y: f32,
+}
+
+struct Entity {
+    pos: Vec2,
+    vel: Vec2,
+    radius: f32,
+    cell: u32,
+}
+
+struct EcsStepStats {
+    sum_x: f32,
+    sum_y: f32,
+    active_cells: u32,
+    pair_contacts: u32,
+    cell_hash: u32,
+}
+
+fn clamp_cell(v: f32, inv_cell: f32, grid_dim: u32) -> u32 effect(pure) {
+    let mut c = i32(v * inv_cell);
+    let max_c = i32(grid_dim) - 1;
+    if c < 0 { c = 0; }
+    if c > max_c { c = max_c; }
+    return u32(c);
+}
+
+fn wrap_coord(v: f32, world_size: f32) -> f32 effect(pure) {
+    let mut r = v;
+    if r >= world_size { r -= world_size; }
+    if r < 0.0 { r += world_size; }
+    return r;
+}
+
+// Auto-SoA Table<Entity> step + spatial-hash cell assignment + reduce_sum.
+fn step_table_ecs(
+    inout es: Table<Entity>,
+    dt: f32,
+    world_size: f32,
+    grid_dim: u32,
+    inv_cell: f32,
+) -> f32 effect(pure) {
+    for i in 0..es.len() {
+        let nx = wrap_coord(es.pos.x[i] + es.vel.x[i] * dt, world_size);
+        let ny = wrap_coord(es.pos.y[i] + es.vel.y[i] * dt, world_size);
+        es.pos.x[i] = nx;
+        es.pos.y[i] = ny;
+        let cx = clamp_cell(nx, inv_cell, grid_dim);
+        let cy = clamp_cell(ny, inv_cell, grid_dim);
+        es.cell[i] = cy * grid_dim + cx;
+    }
+    return reduce_sum(es.pos.x) + reduce_sum(es.pos.y);
+}
+
+// Full Auto-SoA Table<Entity> batch runner exported to N-API & Wasm32.
+@export(napi)
+fn run_table_ecs_batch(count: u32, steps: u32, dt: f32) -> f32 effect(pure) {
+    let mut es = Table::<Entity>::with_capacity(count);
+    for i in 0..count {
+        let fi = f32(i);
+        let px = f32((i * 17u32) % 64u32) + 0.5;
+        let py = f32((i * 29u32) % 64u32) + 0.25;
+        let vx = f32(i32((i * 7u32) % 9u32) - 4) * 0.5;
+        let vy = f32(i32((i * 11u32) % 9u32) - 4) * 0.5;
+        es.push(Entity {
+            pos: Vec2 { x: px, y: py },
+            vel: Vec2 { x: vx, y: vy },
+            radius: 0.5 + fi * 0.001,
+            cell: 0u32,
+        });
+    }
+    let mut acc = 0.0;
+    for _s in 0..steps {
+        acc = step_table_ecs(es, dt, 64.0, 16u32, 0.25);
+    }
+    return acc;
+}
+
+// Zero-copy Float32Array/Uint32Array spatial-hash ECS step (all inout params first).
+@export(napi)
+fn step_spatial_soa(
+    inout px: Slice<f32>,
+    inout py: Slice<f32>,
+    inout cell_counts: Slice<u32>,
+    inout entity_cells: Slice<u32>,
+    vx: Slice<f32>,
+    vy: Slice<f32>,
+    dt: f32,
+    world_size: f32,
+    grid_dim: u32,
+    inv_cell: f32,
+) -> EcsStepStats effect(pure)
+    pre(px.len() == py.len())
+    pre(px.len() == vx.len())
+    pre(px.len() == vy.len())
+    pre(px.len() == entity_cells.len())
+    pre(grid_dim > 0u32)
+{
+    let n_cells = cell_counts.len();
+    for c in 0..n_cells {
+        cell_counts[c] = 0u32;
+    }
+    let mut cell_hash = 2166136261u32;
+    for i in 0..px.len() {
+        let nx = wrap_coord(px[i] + vx[i] * dt, world_size);
+        let ny = wrap_coord(py[i] + vy[i] * dt, world_size);
+        px[i] = nx;
+        py[i] = ny;
+        let cx = clamp_cell(nx, inv_cell, grid_dim);
+        let cy = clamp_cell(ny, inv_cell, grid_dim);
+        let bucket = cy * grid_dim + cx;
+        entity_cells[i] = bucket;
+        if bucket < n_cells {
+            cell_counts[bucket] = cell_counts[bucket] + 1u32;
+        }
+        cell_hash = (cell_hash ^ bucket) * 16777619u32;
+    }
+    let mut active_cells = 0u32;
+    let mut pair_contacts = 0u32;
+    for c in 0..n_cells {
+        let cnt = cell_counts[c];
+        if cnt > 0u32 {
+            active_cells += 1u32;
+            if cnt > 1u32 {
+                pair_contacts += (cnt * (cnt - 1u32)) >> 1u32;
+            }
+        }
+    }
+    return EcsStepStats {
+        sum_x: reduce_sum(px),
+        sum_y: reduce_sum(py),
+        active_cells: active_cells,
+        pair_contacts: pair_contacts,
+        cell_hash: cell_hash,
+    };
+}
+
+// Zero-arg parity self-test verified across RefEval == C11 == Wasm32 == N-API .node.
+@export(napi)
+fn selftest_spatial_ecs() -> f32 effect(pure) {
+    return run_table_ecs_batch(16u32, 4u32, 0.25);
+}

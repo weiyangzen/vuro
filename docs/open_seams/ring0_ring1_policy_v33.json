@@ -1,0 +1,274 @@
+{
+  "schema": "vuro.ring_spdx_policy.v3_3",
+  "blueprint_item": "top#M-014",
+  "blueprint_revision": "b3ehive-v3.3.0",
+  "repository": "https://github.com/weiyangzen/vuro",
+  "root_license": "Apache-2.0",
+  "erratum_ref": "docs/RELEASE_ERRATUM_V14_V20.md",
+  "enforcement_gate": "verify/gates/M-014.sh",
+  "deprecated_git_tags": [
+    {
+      "tag": "v1.4.0",
+      "tag_oid": "473ac985ecc13c005d3a01147f86c91ef308f722",
+      "commit_sha": "a78f17f0f667de39f23669fdfd2d67e3a3e1da46",
+      "status": "deprecated_preserve_immutable_history",
+      "quarantine_ids": ["Q-01", "Q-02", "Q-04", "Q-05", "Q-06", "Q-07", "Q-08", "Q-09"]
+    },
+    {
+      "tag": "v2.0.0",
+      "tag_oid": "287f437c02e226fcca28f92e61f4348c71217b79",
+      "commit_sha": "60d8e1cc395b8b00f8d460c70cbde4f490504b24",
+      "status": "deprecated_preserve_immutable_history",
+      "quarantine_ids": ["Q-01", "Q-02", "Q-03", "Q-04", "Q-05", "Q-06", "Q-07", "Q-08", "Q-09"]
+    }
+  ],
+  "ring_definitions": {
+    "ring0": {
+      "title": "Zero-Dependency Core Compiler, Runtime & Formal TCB",
+      "max_external_crates": 0,
+      "allowed_dependency_kinds": ["workspace_local_path"],
+      "allowed_spdx_licenses": ["Apache-2.0", "CC0-1.0"],
+      "legacy_inherited_root_license_crates": [
+        "targets/cpu_io/edge_pack",
+        "targets/migrate/web_plug"
+      ],
+      "forbid_missing_license_on_v33_crates": true,
+      "rationale": "Compiler frontend/HIR/backends, runtime memory/sandbox TCB, and host ABI stay strictly zero-external-crate for auditability, deterministic builds, and <1.5 MiB Wasm browser compilation."
+    },
+    "ring1": {
+      "title": "SPDX-Audited Production Iron (TLS, Wasm Sandbox, TS Parser, WebGPU Oracle)",
+      "max_external_crates": null,
+      "allowed_dependency_kinds": ["workspace_local_path", "audited_crates_io"],
+      "allowed_spdx_licenses": [
+        "Apache-2.0",
+        "MIT",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "ISC",
+        "Zlib",
+        "CC0-1.0",
+        "Unicode-3.0",
+        "Unicode-DFS-2016",
+        "BSL-1.0",
+        "MIT-0"
+      ],
+      "core_permissive_spdx_set": [
+        "Apache-2.0",
+        "MIT",
+        "BSD-2-Clause",
+        "BSD-3-Clause",
+        "ISC",
+        "Zlib",
+        "CC0-1.0"
+      ],
+      "forbidden_spdx_tokens": [
+        "GPL",
+        "AGPL",
+        "LGPL",
+        "SSPL",
+        "BUSL",
+        "CPAL",
+        "EUPL",
+        "MPL",
+        "CDDL",
+        "EPL",
+        "LicenseRef-",
+        "Proprietary"
+      ],
+      "max_copyleft_crates": 0,
+      "rationale": "Eliminates insecure hand-rolled TLS/X.509, incomplete hand-rolled TS parsing, and toy sandboxes by permitting audited permissive-licensed crates strictly outside Ring-0."
+    }
+  },
+  "ring1_allowed_prefixes": [
+    "platform/ring1_net_wasm_hitl",
+    "targets/cpu_io/hero2_sandbox_race",
+    "targets/parallel_gpu/wgsl_general_oracle",
+    "targets/migrate/vuroeval_50",
+    "targets/migrate/profile_oxc_adapt"
+  ],
+  "approved_ring1_external_iron": [
+    { "crate": "rustls", "spdx": "Apache-2.0 OR ISC OR MIT", "item_id": "PLT-031", "purpose": "RFC 8446 TLS 1.3 client/server & X.509 validation" },
+    { "crate": "aws-lc-rs", "spdx": "ISC AND (Apache-2.0 OR ISC)", "item_id": "PLT-031", "purpose": "Audited TLS/PKI cryptographic backend" },
+    { "crate": "ring", "spdx": "Apache-2.0 AND ISC", "item_id": "PLT-031", "purpose": "Alternative audited cryptographic backend" },
+    { "crate": "rustls-native-certs", "spdx": "Apache-2.0 OR ISC OR MIT", "item_id": "PLT-031", "purpose": "Host OS root CA trust store integration (replaces copyleft-licensed root bundles)" },
+    { "crate": "rustls-platform-verifier", "spdx": "Apache-2.0 OR MIT", "item_id": "PLT-031", "purpose": "Platform native X.509 chain verifier" },
+    { "crate": "wasmtime", "spdx": "Apache-2.0 WITH LLVM-exception", "item_id": "PLT-031", "purpose": "Tier-S2 AOT no-JIT untrusted .vrb (\\0asm) sandbox" },
+    { "crate": "wasmi", "spdx": "Apache-2.0 OR MIT", "item_id": "PLT-031", "purpose": "Lightweight deterministic Wasm interpreter fallback" },
+    { "crate": "p256", "spdx": "Apache-2.0 OR MIT", "item_id": "PLT-031", "purpose": "NIST P-256 ECDSA low-S verification for HitlSignedReceipt@0.3.0" },
+    { "crate": "ed25519-dalek", "spdx": "BSD-3-Clause", "item_id": "PLT-031", "purpose": "RFC 8032 Ed25519 verification for HitlSignedReceipt@0.3.0" },
+    { "crate": "oxc_parser", "spdx": "MIT", "item_id": "MIG-014", "purpose": "Industrial TS signature extraction for profiling-driven vuro adapt" },
+    { "crate": "wgpu", "spdx": "MIT OR Apache-2.0", "item_id": "GPU-005", "purpose": "Headless WebGPU differential oracle execution" }
+  ],
+  "crate_assignments": [
+    { "crate_dir": "platform/pal", "package_name": "vuro-pal", "item_id": "PLT-003", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/runtime_mem", "package_name": "vuro-runtime-mem", "item_id": "PLT-004", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/frontend", "package_name": "vuro-frontend", "item_id": "PLT-005", "ring": "ring0", "status": "on_disk", "disposition": "keep_and_evolve", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/hir", "package_name": "vuro-hir", "item_id": "PLT-006", "ring": "ring0", "status": "on_disk", "disposition": "keep_and_evolve", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/mlir_backend", "package_name": "vuro-mlir-backend", "item_id": "PLT-007", "ring": "ring0", "status": "on_disk", "disposition": "demoted_optional_linux_plugin", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/hardening", "package_name": "vuro-hardening", "item_id": "PLT-009", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_v12", "package_name": "vuro-v12", "item_id": "PLT-011", "ring": "ring0", "status": "on_disk", "disposition": "keep_except_Q07_tv_witness", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/c11_backend", "package_name": "vuro-c11", "item_id": "PLT-012", "ring": "ring0", "status": "on_disk", "disposition": "keep_and_evolve", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/lsp_lite", "package_name": "vuro-lsp-lite", "item_id": "PLT-012", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_v13_bytes", "package_name": "vuro-v13-bytes", "item_id": "PLT-014", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/host_abi_v2", "package_name": "vuro-host-abi-v2", "item_id": "PLT-015", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/soa_store", "package_name": "vuro-soa-store", "item_id": "PLT-016", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/os_sandbox", "package_name": "vuro-os-sandbox", "item_id": "PLT-017", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/open_idls", "package_name": "vuro-open-idls", "item_id": "PLT-018", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0 OR CC0-1.0" },
+    { "crate_dir": "platform/async_net_tls", "package_name": "vuro-async-net-tls", "item_id": "PLT-019", "ring": "ring0", "status": "on_disk", "disposition": "replace_tls_with_ring1_PLT031", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/dev_compat_pack", "package_name": "vuro-dev-compat", "item_id": "PLT-020", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_v14_core", "package_name": "vuro-v14-core", "item_id": "PLT-021", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q01", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_pkg_vrb", "package_name": "vuro-pkg-vrb", "item_id": "PLT-022", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q02_packer", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/web_abi_v1", "package_name": "vuro-web-abi-v1", "item_id": "PLT-023", "ring": "ring0", "status": "on_disk", "disposition": "keep_protocol_only", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/sovereign_registry", "package_name": "vuro-sovereign-registry", "item_id": "PLT-024", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_with_v2_0", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_v14_stdlib", "package_name": "vuro-v14-stdlib", "item_id": "PLT-025", "ring": "ring0", "status": "on_disk", "disposition": "deferred_to_v2_0", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuroui_protocol", "package_name": "vuro-vuroui-protocol", "item_id": "PLT-026", "ring": "ring0", "status": "on_disk", "disposition": "keep_protocol_only", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_v15_unified", "package_name": "vuro_v15_unified", "item_id": "PLT-027", "ring": "ring0", "status": "v33_active", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/linear_contract_checker", "package_name": null, "item_id": "PLT-028", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_v15_codegen", "package_name": null, "item_id": "PLT-029", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/verify_ir_tv", "package_name": null, "item_id": "PLT-030", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/ring1_net_wasm_hitl", "package_name": null, "item_id": "PLT-031", "ring": "ring1", "status": "v33_planned", "disposition": "v33_ring1_iron", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_cli_web_compiler", "package_name": null, "item_id": "PLT-032", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/wgsl_backend", "package_name": null, "item_id": "PLT-033", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/io_runtime", "package_name": "vuro-io-runtime", "item_id": "CIO-001", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/codecs", "package_name": "vuro-codecs", "item_id": "CIO-002", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/edge_pack", "package_name": "vuro-edge-pack", "item_id": "CIO-003", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/ffi_wasm", "package_name": "vuro-ffi-wasm", "item_id": "CIO-004", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/edge_runner", "package_name": "vuro-edge-serve", "item_id": "CIO-006", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/hero2_sandbox_race", "package_name": null, "item_id": "CIO-007", "ring": "ring1", "status": "v33_planned", "disposition": "v33_ring1_bench_oracle", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/cpu_io/hero34_real_oss_hotspots", "package_name": null, "item_id": "CIO-008", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/parallel_gpu/multicore", "package_name": "vuro-multicore", "item_id": "GPU-001", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/parallel_gpu/simd_tiling", "package_name": "vuro-simd-tiling", "item_id": "GPU-002", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/parallel_gpu/gpu_offload", "package_name": "vuro-gpu-offload", "item_id": "GPU-003", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/parallel_gpu/shader_dogfood", "package_name": "vuro-shader-dogfood", "item_id": "GPU-004", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q06_templates", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/parallel_gpu/wgsl_general_oracle", "package_name": null, "item_id": "GPU-005", "ring": "ring1", "status": "v33_planned", "disposition": "v33_ring1_gpu_oracle", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/parallel_gpu/ptx_general_roofline", "package_name": null, "item_id": "GPU-006", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/ts_to_vuro", "package_name": "vuro-ts-migrate", "item_id": "MIG-001", "ring": "ring0", "status": "on_disk", "disposition": "keep_legacy", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/diff_fuzz", "package_name": "vuro-diff-fuzz", "item_id": "MIG-002", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/cross_dist", "package_name": "vuro-cross-dist", "item_id": "MIG-003", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/web_plug", "package_name": "vuro-web", "item_id": "MIG-004", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/wasm_backend", "package_name": "vuro-wasm32", "item_id": "MIG-005", "ring": "ring0", "status": "on_disk", "disposition": "keep_and_evolve", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/ts_frontend_v2", "package_name": "vuro-ts-frontend-v2", "item_id": "MIG-006", "ring": "ring0", "status": "on_disk", "disposition": "superseded_by_oxc_MIG014", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/hybrid_partitioner", "package_name": "vuro-hybrid-partitioner", "item_id": "MIG-007", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q09", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/showcase_36_oracle", "package_name": "vuro-showcase-36-oracle", "item_id": "MIG-008", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q04", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/vibe_adapt_studio", "package_name": "vuro-vibe-adapt-studio", "item_id": "MIG-009", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q05", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/sovereign_graduation", "package_name": "vuro-sovereign-graduation", "item_id": "MIG-010", "ring": "ring0", "status": "on_disk", "disposition": "quarantined_Q03", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/diff_fuzz_10k", "package_name": null, "item_id": "MIG-011", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/hero1_vurolang_playground", "package_name": null, "item_id": "MIG-012", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/vuroeval_50", "package_name": null, "item_id": "MIG-013", "ring": "ring1", "status": "v33_planned", "disposition": "v33_ring1_eval_harness", "spdx": "Apache-2.0" },
+    { "crate_dir": "targets/migrate/profile_oxc_adapt", "package_name": null, "item_id": "MIG-014", "ring": "ring1", "status": "v33_planned", "disposition": "v33_ring1_iron", "spdx": "Apache-2.0" },
+    { "crate_dir": "verify/formal_mbt", "package_name": "vuro-formal-mbt", "item_id": "PLT-010", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "verify/open_seam_conformance", "package_name": "vuro-open-seam-conformance", "item_id": "M-010", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "verify/embedder_abi_conformance", "package_name": "vuro-embedder-abi-conformance", "item_id": "M-011", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
+    { "crate_dir": "verify/open_seam_v14_vectors", "package_name": "vuro-open-seam-v14-vectors", "item_id": "M-012", "ring": "ring0", "status": "on_disk", "disposition": "keep_wire_vectors_only", "spdx": "Apache-2.0" }
+  ],
+  "quarantine_registry": [
+    {
+      "id": "Q-01",
+      "prior_item": "PLT-021",
+      "deprecated_tags": ["v1.4.0", "v2.0.0"],
+      "defect_class": "disconnected_skip_until_parser",
+      "files": [
+        { "path": "platform/vuro_v14_core/Cargo.toml", "lines": "1-24" },
+        { "path": "platform/vuro_v14_core/src/parser.rs", "lines": "281-294,391,484,504,516,568" },
+        { "path": "platform/vuro_v14_core/src/lib.rs", "lines": "72-174" }
+      ],
+      "replacement_items": ["PLT-027", "PLT-028", "PLT-029"]
+    },
+    {
+      "id": "Q-02",
+      "prior_item": "PLT-022",
+      "deprecated_tags": ["v1.4.0", "v2.0.0"],
+      "defect_class": "non_executable_vmod_line_hash_packer",
+      "files": [
+        { "path": "platform/vuro_pkg_vrb/src/debug_hmr.rs", "lines": "310-321,343-368" },
+        { "path": "platform/vuro_pkg_vrb/src/vrb2.rs", "lines": "1-272" }
+      ],
+      "replacement_items": ["PLT-029", "PLT-031"]
+    },
+    {
+      "id": "Q-03",
+      "prior_item": "MIG-010",
+      "deprecated_tags": ["v2.0.0"],
+      "defect_class": "placeholder_return_seed_sovereign_apps",
+      "files": [
+        { "path": "targets/migrate/sovereign_graduation/src/apps_12.rs", "lines": "458,493,524,564,607,640,673,707,753,782,824,859" },
+        { "path": "targets/migrate/sovereign_graduation/src/graduate.rs", "lines": "312,460-478,519" }
+      ],
+      "replacement_items": ["CIO-008"]
+    },
+    {
+      "id": "Q-04",
+      "prior_item": "MIG-008",
+      "deprecated_tags": ["v1.4.0", "v2.0.0"],
+      "defect_class": "rust_as_vuro_showcase_benchmark",
+      "files": [
+        { "path": "targets/migrate/showcase_36_oracle/src/cases.rs", "lines": "24-27,79-530" },
+        { "path": "targets/migrate/showcase_36_oracle/src/kernels.rs", "lines": "27-659" },
+        { "path": "targets/migrate/showcase_36_oracle/src/runner.rs", "lines": "137-159,171-235,248-278" }
+      ],
+      "replacement_items": ["MIG-011", "MIG-012", "CIO-008"]
+    },
+    {
+      "id": "Q-05",
+      "prior_item": "MIG-009",
+      "deprecated_tags": ["v1.4.0", "v2.0.0"],
+      "defect_class": "stub_120b_3export_wasm_bundle",
+      "files": [
+        { "path": "targets/migrate/vibe_adapt_studio/src/wasm_bundle.rs", "lines": "16,70-100,185-187" },
+        { "path": "targets/migrate/vibe_adapt_studio/studio/playground.mjs", "lines": "1-157" }
+      ],
+      "replacement_items": ["PLT-032", "MIG-012"]
+    },
+    {
+      "id": "Q-06",
+      "prior_item": "GPU-004",
+      "deprecated_tags": ["v1.4.0", "v2.0.0"],
+      "defect_class": "hardcoded_gpu_benchmark_templates",
+      "files": [
+        { "path": "targets/parallel_gpu/shader_dogfood/src/shader_ir.rs", "lines": "33-34,62-135,227-405" },
+        { "path": "targets/parallel_gpu/shader_dogfood/src/emit_ptx.rs", "lines": "33-34,367-598" },
+        { "path": "targets/parallel_gpu/shader_dogfood/src/emit_wgsl.rs", "lines": "45-58,239-367" },
+        { "path": "targets/parallel_gpu/shader_dogfood/src/emit_spirv.rs", "lines": "553-664" }
+      ],
+      "replacement_items": ["PLT-033", "GPU-005", "GPU-006"]
+    },
+    {
+      "id": "Q-07",
+      "prior_item": "PLT-013",
+      "deprecated_tags": ["v1.3.0", "v1.4.0", "v2.0.0"],
+      "defect_class": "tautological_4int_tv_witness",
+      "files": [
+        { "path": "platform/vuro_v12/src/tv_witness.rs", "lines": "83-168" }
+      ],
+      "replacement_items": ["PLT-030"]
+    },
+    {
+      "id": "Q-08",
+      "prior_item": "PLT-019",
+      "deprecated_tags": ["v1.3.0", "v1.3.1", "v1.4.0", "v2.0.0"],
+      "defect_class": "non_rfc8446_handrolled_tls_zero_x509",
+      "files": [
+        { "path": "platform/async_net_tls/src/tls13_stream.rs", "lines": "24-27,73-114,397-562" }
+      ],
+      "replacement_items": ["PLT-031"]
+    },
+    {
+      "id": "Q-09",
+      "prior_item": "MIG-007",
+      "deprecated_tags": ["v1.4.0", "v2.0.0"],
+      "defect_class": "comment_stub_ts_transpiler",
+      "files": [
+        { "path": "targets/migrate/hybrid_partitioner/src/partition.rs", "lines": "417,961-969" }
+      ],
+      "replacement_items": ["MIG-014"]
+    }
+  ],
+  "zero_proprietary_firewall": {
+    "policy": "100pct_standalone_apache2_open_core",
+    "scan_roots": ["docs", "platform", "targets", "blueprint_stack.json"],
+    "forbidden_exact_token_count": 11,
+    "forbidden_word_bounded_short_token_count": 1,
+    "pattern_encoding_in_gate": "hex_encoded_bytes_fromhex",
+    "max_allowed_matches": 0
+  }
+}

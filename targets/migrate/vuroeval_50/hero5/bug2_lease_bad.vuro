@@ -1,0 +1,11 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 5 Bug 2 (BAD): Buffer mutation/resize inside lexical `lease(buf)`.
+// Vuro catches E_LEASE_MUTATION_OR_DETACH statically in <1 ms; JS/TS allows ArrayBuffer detach.
+module hero5::bug2_lease_bad;
+
+fn append_under_lease(mut buf: Buffer<u8>) -> u8 effect(pure) pre(buf.len() > 0u32) {
+    lease(buf) {
+        buf.push(65u8);
+        return buf[0];
+    }
+}

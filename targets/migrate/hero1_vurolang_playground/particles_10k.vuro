@@ -1,0 +1,139 @@
+// SPDX-License-Identifier: Apache-2.0
+// Hero 1 (MIG-012) canonical 10,000-entity Auto-SoA particle kernel + @shader(workgroup = 64) + IEEE 802.3 CRC32.
+// All multiplicative step/force constants are exact dyadic powers of two so IEEE-754 f32 arithmetic is
+// mathematically invariant across FMA (C11 -O3 / WebGPU) and non-FMA (Wasm32 / JS Math.fround / RefEval).
+module hero1::particles;
+
+struct Vec3 {
+    x: f32,
+    y: f32,
+    z: f32,
+}
+
+struct Particle {
+    pos: Vec3,
+    vel: Vec3,
+    mass: f32,
+}
+
+fn crc32_byte(crc: u32, b: u32) -> u32 effect(pure) {
+    let mut c = crc ^ (b & 0xFFu32);
+    for _bit in 0u32..8u32 {
+        if (c & 1u32) != 0u32 {
+            c = (c >> 1u32) ^ 0xEDB88320u32;
+        } else {
+            c = c >> 1u32;
+        }
+    }
+    return c;
+}
+
+fn crc32_u32(crc: u32, v: u32) -> u32 effect(pure) {
+    let c0 = crc32_byte(crc, v & 0xFFu32);
+    let c1 = crc32_byte(c0, (v >> 8u32) & 0xFFu32);
+    let c2 = crc32_byte(c1, (v >> 16u32) & 0xFFu32);
+    return crc32_byte(c2, (v >> 24u32) & 0xFFu32);
+}
+
+fn init_particles(count: u32) -> Table<Particle> effect(pure) {
+    let mut ps = Table::<Particle>::with_capacity(count);
+    let mut seed = 0x9E3779B9u32;
+    for _i in 0u32..count {
+        seed = seed * 1664525u32 + 1013904223u32;
+        let rx = i32((seed >> 20u32) & 0x7FFu32) - 1024;
+        seed = seed * 1664525u32 + 1013904223u32;
+        let ry = i32((seed >> 20u32) & 0x7FFu32) - 1024;
+        seed = seed * 1664525u32 + 1013904223u32;
+        let rz = i32((seed >> 20u32) & 0x7FFu32) - 1024;
+        seed = seed * 1664525u32 + 1013904223u32;
+        let rm = ((seed >> 24u32) & 0xFFu32) + 64u32;
+
+        let px = f32(rx) * 0.000732421875f32;
+        let py = f32(ry) * 0.000732421875f32;
+        let pz = f32(rz) * 0.00048828125f32;
+        let vx = -py * 0.5f32;
+        let vy = px * 0.5f32;
+        let vz = -pz * 0.25f32;
+        let m = f32(rm) * 0.015625f32;
+        ps.push(Particle {
+            pos: Vec3 { x: px, y: py, z: pz },
+            vel: Vec3 { x: vx, y: vy, z: vz },
+            mass: m,
+        });
+    }
+    return ps;
+}
+
+@shader(workgroup = 64)
+fn integrate_particles(inout ps: Table<Particle>, dt: f32, drag: f32) -> void effect(pure) {
+    for i in 0u32..ps.len() {
+        let px = ps.pos.x[i];
+        let py = ps.pos.y[i];
+        let pz = ps.pos.z[i];
+        let mut vx = ps.vel.x[i] - py * 0.015625f32 - px * 0.0078125f32;
+        let mut vy = ps.vel.y[i] + px * 0.015625f32 - py * 0.0078125f32;
+        let mut vz = ps.vel.z[i] - pz * 0.0078125f32;
+        vx = vx - vx * drag;
+        vy = vy - vy * drag;
+        vz = vz - vz * drag;
+        let mut nx = px + vx * dt;
+        let mut ny = py + vy * dt;
+        let mut nz = pz + vz * dt;
+        if nx > 1.0f32 {
+            nx = nx - 2.0f32;
+        }
+        if nx < -1.0f32 {
+            nx = nx + 2.0f32;
+        }
+        if ny > 1.0f32 {
+            ny = ny - 2.0f32;
+        }
+        if ny < -1.0f32 {
+            ny = ny + 2.0f32;
+        }
+        if nz > 1.0f32 {
+            nz = nz - 2.0f32;
+        }
+        if nz < -1.0f32 {
+            nz = nz + 2.0f32;
+        }
+        ps.pos.x[i] = nx;
+        ps.pos.y[i] = ny;
+        ps.pos.z[i] = nz;
+        ps.vel.x[i] = vx;
+        ps.vel.y[i] = vy;
+        ps.vel.z[i] = vz;
+    }
+}
+
+fn crc32_particles(ps: Table<Particle>) -> u32 effect(pure) {
+    let mut crc = 0xFFFFFFFFu32;
+    for i in 0u32..ps.len() {
+        let qx = u32((ps.pos.x[i] + 4.0f32) * 65536.0f32);
+        let qy = u32((ps.pos.y[i] + 4.0f32) * 65536.0f32);
+        let qz = u32((ps.pos.z[i] + 4.0f32) * 65536.0f32);
+        let qvx = u32((ps.vel.x[i] + 8.0f32) * 65536.0f32);
+        crc = crc32_u32(crc, qx);
+        crc = crc32_u32(crc, qy);
+        crc = crc32_u32(crc, qz);
+        crc = crc32_u32(crc, qvx);
+    }
+    return crc ^ 0xFFFFFFFFu32;
+}
+
+fn step_and_crc32(inout ps: Table<Particle>, steps: u32) -> u32 effect(pure) {
+    for _s in 0u32..steps {
+        integrate_particles(ps, 0.015625f32, 0.015625f32);
+    }
+    return crc32_particles(ps);
+}
+
+fn run_bench_10k() -> u32 effect(pure) {
+    let mut ps = init_particles(10000u32);
+    return step_and_crc32(ps, 64u32);
+}
+
+fn run_ref_smoke() -> u32 effect(pure) {
+    let mut ps = init_particles(16u32);
+    return step_and_crc32(ps, 4u32);
+}

@@ -61,7 +61,7 @@ budget_enforcement: empirical
   - estimate_basis: measured disk LOC across 13 files: targets/parallel_gpu/shader_dogfood/ + verify/gates/GPU-004.sh
   - canon: [C-MLIR, C-SOA]
 
-- [ ] [GPU-005] Headless WebGPU Differential Oracle & Fair WGSL Benchmark (`Wave A`): execute general `PLT-033` `.vuro -> .wgsl` kernels live via headless WebGPU (`wgpu`/Dawn/lavapipe) and browser WebGPU, certifying `WGSL == RefEval` bit/ULP parity across randomized pure-array Auto-SoA & workgroup-reduction workloads (`0` hardcoded templates) and benchmarking fairly against hand-written WGSL (never comparing GPU kernel-only time to 1-thread CPU JS!)
+- [x] [GPU-005] Headless WebGPU Differential Oracle & Fair WGSL Benchmark (`Wave A`): execute general `PLT-033` `.vuro -> .wgsl` kernels live via headless WebGPU (`wgpu`/Dawn/lavapipe) and browser WebGPU, certifying `WGSL == RefEval` bit/ULP parity across randomized pure-array Auto-SoA & workgroup-reduction workloads (`0` hardcoded templates) and benchmarking fairly against hand-written WGSL (never comparing GPU kernel-only time to 1-thread CPU JS!)
   - layer: L17
   - depends_on: [plt#PLT-001, plt#PLT-007, plt#PLT-033]
   - owned_paths: targets/parallel_gpu/wgsl_general_oracle/, verify/gates/GPU-005.sh
@@ -69,11 +69,11 @@ budget_enforcement: empirical
   - tier: T3
   - budget: loc<3800
   - capability: gpu_wave_a_general_wgsl_oracle
-  - est_loc: 2950
-  - estimate_basis: headless wgpu/WebGPU runner & WGSL==RefEval differential verifier 1,550 + fair hand-written WGSL vs .vuro WGSL ABBA/BAAB harness 900 + gate 500
+  - est_loc: 2272
+  - estimate_basis: measured disk LOC across 8 files (2,107 non-empty / 2,272 total): targets/parallel_gpu/wgsl_general_oracle/ + verify/gates/GPU-005.sh
   - canon: [C-SOA, C-ZIG]
 
-- [ ] [GPU-006] 100% General Auto-SoA & Warp-Reduce `VuroHIR -> CUDA PTX` Backend & Fair RTX 3090 vs CUDA C++ Roofline Benchmark (`Wave C`): permanently retire hardcoded `KernelKind::FusedStencilVSearch` / `BlockPartialReduce` templates; lower general `v1.5` pure-array Auto-SoA element-wise transforms and built-in `reduce_sum`/`reduce_max` (`shfl.sync.bfly`) primitives directly to `sm_86` PTX (`0` `nvcc`, Ring-0), verify `PTX == RefEval` differential parity, and benchmark fairly against **CUDA C++ (`nvcc -O3`)** on `sansha-249` RTX 3090 reporting BOTH kernel bandwidth (`>=80%` memory bandwidth Roofline) AND full end-to-end H2D+kernel+D2H wall-time break-even curves (explicitly documenting complex Stencil/GEMM handoff to Triton/CUDA C++ in "Where Vuro Loses")
+- [x] [GPU-006] 100% General Auto-SoA & Warp-Reduce `VuroHIR -> CUDA PTX` Backend & Fair RTX 3090 vs CUDA C++ Roofline Benchmark (`Wave C`): permanently retire hardcoded `KernelKind::FusedStencilVSearch` / `BlockPartialReduce` templates; lower general `v1.5` pure-array Auto-SoA element-wise transforms and built-in `reduce_sum`/`reduce_max` (`shfl.sync.bfly`) primitives directly to `sm_86` PTX (`0` `nvcc`, Ring-0), verify `PTX == RefEval` differential parity, and benchmark fairly against **CUDA C++ (`nvcc -O3`)** on `sansha-249` RTX 3090 reporting BOTH kernel bandwidth (`>=80%` memory bandwidth Roofline) AND full end-to-end H2D+kernel+D2H wall-time break-even curves (explicitly documenting complex Stencil/GEMM handoff to Triton/CUDA C++ in "Where Vuro Loses")
   - layer: L17
   - depends_on: [GPU-005, plt#PLT-001, plt#PLT-007, plt#PLT-030]
   - owned_paths: targets/parallel_gpu/ptx_general_roofline/, verify/gates/GPU-006.sh
@@ -81,6 +81,6 @@ budget_enforcement: empirical
   - tier: T3
   - budget: loc<4600
   - capability: gpu_wave_c_general_ptx_roofline
-  - est_loc: 3850
-  - estimate_basis: anchored to targets/parallel_gpu/shader_dogfood/src/emit_ptx.rs (950 LOC): general HIR->PTX expression + shfl.sync warp-reduce compiler 2,100 + PTX==RefEval diff suite + fair RTX 3090 vs CUDA C++ kernel & E2E H2D/D2H break-even harness 1,250 + gate 500
+  - est_loc: 3578
+  - estimate_basis: measured disk LOC across 11 files (3,356 non-empty / 3,578 total): targets/parallel_gpu/ptx_general_roofline/ + verify/gates/GPU-006.sh
   - canon: [C-SOA, C-ZIG, C-TB]
