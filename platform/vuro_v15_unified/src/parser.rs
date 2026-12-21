@@ -141,6 +141,10 @@ impl<'a> Parser<'a> {
         path.push(first);
         let mut symbols = ImportSymbols::All;
         while self.eat(&TokenKind::ColonColon) {
+            if self.eat(&TokenKind::Star) {
+                symbols = ImportSymbols::All;
+                break;
+            }
             if self.eat(&TokenKind::LBrace) {
                 let mut names = Vec::new();
                 while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
