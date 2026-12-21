@@ -134,6 +134,40 @@ fn main() {
                 }
             }
         }
+        Some("--check-async") => {
+            let Some(path) = args.get(2) else {
+                eprintln!("usage: vuro-v15-check --check-async <file.vuro>");
+                process::exit(2);
+            };
+            let src = fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("read {}: {}", path, e); process::exit(2); });
+            match compile_source(&src) {
+                Ok(hir) => match vuro_v15_unified::lower_async_module(&hir) {
+                    Ok(machines) => {
+                        let mjson = machines.iter().map(|m| {
+                            format!("{{\"fn\":\"{}\",\"states\":{},\"awaits\":{},\"frame_bytes\":{},\"spilled\":{},\"stack_only\":{}}}",
+                                json_escape(&m.fn_name), m.state_count(), m.frame.await_count, m.frame.total_bytes, m.frame.spilled_count, m.frame.stack_only_locals)
+                        }).collect::<Vec<_>>().join(",");
+                        println!("{{\"status\":\"ok\",\"async_machines\":[{}]}}", mjson);
+                    }
+                    Err(ds) => { println!("{{\"status\":\"error\",\"diagnostics\":{}}}", diagnostics_to_json(&ds)); process::exit(1); }
+                },
+                Err(ds) => { println!("{{\"status\":\"error\",\"diagnostics\":{}}}", diagnostics_to_json(&ds)); process::exit(1); }
+            }
+        }
+        Some("--emit-async-c11") => {
+            let Some(path) = args.get(2) else {
+                eprintln!("usage: vuro-v15-check --emit-async-c11 <file.vuro>");
+                process::exit(2);
+            };
+            let src = fs::read_to_string(path).unwrap_or_else(|e| { eprintln!("read {}: {}", path, e); process::exit(2); });
+            match compile_source(&src).and_then(|hir| {
+                let machines = vuro_v15_unified::lower_async_module(&hir)?;
+                Ok(vuro_v15_unified::emit_async_c11(&machines, &hir))
+            }) {
+                Ok(c11) => print!("{}", c11),
+                Err(ds) => { eprintln!("{}", diagnostics_to_json(&ds)); process::exit(1); }
+            }
+        }
         Some("--selftest") => run_selftest(),
         _ => {
             eprintln!("usage: vuro-v15-check [--check <file> | --check-vpkg <dir> [entry] | --bench-incremental <mods> <iters> | --eval <file> <fn> | --selftest]");

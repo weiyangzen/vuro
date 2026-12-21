@@ -23,6 +23,8 @@ fn main() {
         "--selftest" => run_selftest(),
         "--emit-wasm" => run_emit_wasm(&args[1..]),
         "--emit-c11" => run_emit_c11(&args[1..]),
+        "--emit-perceus-c11" => run_emit_perceus_c11(&args[1..]),
+        "--emit-wasm-simd128" => run_emit_wasm_simd128(&args[1..]),
         "--build-native" => run_build_native(&args[1..]),
         "--build-napi" => run_build_napi(&args[1..]),
         "--verify-vrb" => run_verify_vrb(&args[1..]),
@@ -187,6 +189,34 @@ fn run_sim() -> f32 effect(pure) {
         "{{\"status\":\"ok\",\"particle_wasm_bytes\":{},\"particle_vrb2_bytes\":{},\"wasm_emit_ms\":{:.3},\"c11_emit_ms\":{:.3},\"elided_bounds_wasm\":{},\"elided_bounds_c11\":{},\"vrb2_sha256\":\"{}\"}}",
         w.wasm.bytes.len(), w.vrb2.len(), w.emit_ms(), c.emit_ms(),
         w.wasm.stats.elided_bounds_checks, c.c11.stats.elided_bounds_checks, v.sha256_hex,
+    );
+    Ok(())
+}
+
+fn run_emit_perceus_c11(args: &[String]) -> Result<(), String> {
+    if args.len() < 2 { return Err("--emit-perceus-c11 requires <in.vuro> <out.c>".into()); }
+    let src = fs::read_to_string(&args[0]).map_err(|e| format!("read {}: {e}", args[0]))?;
+    let module = compile_source(&src).map_err(|ds| diagnostics_to_json(&ds))?;
+    let report = linear_contract_checker::check_module(&module);
+    if !report.is_ok() { return Err(report.to_json()); }
+    let art = vuro_v15_codegen::emit_c11_with_perceus(&module, Some(&report))?;
+    fs::write(&args[1], &art.source).map_err(|e| format!("write {}: {e}", args[1]))?;
+    println!(
+        "{{\"status\":\"ok\",\"tier\":\"C2-perceus-c11\",\"c11_bytes\":{},\"drop_helpers\":{},\"drop_calls\":{},\"reuse_sites\":{}}}",
+        art.source.len(), art.drop_helpers_emitted, art.drop_calls_injected, art.reuse_sites_lowered
+    );
+    Ok(())
+}
+
+fn run_emit_wasm_simd128(args: &[String]) -> Result<(), String> {
+    if args.len() < 2 { return Err("--emit-wasm-simd128 requires <in.vuro> <out.wasm>".into()); }
+    let src = fs::read_to_string(&args[0]).map_err(|e| format!("read {}: {e}", args[0]))?;
+    let module = compile_source(&src).map_err(|ds| diagnostics_to_json(&ds))?;
+    let art = vuro_v15_codegen::emit_wasm32_simd128(Some(&module), vuro_v15_codegen::FreelistConfig::default())?;
+    fs::write(&args[1], &art.bytes).map_err(|e| format!("write {}: {e}", args[1]))?;
+    println!(
+        "{{\"status\":\"ok\",\"tier\":\"C1-wasm32-simd128\",\"wasm_bytes\":{},\"min_pages\":{},\"max_pages\":{},\"simd128_ops\":{},\"bulk_mem_ops\":{},\"soa_loops\":{}}}",
+        art.bytes.len(), art.min_pages, art.max_pages, art.simd128_ops_emitted, art.bulk_mem_ops_emitted, art.vectorized_soa_loops_detected
     );
     Ok(())
 }

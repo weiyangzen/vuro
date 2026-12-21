@@ -170,7 +170,11 @@ impl<'a> Parser<'a> {
         if self.at_kw(Keyword::Struct) { return self.parse_struct().map(Item::Struct); }
         if self.at_kw(Keyword::Enum) { return self.parse_enum().map(Item::Enum); }
         if self.at_kw(Keyword::Extern) { return self.parse_extern_fn().map(Item::ExternFn); }
-        if self.at_kw(Keyword::Fn) { return self.parse_fn(attrs).map(Item::Fn); }
+        if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "async") && self.peek(1).kind == TokenKind::Kw(Keyword::Fn) {
+            self.bump();
+            return self.parse_fn(attrs, true).map(Item::Fn);
+        }
+        if self.at_kw(Keyword::Fn) { return self.parse_fn(attrs, false).map(Item::Fn); }
         if attrs.is_empty() {
             if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "const") {
                 return self.parse_const_def().map(Item::Const);
@@ -241,7 +245,7 @@ impl<'a> Parser<'a> {
         while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
             let mattrs = self.parse_attrs();
             if self.at_kw(Keyword::Fn) {
-                if let Some(m) = self.parse_fn(mattrs) { methods.push(m); }
+                if let Some(m) = self.parse_fn(mattrs, false) { methods.push(m); }
             } else {
                 self.err("expected `fn` inside `impl` block", self.cur().span, None);
                 self.bump();
@@ -359,7 +363,7 @@ impl<'a> Parser<'a> {
         else { Some(TypeExpr::Named { name: "void".into(), args: vec![], span: self.cur().span }) }
     }
 
-    fn parse_fn(&mut self, attrs: Vec<Attr>) -> Option<FnDef> {
+    fn parse_fn(&mut self, attrs: Vec<Attr>, is_async: bool) -> Option<FnDef> {
         let start = self.bump().span;
         let (name, _) = self.expect_ident("function name")?;
         let (type_params, const_params, trait_bounds) = self.parse_fn_generic_params();
@@ -379,7 +383,7 @@ impl<'a> Parser<'a> {
             } else { break; }
         }
         let body = self.parse_block()?;
-        Some(FnDef { attrs, name, type_params, const_params, trait_bounds, params, ret, effect, effect_mask, preconditions, body, span: start.merge(self.cur().span) })
+        Some(FnDef { attrs, is_async, name, type_params, const_params, trait_bounds, params, ret, effect, effect_mask, preconditions, body, span: start.merge(self.cur().span) })
     }
 
     fn parse_effect_clause(&mut self) -> Option<(EffectKind, u32)> {
@@ -691,6 +695,11 @@ impl<'a> Parser<'a> {
                 Some(Expr { span: tok.span.merge(else_expr.span), kind: ExprKind::IfExpr { cond: Box::new(cond), then_expr: Box::new(then_expr), else_expr: Box::new(else_expr) } })
             }
             TokenKind::LBrace => self.parse_block_expr(),
+            TokenKind::Ident(name) if name == "await" && !matches!(self.peek(1).kind, TokenKind::Semi | TokenKind::Comma | TokenKind::RParen | TokenKind::RBrace | TokenKind::Eq | TokenKind::Dot | TokenKind::ColonColon) => {
+                self.bump();
+                let inner = self.parse_unary(allow_struct)?;
+                Some(Expr { span: tok.span.merge(inner.span), kind: ExprKind::Await(Box::new(inner)) })
+            }
             TokenKind::Ident(name) => { self.bump(); self.parse_ident_expr(name, tok.span, allow_struct) }
             _ => { self.err(format!("expected expression, found `{:?}`", tok.kind), tok.span, None); None }
         }

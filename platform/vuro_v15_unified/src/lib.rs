@@ -12,6 +12,7 @@ pub mod lexer;
 pub mod mod_effect;
 pub mod parser;
 pub mod ref_eval;
+pub mod stackless_async;
 pub mod typeck;
 pub mod utf8_str;
 
@@ -34,6 +35,10 @@ pub use mod_effect::{
 pub use parser::parse;
 pub use ref_eval::{EvalConfig, EvalError, EvalResult, IntMode, PoolVal, RefEval, TableVal, Value};
 pub use typeck::{check_and_lower, MAX_MONO_DEPTH};
+pub use stackless_async::{
+    emit_async_c11, lower_async_module, verify_async_laws, AsyncFrameLayout, AsyncStateMachine,
+    PollOutcome, StacklessExecutor, TaskFrameInstance, MAX_ASYNC_FRAME_BYTES,
+};
 pub use utf8_str::{
     verify_string_ownership, RodataEntry, RodataStringTable, StringArena, StringDropPlan,
     Utf8SliceError,

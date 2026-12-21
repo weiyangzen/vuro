@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: Apache-2.0
 //! Typed, monomorphized, Auto-SoA VuroHIR v1.5 and Anti-Cartesian Law verifier.
 
-use std::collections::{BTreeMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use crate::ast::{BinOp, EffectKind, UnaryOp, VerifyMode};
 use crate::diag::{Diagnostic, Span};
 
@@ -268,6 +268,7 @@ pub struct HirModule {
     pub extern_effect_masks: BTreeMap<String, u32>,
     pub const_values: BTreeMap<String, i64>,
     pub imports: Vec<String>,
+    pub async_fns: BTreeSet<String>,
 }
 
 impl HirModule {
@@ -411,6 +412,11 @@ pub fn verify_hir_module(module: &HirModule) -> Result<(), Vec<Diagnostic>> {
     }
     if let Err(mut own_diags) = crate::utf8_str::verify_string_ownership(module) {
         ctx.diags.append(&mut own_diags);
+    }
+    if !module.async_fns.is_empty() {
+        if let Err(mut async_diags) = crate::stackless_async::lower_async_module(module) {
+            ctx.diags.append(&mut async_diags);
+        }
     }
     if ctx.diags.is_empty() { Ok(()) } else { Err(ctx.diags) }
 }

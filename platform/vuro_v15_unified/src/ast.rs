@@ -121,6 +121,7 @@ pub struct Param { pub name: String, pub is_inout: bool, pub is_mut: bool, pub t
 #[derive(Debug, Clone, PartialEq)]
 pub struct FnDef {
     pub attrs: Vec<Attr>,
+    pub is_async: bool,
     pub name: String,
     pub type_params: Vec<String>,
     pub const_params: Vec<ConstParam>,
@@ -202,6 +203,7 @@ pub enum ExprKind {
     FloatLit { value: f64, suffix: Option<String> },
     BoolLit(bool),
     StrLit(String),
+    Await(Box<Expr>),
     Ident(String),
     Unary { op: UnaryOp, expr: Box<Expr> },
     Binary { op: BinOp, lhs: Box<Expr>, rhs: Box<Expr> },

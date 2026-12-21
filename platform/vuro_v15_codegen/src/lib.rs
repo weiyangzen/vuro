@@ -12,6 +12,8 @@ pub mod layout;
 pub mod napi_link;
 pub mod vrb2;
 pub mod wasm32_emit;
+pub mod perceus_drop;
+pub mod wasm32_simd128;
 pub mod wasm_math;
 
 pub use c11_emit::{c_fn_name, c_type, emit_c11, C11Artifact};
@@ -26,7 +28,9 @@ pub use vrb2::{
     LEGACY_VMOD_MAGIC, TARGET_ISA_WASM32_MVP, VRB2_HEADER_LEN, VRB2_MAGIC, VRB2_VERSION,
     WASM_MAGIC_VERSION,
 };
+pub use perceus_drop::{analyze_module_perceus, emit_c11_with_perceus, ModulePerceusPlan, PerceusC11Artifact};
 pub use wasm32_emit::{emit_wasm32, WasmArtifact, WasmEmitOptions};
+pub use wasm32_simd128::{emit_wasm32_simd128, FreelistConfig, WasmSimd128Artifact};
 
 use linear_contract_checker::{check_module, CheckReport};
 use vuro_v15_unified::{compile_source, diagnostics_to_json, HirModule};
