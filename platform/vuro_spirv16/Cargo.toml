@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_spirv16"
+version = "1.6.0"
+edition = "2021"
+description = "Ring-0 pure-Rust direct Vulkan SPIR-V 1.6 binary shader emitter (Vertex, Fragment, GLCompute, VUROSOA2 std430, SDF, GroupNonUniform subgroups)"
+license-file = "../../LICENSE"
+
+[lib]
+name = "vuro_spirv16"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-spirv16-emit"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
