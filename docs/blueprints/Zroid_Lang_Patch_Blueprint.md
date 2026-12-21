@@ -124,7 +124,7 @@ budget_enforcement: empirical
 
 <!-- Append newly discovered Wave 1-4 Vuro language/compiler/stdlib/runtime/harvest patches here before writing fix code. -->
 
-- [ ] [VUR-Z-011] Wave-3 Harvest #2 Optimization Passes: Perceus Dead-Column/Escape Elision & Async Frame Packer, `VirtualCage` CoW Sub-Page Bucket Density (`<= 12 KiB`/App), and `VUROSOA2 -> SPIR-V 1.6` Subgroup Draw-Batch Coalescer (Triggered by Zroid `plt#PLT-024`)
+- [x] [VUR-Z-011] Wave-3 Harvest #2 Optimization Passes: Perceus Dead-Column/Escape Elision & Async Frame Packer, `VirtualCage` CoW Sub-Page Bucket Density (`<= 12 KiB`/App), and `VUROSOA2 -> SPIR-V 1.6` Subgroup Draw-Batch Coalescer (Triggered by Zroid `plt#PLT-024`)
   - layer: L3
   - depends_on: [VUR-Z-004, VUR-Z-006, VUR-Z-008, VUR-Z-010]
   - owned_paths: platform/vuro_v15_codegen/src/perceus_drop/escape_elision.rs, platform/hardening/src/subpage_cage/density_opt.rs, platform/vuro_spirv16/src/subgroup_coalesce.rs, platform/vuroui_protocol/src/vurosoa2/batch_coalesce.rs, verify/gates/VUR-Z-011.sh
