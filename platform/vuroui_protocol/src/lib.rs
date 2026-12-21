@@ -24,6 +24,7 @@ pub mod lease_frame;
 pub mod patch;
 pub mod signal;
 pub mod soa_codec;
+pub mod vurosoa2;
 
 pub use lease_frame::{
     LeaseFrameError, SceneLeaseChannel, SceneLeaseSlot, VerifiedSceneFrame, Vls2SceneEnvelope,
