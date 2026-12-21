@@ -11,6 +11,7 @@ pub mod dts_emit;
 pub mod layout;
 pub mod napi_link;
 pub mod vrb2;
+pub mod vrb2_veat;
 pub mod wasm32_emit;
 pub mod wasm_math;
 

@@ -22,6 +22,7 @@ pub mod numerics;
 pub mod quota;
 pub mod seeded_hash;
 pub mod stack_guard;
+pub mod subpage_cage;
 pub mod tagged_handle;
 
 pub use buffer_lease::{
