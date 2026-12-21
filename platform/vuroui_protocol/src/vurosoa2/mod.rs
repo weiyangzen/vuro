@@ -2,6 +2,7 @@
 //! 16-Column 64B-Aligned `VUROSOA2` & `VUROPAT2` `Signal<T>` Delta Codec (`VUR-Z-010`).
 
 pub mod codec;
+pub mod batch_coalesce;
 pub mod patch2;
 
 pub use codec::{
@@ -13,6 +14,7 @@ pub use codec::{
     VUROSOA2_CACHE_LINE, VUROSOA2_COLUMN_COUNT, VUROSOA2_HEADER_BYTES, VUROSOA2_MAGIC,
     VUROSOA2_ROOT_PARENT, VUROSOA2_VERSION,
 };
+pub use batch_coalesce::{coalesce_vurosoa2_draw_batches, BatchPipelineKey, CoalescedDrawBatch, DrawCoalesceStats};
 pub use patch2::{
     decode_and_apply_vuropat2, encode_vuropat2, SignalDirtyTracker2, VuroPat2Delta, VuroPat2Error,
     VuroPat2Record, VUROPAT2_HEADER_BYTES, VUROPAT2_MAGIC, VUROPAT2_VERSION,

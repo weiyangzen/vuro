@@ -10,6 +10,7 @@
 pub mod graphics;
 pub mod hir_lower;
 pub mod spv;
+pub mod subgroup_coalesce;
 pub mod verify;
 
 pub use graphics::{
@@ -24,6 +25,7 @@ pub use spv::{
     BuiltIn, Capability, Decoration, ExecutionMode, ExecutionModel, FunctionBuilder, GlslStd450,
     GroupOperation, Op, Scope, SpvModuleBuilder, StorageClass, SPIRV_MAGIC, SPIRV_VERSION_1_6,
 };
+pub use subgroup_coalesce::emit_vurosoa2_subgroup_batch_coalesce_compute;
 pub use verify::{run_spirv_val, validate_spirv16_binary, SpirvHeaderSummary};
 
 use vuro_v15_unified::compile_source;

@@ -3,6 +3,7 @@
 //! Generation-Tag Temporal Isolation, MTE 4-Bit Spatial Coloring & PAC Authentication (`VUR-Z-006`).
 
 pub mod buddy;
+pub mod density_opt;
 
 use std::fmt;
 use std::ptr;
@@ -11,6 +12,7 @@ use crate::cage::{CageError, CageRegion, VirtualCage};
 use buddy::{CoalescingSubpagePool, MAX_MARGINAL_CAGE_BYTES, SUBPAGE_ALIGN};
 
 pub use buddy::{CoalescingSubpagePool as SubpagePool, FreeSpan};
+pub use density_opt::{select_size_class, AppCageRequest, BucketDensityReport, SubpageBucketOptimizer, SIZE_CLASS_BUCKETS};
 
 pub const RETIRED_GENERATION: u32 = u32::MAX;
 
