@@ -134,7 +134,7 @@ budget_enforcement: empirical
   - est_loc: 2100
   - estimate_basis: Perceus escape/dead-column elision + async frame packer (~600 LOC) + VirtualCage CoW sub-page bucket density optimizer (~450 LOC) + SPIR-V 1.6 GroupNonUniform ExclusiveScan/Reduce batch coalescer + VUROSOA2 painter-order coalescer (~700 LOC) + VUR-Z-011 gate (~350 LOC)
 
-- [ ] [VUR-Z-012] Eliminate Silent `_ => "0i64"` Catch-All & Stubbed `__poll_*` in `vuro_raisin_bridge`: Real UTF-8 `StrLit` (`__VURO_STR_N` `Slice<u8>`), `Buffer`/`MutSlice` Writes, Multi-File `import` DAG Linking & Real Stackless `async` State-Machine Lowering (Triggered by Zroid `plt#PLT-011`)
+- [x] [VUR-Z-012] Eliminate Silent `_ => "0i64"` Catch-All & Stubbed `__poll_*` in `vuro_raisin_bridge`: Real UTF-8 `StrLit` (`__VURO_STR_N` `Slice<u8>`), `Buffer`/`MutSlice` Writes, Multi-File `import` DAG Linking & Real Stackless `async` State-Machine Lowering (Triggered by Zroid `plt#PLT-011`)
   - layer: L4
   - depends_on: [VUR-Z-001, VUR-Z-002, VUR-Z-003, VUR-Z-005, VUR-Z-011]
   - owned_paths: platform/vuro_raisin_bridge/src/rsn_emit.rs, platform/vuro_raisin_bridge/src/mod_linker.rs, verify/gates/VUR-Z-012.sh
@@ -144,7 +144,7 @@ budget_enforcement: empirical
   - est_loc: 2650
   - estimate_basis: closes Zroid Rev3.3 grill smoking gun #2 (rsn_emit.rs:535 _ => "0i64" & :625 __poll_ stub): exhaustive HirExprKind matching, real UTF-8 string pool/concat/cmp/itoa lowering, MutSlice/Buffer mutation, multi-file import DAG linker, and real resumable async state-machine codegen
 
-- [ ] [VUR-Z-013] Wire `extern "zbus" fn` Hostcall ABI, Persistent App Arena, Mobile App Event Lifecycle (`app_init`/`app_on_touch`/`app_on_key`/`app_on_ime_commit`/`app_render`), and Direct `--emit-elf --lang-note VURO_V16_BRIDGE` Driver Calling Wired `raisin` (Triggered by Zroid `plt#PLT-011`)
+- [x] [VUR-Z-013] Wire `extern "zbus" fn` Hostcall ABI, Persistent App Arena, Mobile App Event Lifecycle (`app_init`/`app_on_touch`/`app_on_key`/`app_on_ime_commit`/`app_render`), and Direct `--emit-elf --lang-note VURO_V16_BRIDGE` Driver Calling Wired `raisin` (Triggered by Zroid `plt#PLT-011`)
   - layer: L5
   - depends_on: [VUR-Z-012]
   - owned_paths: platform/vuro_raisin_bridge/src/hostcall_emit.rs, platform/vuro_raisin_bridge/src/elf_driver.rs, platform/vuro_raisin_bridge/src/main.rs, verify/gates/VUR-Z-013.sh
@@ -154,7 +154,7 @@ budget_enforcement: empirical
   - est_loc: 2500
   - estimate_basis: eliminates 128KiB per-call arena leak (rsn_emit.rs:672), lowers extern "zbus" fn hostcalls to real Linux socket/shm/syscall IPC, emits real VURO_V16_BRIDGE ELF binaries via wired raisin CLI, and proves live roundtrip execution on Linux x86-64
 
-- [ ] [VUR-Z-014] Author Pure-`.vuro` `vuro_zui_std` Columnar UI Library (`16`-Column `VUROSOA2` Scene Buffer Builder, Flex/Grid Layout Solver, Touch Hit-Tester, Stateful Widgets & Glyph Metrics Compiled End-to-End Through `vuro-raisin-bridge -> raisin`) (Triggered by Zroid `plt#PLT-020`)
+- [x] [VUR-Z-014] Author Pure-`.vuro` `vuro_zui_std` Columnar UI Library (`16`-Column `VUROSOA2` Scene Buffer Builder, Flex/Grid Layout Solver, Touch Hit-Tester, Stateful Widgets & Glyph Metrics Compiled End-to-End Through `vuro-raisin-bridge -> raisin`) (Triggered by Zroid `plt#PLT-020`)
   - layer: L5
   - depends_on: [VUR-Z-010, VUR-Z-013]
   - owned_paths: platform/vuro_zui_std/, verify/gates/VUR-Z-014.sh
@@ -164,7 +164,7 @@ budget_enforcement: empirical
   - est_loc: 2700
   - estimate_basis: genuine reusable .vuro standard UI library shared by Zroid zshell, zime, and all 8 built-in .vuro mobile apps: 16-col VUROSOA2 binary emitter, layout solver, touch hit-testing, toggle/button/keypad/list/textfield state widgets, and end-to-end ELF execution gate
 
-- [ ] [VUR-Z-015] Wire `vrb2_veat` (`112B` Header + `148B` Signed Ed25519 `VEAT` + `32`-Bit `ZCap`), `subpage_cage`, and `wasm32_simd128` Into Live `vuro-build-zpk` CLI & Zero-Orphan Vuro Compiler Audit Gate (Triggered by Zroid `plt#PLT-012`)
+- [x] [VUR-Z-015] Wire `vrb2_veat` (`112B` Header + `148B` Signed Ed25519 `VEAT` + `32`-Bit `ZCap`), `subpage_cage`, and `wasm32_simd128` Into Live `vuro-build-zpk` CLI & Zero-Orphan Vuro Compiler Audit Gate (Triggered by Zroid `plt#PLT-012`)
   - layer: L5
   - depends_on: [VUR-Z-006, VUR-Z-007, VUR-Z-009, VUR-Z-013]
   - owned_paths: platform/vuro_v15_codegen/src/zpk_cli.rs, platform/vuro_v15_codegen/src/lib.rs, platform/hardening/src/lib.rs, verify/gates/VUR-Z-015.sh
