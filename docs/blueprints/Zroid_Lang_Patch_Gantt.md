@@ -1,9 +1,9 @@
 # Zroid_Lang_Patch — Read-Only Gantt Projection
 
-> **READ-ONLY PROJECTION** generated from `docs/blueprints/Zroid_Lang_Patch_Blueprint.md` (`blueprint_id: vuro_zroid_patch`, `sha256: 88ed2b5a66fff59d`).
+> **READ-ONLY PROJECTION** generated from `docs/blueprints/Zroid_Lang_Patch_Blueprint.md` (`blueprint_id: vuro_zroid_patch`, `sha256: f171f1ba830b16cf`).
 > Do not edit manually or parse back as authority (b3ehive Law 1).
 
-- Items: **10** | Accepted `[x]`: **3** | Submitted `[_]`: **0** | Open `[ ]`: **7** | Total Est LOC: **26,800**
+- Items: **10** | Accepted `[x]`: **4** | Submitted `[_]`: **0** | Open `[ ]`: **6** | Total Est LOC: **26,800**
 
 | Layer | Mark | ID | Title | Est / Budget | Depends On | Oracle |
 |:---:|:---:|:---:|---|:---:|---|---|
@@ -16,7 +16,7 @@
 | `L2` | `[ ]` | `VUR-Z-007` | Reconciled Multi-ISA `VRB2` (`112B` Header + `148B` 32-Cap `VEAT`) Binary Packer & Pooled `zbus` Hostcall ABI (Closes Zroid Blocker `V7`, triggered by `plt#PLT-012`) | `2,200 / loc<3000` | `[VUR-Z-006]` | `verify/gates/VUR-Z-007.sh` |
 | `L2` | `[x]` | `VUR-Z-008` | Direct Vulkan **SPIR-V 1.6** Binary Shader Emitter (`Vertex`, `Fragment`, `GLCompute` + Subgroups) (Closes Zroid Blocker `V8`, triggered by `plt#PLT-013`) | `3,700 / loc<4500` | `[VUR-Z-002]` | `verify/gates/VUR-Z-008.sh` |
 | `L2` | `[ ]` | `VUR-Z-009` | Wasm32 `SIMD128` Backend & Freelist Linear-Memory Engine for Tier-S2 `wasmtime` AOT Sandboxes (Closes Zroid Blocker `V9`, triggered by `plt#PLT-010`) | `2,400 / loc<3200` | `[VUR-Z-004]` | `verify/gates/VUR-Z-009.sh` |
-| `L2` | `[ ]` | `VUR-Z-010` | 16-Column 64B-Aligned `VUROSOA2` & `VUROPAT2` `Signal<T>` Delta Codec Primitives (Closes Zroid Blocker `V10`, triggered by `plt#PLT-020`) | `2,200 / loc<3000` | `[VUR-Z-002, VUR-Z-008]` | `verify/gates/VUR-Z-010.sh` |
+| `L2` | `[x]` | `VUR-Z-010` | 16-Column 64B-Aligned `VUROSOA2` & `VUROPAT2` `Signal<T>` Delta Codec Primitives (Closes Zroid Blocker `V10`, triggered by `plt#PLT-020`) | `2,200 / loc<3000` | `[VUR-Z-002, VUR-Z-008]` | `verify/gates/VUR-Z-010.sh` |
 
 ```mermaid
 flowchart LR
@@ -29,7 +29,7 @@ flowchart LR
     VUR_Z_007["VUR-Z-007 [ ]"]
     VUR_Z_008["VUR-Z-008 [x]"]
     VUR_Z_009["VUR-Z-009 [ ]"]
-    VUR_Z_010["VUR-Z-010 [ ]"]
+    VUR_Z_010["VUR-Z-010 [x]"]
     VUR_Z_001 --> VUR_Z_002
     VUR_Z_002 --> VUR_Z_003
     VUR_Z_002 --> VUR_Z_004

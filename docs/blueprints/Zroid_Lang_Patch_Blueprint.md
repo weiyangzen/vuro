@@ -110,7 +110,7 @@ budget_enforcement: empirical
   - est_loc: 2400
   - estimate_basis: upgrades platform/vuro_v15_codegen/src/wasm32_emit.rs:20-88 with SIMD128 instruction lowering and bounded freelist allocator for 4..256 MiB Tier-S2 cages
 
-- [ ] [VUR-Z-010] 16-Column 64B-Aligned `VUROSOA2` & `VUROPAT2` `Signal<T>` Delta Codec Primitives (Closes Zroid Blocker `V10`, triggered by `plt#PLT-020`)
+- [x] [VUR-Z-010] 16-Column 64B-Aligned `VUROSOA2` & `VUROPAT2` `Signal<T>` Delta Codec Primitives (Closes Zroid Blocker `V10`, triggered by `plt#PLT-020`)
   - layer: L2
   - depends_on: [VUR-Z-002, VUR-Z-008]
   - owned_paths: platform/vuroui_protocol/src/vurosoa2/, verify/gates/VUR-Z-010.sh
