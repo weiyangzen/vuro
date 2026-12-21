@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_raisin_bridge"
+version = "1.6.0"
+edition = "2021"
+description = "Ring-0 zero-LLVM VuroHIR -> RaisinMIR direct multi-arch (x86-64, AArch64, RV64) Tier-S1 native lowering bridge (VUR-Z-005)"
+license-file = "../../LICENSE"
+
+[lib]
+name = "vuro_raisin_bridge"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-raisin-bridge"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
