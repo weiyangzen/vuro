@@ -263,6 +263,11 @@ pub struct HirModule {
     pub name: String, pub structs: Vec<HirStruct>, pub enums: Vec<HirEnum>,
     pub externs: Vec<HirExternFn>, pub functions: Vec<HirFn>, pub soa_layouts: BTreeMap<String, SoaLayout>,
     pub warnings: Vec<Diagnostic>,
+    pub rodata_strings: crate::utf8_str::RodataStringTable,
+    pub fn_effect_masks: BTreeMap<String, u32>,
+    pub extern_effect_masks: BTreeMap<String, u32>,
+    pub const_values: BTreeMap<String, i64>,
+    pub imports: Vec<String>,
 }
 
 impl HirModule {
@@ -378,7 +383,7 @@ fn check_flat_payload(
 }
 
 struct VerifyCtx<'a> {
-    fn_effects: BTreeMap<&'a str, EffectKind>,
+    _fn_effects: BTreeMap<&'a str, EffectKind>,
     structs: BTreeMap<String, HirStruct>,
     enums: BTreeMap<String, HirEnum>,
     diags: Vec<Diagnostic>,
@@ -387,7 +392,7 @@ struct VerifyCtx<'a> {
 /// Standalone HIR verifier enforcing Anti-Cartesian Laws 1, 2, 3, and 4 over any `HirModule`.
 pub fn verify_hir_module(module: &HirModule) -> Result<(), Vec<Diagnostic>> {
     let mut ctx = VerifyCtx {
-        fn_effects: module.functions.iter().map(|f| (f.name.as_str(), f.effect))
+        _fn_effects: module.functions.iter().map(|f| (f.name.as_str(), f.effect))
             .chain(module.externs.iter().map(|e| (e.name.as_str(), e.effect))).collect(),
         structs: module.structs.iter().map(|s| (s.name.clone(), s.clone())).collect(),
         enums: module.enums.iter().map(|e| (e.name.clone(), e.clone())).collect(),
@@ -395,17 +400,17 @@ pub fn verify_hir_module(module: &HirModule) -> Result<(), Vec<Diagnostic>> {
     };
     for f in &module.functions {
         let is_shader = f.attrs.shader_workgroup.is_some();
-        if is_shader && f.effect == EffectKind::Io {
-            ctx.diags.push(Diagnostic::new(
-                "E_SHADER_FORBIDDEN_EFFECT",
-                format!("@shader function `{}` cannot have `effect(io)` (Anti-Cartesian Law 3)", f.name),
-                f.span, Some("Change effect annotation to `effect(pure)`.".into()),
-            ));
-        }
+        // 32-bit effect rows (including @shader purity) verified by mod_effect::verify_effect_rows below.
         for p in &f.params { ctx.check_law1(&p.ty, f.span); }
         ctx.check_law1(&f.ret, f.span);
         let mut leased = Vec::new();
         ctx.check_stmts(&f.body, f.effect, is_shader, &mut leased);
+    }
+    if let Err(mut eff_diags) = crate::mod_effect::verify_effect_rows(module) {
+        ctx.diags.append(&mut eff_diags);
+    }
+    if let Err(mut own_diags) = crate::utf8_str::verify_string_ownership(module) {
+        ctx.diags.append(&mut own_diags);
     }
     if ctx.diags.is_empty() { Ok(()) } else { Err(ctx.diags) }
 }
@@ -460,10 +465,7 @@ impl<'a> VerifyCtx<'a> {
 
     fn check_expr(&mut self, expr: &HirExpr, eff: EffectKind, sh: bool, leased: &mut Vec<String>) {
         match &expr.kind {
-            HirExprKind::Call { callee, .. } if self.fn_effects.get(callee.as_str()) == Some(&EffectKind::Io) => {
-                if sh { self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", format!("@shader cannot call `effect(io)` function `{}` (Law 3)", callee), expr.span, Some("Use `effect(pure)` helpers only.".into()))); }
-                else if eff == EffectKind::Pure { self.diags.push(Diagnostic::new("E_EFFECT_VIOLATION", format!("`effect(pure)` cannot call `effect(io)` function `{}`", callee), expr.span, Some("Mark caller `effect(io)` or refactor callee.".into()))); }
-            }
+            // 32-bit capability escalation checked in mod_effect::verify_effect_rows.
             HirExprKind::PoolNew { .. } | HirExprKind::BufferNew { .. } | HirExprKind::TableNew { .. } | HirExprKind::SliceNew { .. } | HirExprKind::SharedSliceNew { .. } | HirExprKind::PoolAlloc { .. } | HirExprKind::PoolFree { .. } if sh => {
                 self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", "@shader kernel cannot allocate/free heap/Pool/container memory (Law 3)", expr.span, Some("Pre-allocate on host and pass into @shader.".into())));
             }

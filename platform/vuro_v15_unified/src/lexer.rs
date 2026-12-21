@@ -165,22 +165,27 @@ pub fn lex(src: &str) -> Result<Vec<Token>, Vec<Diagnostic>> {
             continue;
         }
 
-        // String literal
+        // Validated UTF-8 string literal (VUR-Z-001)
         if b == b'"' {
-            adv(&mut i, &mut line, &mut col);
-            let (mut s, mut closed) = (String::new(), false);
-            while i < len {
-                let c = adv(&mut i, &mut line, &mut col);
-                if c == b'"' { closed = true; break; }
-                if c == b'\\' && i < len {
-                    match adv(&mut i, &mut line, &mut col) {
-                        b'n' => s.push('\n'), b'r' => s.push('\r'), b't' => s.push('\t'),
-                        b'\\' => s.push('\\'), b'"' => s.push('"'), o => s.push(o as char),
+            match crate::utf8_str::lex_utf8_string_literal(src, start, sl, sc) {
+                Ok((s, next_i, end_line, end_col)) => {
+                    i = next_i;
+                    line = end_line;
+                    col = end_col;
+                    tokens.push(Token { kind: TokenKind::StrLit(s), span: Span::new(start, i, sl, sc) });
+                }
+                Err(d) => {
+                    diags.push(d);
+                    // Advance past closing quote or EOL to prevent infinite loop.
+                    adv(&mut i, &mut line, &mut col);
+                    while i < len && bytes[i] != b'"' && bytes[i] != b'\n' {
+                        adv(&mut i, &mut line, &mut col);
                     }
-                } else { s.push(c as char); }
+                    if i < len && bytes[i] == b'"' {
+                        adv(&mut i, &mut line, &mut col);
+                    }
+                }
             }
-            if closed { tokens.push(Token { kind: TokenKind::StrLit(s), span: Span::new(start, i, sl, sc) }); }
-            else { diags.push(Diagnostic::new("E_LEX", "unterminated string literal", Span::new(start, i, sl, sc), None)); }
             continue;
         }
 

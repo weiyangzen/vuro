@@ -1,10 +1,70 @@
 // SPDX-License-Identifier: Apache-2.0
-//! Abstract Syntax Tree for the unified Vuro v1.5 frontend.
+//! Abstract Syntax Tree for the unified Vuro v1.6 frontend (with `VUR-Z-001` & `VUR-Z-002`).
 
 use crate::diag::Span;
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct Module { pub name: Vec<String>, pub items: Vec<Item>, pub span: Span }
+pub enum ImportSymbols {
+    All,
+    Named(Vec<String>),
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImportDecl {
+    pub path: Vec<String>,
+    pub symbols: ImportSymbols,
+    pub alias: Option<String>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConstParam {
+    pub name: String,
+    pub ty: TypeExpr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ConstDef {
+    pub name: String,
+    pub ty: TypeExpr,
+    pub value: Expr,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraitMethodSig {
+    pub name: String,
+    pub params: Vec<Param>,
+    pub ret: TypeExpr,
+    pub effect: Option<EffectKind>,
+    pub effect_mask: Option<u32>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct TraitDef {
+    pub name: String,
+    pub type_params: Vec<String>,
+    pub methods: Vec<TraitMethodSig>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct ImplDef {
+    pub trait_name: String,
+    pub target_type: TypeExpr,
+    pub methods: Vec<FnDef>,
+    pub span: Span,
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Module {
+    pub name: Vec<String>,
+    pub imports: Vec<ImportDecl>,
+    pub items: Vec<Item>,
+    pub span: Span,
+}
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VerifyMode { Tv, StaticOnly }
@@ -33,7 +93,15 @@ impl TypeExpr {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub enum Item { Struct(StructDef), Enum(EnumDef), Fn(FnDef), ExternFn(ExternFnDef) }
+pub enum Item {
+    Struct(StructDef),
+    Enum(EnumDef),
+    Fn(FnDef),
+    ExternFn(ExternFnDef),
+    Const(ConstDef),
+    Trait(TraitDef),
+    Impl(ImplDef),
+}
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct StructDef { pub name: String, pub type_params: Vec<String>, pub fields: Vec<FieldDef>, pub span: Span }
@@ -55,9 +123,12 @@ pub struct FnDef {
     pub attrs: Vec<Attr>,
     pub name: String,
     pub type_params: Vec<String>,
+    pub const_params: Vec<ConstParam>,
+    pub trait_bounds: Vec<(String, String)>,
     pub params: Vec<Param>,
     pub ret: TypeExpr,
     pub effect: Option<EffectKind>,
+    pub effect_mask: Option<u32>,
     pub preconditions: Vec<Expr>,
     pub body: Vec<Stmt>,
     pub span: Span,
@@ -70,6 +141,7 @@ pub struct ExternFnDef {
     pub params: Vec<Param>,
     pub ret: TypeExpr,
     pub effect: Option<EffectKind>,
+    pub effect_mask: Option<u32>,
     pub span: Span,
 }
 
@@ -129,6 +201,7 @@ pub enum ExprKind {
     IntLit { value: u128, suffix: Option<String> },
     FloatLit { value: f64, suffix: Option<String> },
     BoolLit(bool),
+    StrLit(String),
     Ident(String),
     Unary { op: UnaryOp, expr: Box<Expr> },
     Binary { op: BinOp, lhs: Box<Expr>, rhs: Box<Expr> },
