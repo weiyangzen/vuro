@@ -3,7 +3,7 @@
 //! recursive flat-struct Auto-SoA lowering, exhaustive match checker,
 //! non-escaping closure lambda-lifting, and Anti-Cartesian Law enforcement.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use crate::ast::*;
 use crate::diag::{Diagnostic, Span};
 use crate::hir::*;
@@ -182,6 +182,7 @@ struct TypeChecker<'a> {
     fn_effect_masks: BTreeMap<String, u32>,
     extern_effect_masks: BTreeMap<String, u32>,
     const_values: BTreeMap<String, i64>,
+    async_fns: BTreeSet<String>,
 }
 
 impl<'a> TypeChecker<'a> {
@@ -207,6 +208,7 @@ impl<'a> TypeChecker<'a> {
             fn_effect_masks: BTreeMap::new(),
             extern_effect_masks: BTreeMap::new(),
             const_values: BTreeMap::new(),
+            async_fns: BTreeSet::new(),
         }
     }
 
@@ -286,6 +288,7 @@ impl<'a> TypeChecker<'a> {
             extern_effect_masks: self.extern_effect_masks,
             const_values: self.const_values,
             imports: self.ast_mod.imports.iter().map(|i| i.path.join("::")).collect(),
+            async_fns: self.async_fns,
         }
     }
 
@@ -504,6 +507,7 @@ impl<'a> TypeChecker<'a> {
         let mut infer = InferCtx::new();
         let mut env = FnCheckEnv {
             scopes, ret_ty: ret_ty.clone(), effect, is_shader: attrs.shader_workgroup.is_some(),
+            is_async: def.is_async, await_slot_counter: 0,
             subst, closure_bindings: closure_bindings.clone(), leased: Vec::new(),
         };
         let bool_ity = InferTy::Concrete(HirType::Prim(PrimType::Bool));
@@ -523,13 +527,81 @@ impl<'a> TypeChecker<'a> {
             Some(m) => m,
             None => crate::mod_effect::ZCapRow::from_effect_kind(effect).bits(),
         };
+        if def.is_async {
+            self.async_fns.insert(mangled.clone());
+        }
         self.fn_effect_masks.insert(mangled.clone(), eff_mask);
         self.hir_fns.push(HirFn { name: mangled.clone(), params: hir_params, ret: ret_ty, effect, attrs, preconditions, body, span: def.span });
         Some(mangled)
     }
 
     fn check_stmts(&mut self, stmts: &[Stmt], env: &mut FnCheckEnv, infer: &mut InferCtx) -> Vec<HirStmt> {
-        stmts.iter().filter_map(|s| self.check_stmt(s, env, infer)).collect()
+        let mut out = Vec::with_capacity(stmts.len());
+        for s in stmts {
+            match s {
+                Stmt::Let { name, is_mut, ty, value: Expr { kind: ExprKind::Await(inner), span: aspan }, span } => {
+                    if !env.is_async {
+                        self.err("E_AWAIT_OUTSIDE_ASYNC", "`await` can only be used inside an `async fn`", *aspan, Some("Declare the enclosing function as `async fn`.".into()));
+                        continue;
+                    }
+                    let Some((h_inner, inner_ity)) = self.check_expr(inner, None, env, infer) else { continue };
+                    let expected = ty.as_ref().and_then(|t| self.resolve_type(t, &env.subst)).map(InferTy::Concrete);
+                    let final_ity = expected.unwrap_or(inner_ity);
+                    let concrete_ty = infer.finalize_ty(&final_ity);
+                    let slot = env.await_slot_counter;
+                    env.await_slot_counter += 1;
+                    out.push(HirStmt::AwaitSlot { expr: Some(h_inner), span: *aspan });
+                    let take = HirExpr::new(
+                        HirExprKind::Call {
+                            callee: "__vuro_async_take_ready".into(),
+                            args: vec![HirExpr::new(HirExprKind::UIntLit(slot as u64), HirType::Prim(PrimType::U32), *aspan)],
+                            is_extern: false,
+                        },
+                        concrete_ty.clone(),
+                        *aspan,
+                    );
+                    env.insert(name.clone(), LocalBinding { ty: final_ity, is_mut: *is_mut });
+                    out.push(HirStmt::Let { name: name.clone(), is_mut: *is_mut, ty: concrete_ty, value: take, span: *span });
+                }
+                Stmt::Assign { target: Expr { kind: ExprKind::Ident(name), span: tsp }, op: AssignOp::Assign, value: Expr { kind: ExprKind::Await(inner), span: aspan }, span } => {
+                    if !env.is_async {
+                        self.err("E_AWAIT_OUTSIDE_ASYNC", "`await` can only be used inside an `async fn`", *aspan, Some("Declare the enclosing function as `async fn`.".into()));
+                        continue;
+                    }
+                    self.require_mut_var(name, *tsp, env);
+                    let Some((h_inner, inner_ity)) = self.check_expr(inner, None, env, infer) else { continue };
+                    let target_ty = env.lookup(name).map(|b| infer.finalize_ty(&b.ty)).unwrap_or_else(|| infer.finalize_ty(&inner_ity));
+                    let slot = env.await_slot_counter;
+                    env.await_slot_counter += 1;
+                    out.push(HirStmt::AwaitSlot { expr: Some(h_inner), span: *aspan });
+                    let take = HirExpr::new(
+                        HirExprKind::Call {
+                            callee: "__vuro_async_take_ready".into(),
+                            args: vec![HirExpr::new(HirExprKind::UIntLit(slot as u64), HirType::Prim(PrimType::U32), *aspan)],
+                            is_extern: false,
+                        },
+                        target_ty,
+                        *aspan,
+                    );
+                    out.push(HirStmt::Assign { name: name.clone(), value: take, span: *span });
+                }
+                Stmt::ExprStmt { expr: Expr { kind: ExprKind::Await(inner), span: aspan }, .. } => {
+                    if !env.is_async {
+                        self.err("E_AWAIT_OUTSIDE_ASYNC", "`await` can only be used inside an `async fn`", *aspan, Some("Declare the enclosing function as `async fn`.".into()));
+                        continue;
+                    }
+                    let Some((h_inner, _)) = self.check_expr(inner, None, env, infer) else { continue };
+                    env.await_slot_counter += 1;
+                    out.push(HirStmt::AwaitSlot { expr: Some(h_inner), span: *aspan });
+                }
+                other => {
+                    if let Some(hs) = self.check_stmt(other, env, infer) {
+                        out.push(hs);
+                    }
+                }
+            }
+        }
+        out
     }
 
     fn check_stmt(&mut self, stmt: &Stmt, env: &mut FnCheckEnv, infer: &mut InferCtx) -> Option<HirStmt> {
@@ -860,6 +932,15 @@ impl<'a> TypeChecker<'a> {
             ExprKind::BoolLit(b) => {
                 let ty = HirType::Prim(PrimType::Bool);
                 Some((HirExpr::new(HirExprKind::BoolLit(*b), ty.clone(), expr.span), InferTy::Concrete(ty)))
+            }
+            ExprKind::Await(inner) => {
+                if !env.is_async {
+                    self.err("E_AWAIT_OUTSIDE_ASYNC", "`await` can only be used inside an `async fn`", expr.span, Some("Declare the enclosing function as `async fn`.".into()));
+                    return None;
+                }
+                let (h_inner, ity) = self.check_expr(inner, expected, env, infer)?;
+                let concrete = infer.finalize_ty(&ity);
+                Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_await".into(), args: vec![h_inner], is_extern: false }, concrete, expr.span), ity))
             }
             ExprKind::StrLit(s) => {
                 self.ensure_str_struct();
@@ -1466,7 +1547,7 @@ impl<'a> TypeChecker<'a> {
         let mut cl_infer = InferCtx::new();
         let mut cl_env = FnCheckEnv {
             scopes: cl_scopes, ret_ty: exp_ret.clone().unwrap_or(HirType::Prim(PrimType::Void)),
-            effect: env.effect, is_shader: env.is_shader, subst: env.subst.clone(),
+            effect: env.effect, is_shader: env.is_shader, is_async: false, await_slot_counter: 0, subst: env.subst.clone(),
             closure_bindings: HashMap::new(), leased: env.leased.clone(),
         };
         let exp_ity = exp_ret.map(InferTy::Concrete);
@@ -1492,7 +1573,7 @@ impl<'a> TypeChecker<'a> {
 
 struct FnCheckEnv {
     scopes: Vec<HashMap<String, LocalBinding>>, ret_ty: HirType, effect: EffectKind,
-    is_shader: bool, subst: HashMap<String, HirType>,
+    is_shader: bool, is_async: bool, await_slot_counter: u32, subst: HashMap<String, HirType>,
     closure_bindings: HashMap<String, LiftedClosureBinding>, leased: Vec<String>,
 }
 
@@ -1585,6 +1666,7 @@ fn collect_free_vars(expr: &Expr, bound: &HashSet<String>, env: &FnCheckEnv, out
         }
         ExprKind::BlockExpr { stmts, tail } => { let mut nb = bound.clone(); collect_stmt_free_vars(stmts, &mut nb, env, out); if let Some(t) = tail { collect_free_vars(t, &nb, env, out); } }
         ExprKind::Closure { params, body, .. } => { let mut nb = bound.clone(); for (p, _) in params { nb.insert(p.clone()); } collect_free_vars(body, &nb, env, out); }
+        ExprKind::Await(inner) => collect_free_vars(inner, bound, env, out),
         ExprKind::IntLit { .. } | ExprKind::FloatLit { .. } | ExprKind::BoolLit(_) | ExprKind::StrLit(_) => {}
     }
 }
