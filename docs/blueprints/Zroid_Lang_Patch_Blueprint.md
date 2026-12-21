@@ -20,7 +20,7 @@ budget_enforcement: empirical
 
 ## Initial Seeded Blockers (`VUR-Z-001..VUR-Z-010`, Mirroring Zroid `V1..V10`)
 
-- [ ] [VUR-Z-001] Runtime UTF-8 `Str`/`String` Literals, Slices & Safe Formatting Intrinsics (Closes Zroid Blocker `V1`, triggered by `plt#PLT-008`)
+- [x] [VUR-Z-001] Runtime UTF-8 `Str`/`String` Literals, Slices & Safe Formatting Intrinsics (Closes Zroid Blocker `V1`, triggered by `plt#PLT-008`)
   - layer: L1
   - depends_on: []
   - owned_paths: platform/vuro_v15_unified/src/utf8_str/, verify/gates/VUR-Z-001.sh
@@ -30,7 +30,7 @@ budget_enforcement: empirical
   - est_loc: 2100
   - estimate_basis: adds validated UTF-8 Str/String literal & slice lowering anchored to platform/vuro_v15_unified/src/ast.rs:128 + zero-GC ownership rules
 
-- [ ] [VUR-Z-002] DAG Multi-Module `import`/`.vpkg` Package Loader, `trait`/`const` Generics & 32-Bit Mobile `effect(...)` Row Checker (Closes Zroid Blocker `V2`, triggered by `plt#PLT-008`)
+- [x] [VUR-Z-002] DAG Multi-Module `import`/`.vpkg` Package Loader, `trait`/`const` Generics & 32-Bit Mobile `effect(...)` Row Checker (Closes Zroid Blocker `V2`, triggered by `plt#PLT-008`)
   - layer: L1
   - depends_on: [VUR-Z-001]
   - owned_paths: platform/vuro_v15_unified/src/mod_effect/, verify/gates/VUR-Z-002.sh
@@ -90,7 +90,7 @@ budget_enforcement: empirical
   - est_loc: 2200
   - estimate_basis: reconciles platform/vuro_v15_codegen/src/vrb2.rs header/VEAT binary layout across S1 native and S2 Wasmtime AOT packages
 
-- [ ] [VUR-Z-008] Direct Vulkan **SPIR-V 1.6** Binary Shader Emitter (`Vertex`, `Fragment`, `GLCompute` + Subgroups) (Closes Zroid Blocker `V8`, triggered by `plt#PLT-013`)
+- [x] [VUR-Z-008] Direct Vulkan **SPIR-V 1.6** Binary Shader Emitter (`Vertex`, `Fragment`, `GLCompute` + Subgroups) (Closes Zroid Blocker `V8`, triggered by `plt#PLT-013`)
   - layer: L2
   - depends_on: [VUR-Z-002]
   - owned_paths: platform/vuro_spirv16/, verify/gates/VUR-Z-008.sh
