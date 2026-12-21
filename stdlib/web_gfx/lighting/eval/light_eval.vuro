@@ -1,0 +1,34 @@
+// SPDX-License-Identifier: Apache-2.0
+module lighting::eval;
+
+struct Vec4 {
+    x:f32, y:f32, z:f32, w:f32
+}
+
+// Compiled numerical lighting primitives:
+//   x = inverse-square windowed range attenuation
+//   y = smooth spot cone falloff
+//   z = Schlick Fresnel factor (1 - VoH)^5
+//   w = combined local light attenuation (range * spot)
+fn light_eval(
+    d2:f32,
+    invRange2:f32,
+    cosTheta:f32,
+    cosOuter:f32,
+    cosInner:f32,
+    radius2:f32,
+    voh:f32
+) -> Vec4 {
+    let q = d2 * invRange2;
+    let w = max(0.0, 1.0 - q * q);
+    let atten = (w * w) / max(d2 + radius2, 0.01);
+
+    let t = clamp((cosTheta - cosOuter) / max(cosInner - cosOuter, 0.00001), 0.0, 1.0);
+    let spot = t * t * (3.0 - 2.0 * t);
+
+    let x = 1.0 - clamp(voh, 0.0, 1.0);
+    let x2 = x * x;
+    let fresnel = x2 * x2 * x;
+
+    return Vec4 { x: atten, y: spot, z: fresnel, w: atten * spot };
+}

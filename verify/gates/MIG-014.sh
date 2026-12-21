@@ -87,10 +87,11 @@ PY
 
 # 2. Full `cargo metadata` SPDX license audit: 0 GPL / AGPL / LGPL / Proprietary + real MIT oxc_parser
 cargo metadata --manifest-path "$CRATE_DIR/Cargo.toml" --format-version 1 > "$TMP_DIR/metadata.json"
-"$PY3" - "$TMP_DIR/metadata.json" <<'PY'
-import json, sys
+"$PY3" - "$TMP_DIR/metadata.json" "$REPO_ROOT/LICENSE" <<'PY'
+import json, pathlib, sys
 
 meta = json.load(open(sys.argv[1], encoding="utf-8"))
+root_lic = pathlib.Path(sys.argv[2]).resolve()
 pkgs = meta["packages"]
 by_name = {p["name"]: p for p in pkgs}
 for oxc_pkg in ("oxc_parser", "oxc_allocator", "oxc_span", "oxc_ast"):
@@ -100,6 +101,11 @@ for oxc_pkg in ("oxc_parser", "oxc_allocator", "oxc_span", "oxc_ast"):
 bad = []
 for p in pkgs:
     lic = (p.get("license") or "").strip()
+    lf = (p.get("license_file") or "").strip()
+    if not lic and lf:
+        resolved = (pathlib.Path(p["manifest_path"]).parent / lf).resolve()
+        if resolved == root_lic and "Apache License" in root_lic.read_text(encoding="utf-8"):
+            lic = "LicenseRef-Apache-2.0-No-Claude"
     up = lic.upper()
     if not lic or any(k in up for k in ("GPL", "AGPL", "LGPL", "PROPRIETARY", "MPL")):
         bad.append((p["name"], p["version"], lic))

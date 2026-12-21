@@ -1,0 +1,3 @@
+{
+  "stages": [{"entry": "geom_pack", "stage": "wasm-kernel"}]
+}

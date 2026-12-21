@@ -1,0 +1,7 @@
+{
+  "version": "vuro.alpha_cutout.v1",
+  "project.shade.vert.glsl": "59fd7ca6441a1a98123af73f88a7b0ec7cf6fa63ceca2cc74ac1ca533ed7a632",
+  "project.shade.frag.glsl": "9943b0d3586af9e471475e99d6579e79a9ffc5f38f3d676d62f56c6915086382",
+  "project.shade.bindings.json": "70c11c4216e39496f7ae3e44710df5b770d4333d5fa4a915e872d79070ee60a1",
+  "cutout.frag.glsl": "156703b56b82c229376880b43c71d4b57d84242abdca70775474e4555da0be22"
+}

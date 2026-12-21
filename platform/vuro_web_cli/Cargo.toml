@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_web_cli"
+version = "1.6.0"
+edition = "2021"
+license-file = "../../LICENSE"
+
+[[bin]]
+name = "vuro-web"
+path = "src/main.rs"
+
+[dependencies]
+vuro_web_ir = { path = "../vuro_web_ir" }
+vuro_wasm_simd_opt = { path = "../vuro_wasm_simd_opt" }
+glsl300_backend = { path = "../glsl300_backend" }
+vuro_webgl2_rt = { path = "../vuro_webgl2_rt" }
+vuro_v15_codegen = { path = "../vuro_v15_codegen" }

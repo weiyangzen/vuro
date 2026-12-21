@@ -142,9 +142,62 @@ pub fn compile_wgsl_source(src: &str) -> Result<WgslArtifact, String> {
     })
 }
 
-/// Compile Vuro v1.5 source into Tier C2 ISO C11.
+/// Compile Vuro v1.6 source into Tier C2 ISO C11.
 pub fn compile_c11_source(src: &str) -> Result<C11CompileOutput, String> {
     compile_to_c11(src)
+}
+
+/// Compile Vuro v1.6 row-map / `@shader` kernel to Wasm32 SIMD128 or Scalar (auto-infers `wasm-kernel` when interface omitted).
+#[cfg(feature = "webgl2-simd")]
+pub fn compile_simd_wasm(
+    src: &str,
+    interface_json: Option<&str>,
+    entry_fn: Option<&str>,
+    simd: bool,
+) -> Result<(Vec<u8>, usize), String> {
+    let kernels = vuro_web_ir::compile_auto(src, interface_json, entry_fn)?;
+    let k = kernels
+        .iter()
+        .find(|k| k.stage().is_map())
+        .ok_or_else(|| "no `wasm-kernel` or `tf-map` stage found in module/interface".to_string())?;
+    let target = if simd { vuro_wasm_simd_opt::Target::Simd128 } else { vuro_wasm_simd_opt::Target::Scalar };
+    let art = vuro_wasm_simd_opt::emit(k, target)?;
+    Ok((art.wasm, 1))
+}
+
+/// Compile Vuro v1.6 graphics stage(s) to validated GLSL ES 3.00 (`#version 300 es`).
+#[cfg(feature = "webgl2-simd")]
+pub fn compile_glsl300_source(src: &str, interface_json: &str) -> Result<Vec<(String, String, String)>, String> {
+    let kernels = vuro_web_ir::compile(src, interface_json)?;
+    let mut out = Vec::new();
+    let vert = kernels.iter().find(|k| k.stage() == vuro_web_ir::Stage::Vertex);
+    let frag = kernels.iter().find(|k| k.stage() == vuro_web_ir::Stage::Fragment);
+    if let (Some(v), Some(f)) = (vert, frag) {
+        let prog = glsl300_backend::emit_graphics(v, f)?;
+        out.push((v.entry().to_string(), "vertex".into(), prog.vertex));
+        out.push((f.entry().to_string(), "fragment".into(), prog.fragment));
+    }
+    for k in &kernels {
+        match k.stage() {
+            vuro_web_ir::Stage::TfMap => {
+                let prog = glsl300_backend::emit_tf(k)?;
+                out.push((k.entry().to_string(), "tf-map".into(), prog.vertex));
+            }
+            vuro_web_ir::Stage::Vertex if frag.is_none() => {
+                let (gl, _) = glsl300_backend::emit_stage(k)?;
+                out.push((k.entry().to_string(), "vertex".into(), gl));
+            }
+            vuro_web_ir::Stage::Fragment if vert.is_none() => {
+                let (gl, _) = glsl300_backend::emit_stage(k)?;
+                out.push((k.entry().to_string(), "fragment".into(), gl));
+            }
+            _ => {}
+        }
+    }
+    if out.is_empty() {
+        return Err("no GLSL ES 3.00 stages (`tf-map`/`vertex`/`fragment`) found in interface".into());
+    }
+    Ok(out)
 }
 
 /// Structured result of evaluating a zero-argument Vuro v1.5 entry function via `RefEval`.

@@ -1,0 +1,7 @@
+{
+  "stages": [
+    {"stage":"vertex","entry":"project","instances":["a","b","c"],
+     "uniforms":["clipX","clipY","clipZ","clipW","eye","grid","tileWidth","tileHeight","gutter"]},
+    {"stage":"fragment","entry":"shade","samplers":["image"]}
+  ]
+}

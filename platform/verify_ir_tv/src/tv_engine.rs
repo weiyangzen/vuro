@@ -406,6 +406,9 @@ fn scan_expr_eligibility(e: &HirExpr, self_name: &str, module: &HirModule, io_fn
                 return Err(format!("non-verifiable recursive function `{callee}`"));
             }
         }
+        HirExprKind::Intrinsic { op, .. } => {
+            return Err(format!("non-verifiable intrinsic `{}` fragment", op.name()));
+        }
         HirExprKind::BlockExpr { stmts, .. } => scan_stmts_eligibility(stmts, self_name, module, io_fns)?,
         HirExprKind::MatchExpr { arms, .. } => {
             for a in arms { scan_stmts_eligibility(&a.body, self_name, module, io_fns)?; }

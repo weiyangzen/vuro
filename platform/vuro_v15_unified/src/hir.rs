@@ -112,6 +112,39 @@ pub struct HirFn {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ReduceOp { Sum, Max }
 
+/// Built-in pure mathematical intrinsics (0 host imports; user `fn` always shadows).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum MathOp { Sqrt, Abs, Min, Max, Floor, Ceil, Clamp, Sin, Cos, Atan2, Exp, Fract, Mix, Smoothstep, FastSin, FastCos, PackRgba8 }
+
+impl MathOp {
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "sqrt" => Self::Sqrt, "abs" => Self::Abs, "min" => Self::Min, "max" => Self::Max,
+            "floor" => Self::Floor, "ceil" => Self::Ceil, "clamp" => Self::Clamp, "sin" => Self::Sin,
+            "cos" => Self::Cos, "atan2" => Self::Atan2, "exp" => Self::Exp, "fract" => Self::Fract,
+            "mix" => Self::Mix, "smoothstep" => Self::Smoothstep, "fast_sin" => Self::FastSin,
+            "fast_cos" => Self::FastCos, "pack_rgba8" => Self::PackRgba8, _ => return None,
+        })
+    }
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::Sqrt => "sqrt", Self::Abs => "abs", Self::Min => "min", Self::Max => "max",
+            Self::Floor => "floor", Self::Ceil => "ceil", Self::Clamp => "clamp", Self::Sin => "sin",
+            Self::Cos => "cos", Self::Atan2 => "atan2", Self::Exp => "exp", Self::Fract => "fract",
+            Self::Mix => "mix", Self::Smoothstep => "smoothstep", Self::FastSin => "fast_sin",
+            Self::FastCos => "fast_cos", Self::PackRgba8 => "pack_rgba8",
+        }
+    }
+    pub const fn arity(self) -> usize {
+        match self {
+            Self::Min | Self::Max | Self::Atan2 => 2,
+            Self::Clamp | Self::Mix | Self::Smoothstep => 3,
+            Self::PackRgba8 => 4, _ => 1,
+        }
+    }
+    pub const fn supports_int(self) -> bool { matches!(self, Self::Abs | Self::Min | Self::Max | Self::Clamp) }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum HirPattern {
     Wildcard, Binding(String), IntLit(i64), BoolLit(bool),
@@ -161,7 +194,7 @@ macro_rules! walk_hir_children {
             | HirExprKind::SliceGet { slice: a, index: b } | HirExprKind::BufferGet { buffer: a, index: b }
             | HirExprKind::SharedAtomicAdd { index: a, value: b, .. }
             | HirExprKind::SharedAtomicStore { index: a, value: b, .. } => { $f(a); $f(b); }
-            HirExprKind::Call { args, .. } | HirExprKind::EnumInit { payload: args, .. } => { for a in args { $f(a); } }
+            HirExprKind::Call { args, .. } | HirExprKind::Intrinsic { args, .. } | HirExprKind::EnumInit { payload: args, .. } => { for a in args { $f(a); } }
             HirExprKind::StructInit { fields, .. } => { for (_, v) in fields { $f(v); } }
             HirExprKind::HigherOrderMap { source, captures, .. } | HirExprKind::HigherOrderFilter { source, captures, .. } => {
                 $f(source); for c in captures { $f(c); }
@@ -188,6 +221,7 @@ pub enum HirExprKind {
     Binary { op: BinOp, lhs: Box<HirExpr>, rhs: Box<HirExpr> },
     Cast { expr: Box<HirExpr>, to: PrimType },
     Call { callee: String, args: Vec<HirExpr>, is_extern: bool },
+    Intrinsic { op: MathOp, args: Vec<HirExpr> },
     StructInit { struct_name: String, fields: Vec<(String, HirExpr)> },
     FieldGet { base: Box<HirExpr>, field: String },
     EnumInit { enum_name: String, variant: String, tag: u32, payload: Vec<HirExpr> },
@@ -228,6 +262,7 @@ pub enum HirExprKind {
 pub struct HirModule {
     pub name: String, pub structs: Vec<HirStruct>, pub enums: Vec<HirEnum>,
     pub externs: Vec<HirExternFn>, pub functions: Vec<HirFn>, pub soa_layouts: BTreeMap<String, SoaLayout>,
+    pub warnings: Vec<Diagnostic>,
 }
 
 impl HirModule {
@@ -408,48 +443,15 @@ impl<'a> VerifyCtx<'a> {
                     }
                     self.check_expr(index, eff, sh, leased); self.check_expr(value, eff, sh, leased);
                 }
-                HirStmt::TableColSet { index, value, .. } | HirStmt::TableRowSet { index, value, .. } => {
-                    self.check_expr(index, eff, sh, leased); self.check_expr(value, eff, sh, leased);
-                }
-                HirStmt::If { cond, then_body, else_body, .. } => {
-                    self.check_expr(cond, eff, sh, leased);
-                    self.check_stmts(then_body, eff, sh, leased); self.check_stmts(else_body, eff, sh, leased);
-                }
-                HirStmt::ForRange { start, end, body, .. } => {
-                    self.check_expr(start, eff, sh, leased); self.check_expr(end, eff, sh, leased);
-                    self.check_stmts(body, eff, sh, leased);
-                }
-                HirStmt::While { cond, body, .. } => {
-                    self.check_expr(cond, eff, sh, leased); self.check_stmts(body, eff, sh, leased);
-                }
-                HirStmt::Match { scrutinee, arms, .. } => {
-                    self.check_expr(scrutinee, eff, sh, leased);
-                    for a in arms {
-                        self.check_stmts(&a.body, eff, sh, leased);
-                        if let Some(v) = &a.value { self.check_expr(v, eff, sh, leased); }
-                    }
-                }
-                HirStmt::Lease { targets, body, .. } => {
-                    let prev = leased.len();
-                    leased.extend(targets.iter().cloned());
-                    self.check_stmts(body, eff, sh, leased);
-                    leased.truncate(prev);
-                }
+                HirStmt::TableColSet { index, value, .. } | HirStmt::TableRowSet { index, value, .. } => { self.check_expr(index, eff, sh, leased); self.check_expr(value, eff, sh, leased); }
+                HirStmt::If { cond, then_body, else_body, .. } => { self.check_expr(cond, eff, sh, leased); self.check_stmts(then_body, eff, sh, leased); self.check_stmts(else_body, eff, sh, leased); }
+                HirStmt::ForRange { start, end, body, .. } => { self.check_expr(start, eff, sh, leased); self.check_expr(end, eff, sh, leased); self.check_stmts(body, eff, sh, leased); }
+                HirStmt::While { cond, body, .. } => { self.check_expr(cond, eff, sh, leased); self.check_stmts(body, eff, sh, leased); }
+                HirStmt::Match { scrutinee, arms, .. } => { self.check_expr(scrutinee, eff, sh, leased); for a in arms { self.check_stmts(&a.body, eff, sh, leased); if let Some(v) = &a.value { self.check_expr(v, eff, sh, leased); } } }
+                HirStmt::Lease { targets, body, .. } => { let prev = leased.len(); leased.extend(targets.iter().cloned()); self.check_stmts(body, eff, sh, leased); leased.truncate(prev); }
                 HirStmt::AwaitSlot { expr, span } => {
-                    if !leased.is_empty() {
-                        self.diags.push(Diagnostic::new(
-                            "E_LEASE_ACROSS_AWAIT",
-                            format!("`await` suspension point cannot occur inside active `lease({})` (Anti-Cartesian Law 2)", leased.join(", ")),
-                            *span, Some("Close lexical `lease(...)` before awaiting.".into()),
-                        ));
-                    }
-                    if sh {
-                        self.diags.push(Diagnostic::new(
-                            "E_SHADER_FORBIDDEN_EFFECT",
-                            "@shader kernel cannot contain `await` suspension points (Anti-Cartesian Law 3)",
-                            *span, Some("Remove `await` from `@shader` kernels.".into()),
-                        ));
-                    }
+                    if !leased.is_empty() { self.diags.push(Diagnostic::new("E_LEASE_ACROSS_AWAIT", format!("`await` suspension point cannot occur inside active `lease({})` (Anti-Cartesian Law 2)", leased.join(", ")), *span, Some("Close lexical `lease(...)` before awaiting.".into()))); }
+                    if sh { self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", "@shader kernel cannot contain `await` suspension points (Anti-Cartesian Law 3)", *span, Some("Remove `await` from `@shader` kernels.".into()))); }
                     if let Some(e) = expr { self.check_expr(e, eff, sh, leased); }
                 }
             }
@@ -458,31 +460,18 @@ impl<'a> VerifyCtx<'a> {
 
     fn check_expr(&mut self, expr: &HirExpr, eff: EffectKind, sh: bool, leased: &mut Vec<String>) {
         match &expr.kind {
-            HirExprKind::Call { callee, .. } => {
-                if self.fn_effects.get(callee.as_str()) == Some(&EffectKind::Io) {
-                    if sh {
-                        self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", format!("@shader cannot call `effect(io)` function `{}` (Law 3)", callee), expr.span, Some("Use `effect(pure)` helpers only.".into())));
-                    } else if eff == EffectKind::Pure {
-                        self.diags.push(Diagnostic::new("E_EFFECT_VIOLATION", format!("`effect(pure)` cannot call `effect(io)` function `{}`", callee), expr.span, Some("Mark caller `effect(io)` or refactor callee.".into())));
-                    }
-                }
+            HirExprKind::Call { callee, .. } if self.fn_effects.get(callee.as_str()) == Some(&EffectKind::Io) => {
+                if sh { self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", format!("@shader cannot call `effect(io)` function `{}` (Law 3)", callee), expr.span, Some("Use `effect(pure)` helpers only.".into()))); }
+                else if eff == EffectKind::Pure { self.diags.push(Diagnostic::new("E_EFFECT_VIOLATION", format!("`effect(pure)` cannot call `effect(io)` function `{}`", callee), expr.span, Some("Mark caller `effect(io)` or refactor callee.".into()))); }
             }
-            HirExprKind::PoolNew { .. } | HirExprKind::BufferNew { .. } | HirExprKind::TableNew { .. }
-            | HirExprKind::SliceNew { .. } | HirExprKind::SharedSliceNew { .. }
-            | HirExprKind::PoolAlloc { .. } | HirExprKind::PoolFree { .. } if sh => {
+            HirExprKind::PoolNew { .. } | HirExprKind::BufferNew { .. } | HirExprKind::TableNew { .. } | HirExprKind::SliceNew { .. } | HirExprKind::SharedSliceNew { .. } | HirExprKind::PoolAlloc { .. } | HirExprKind::PoolFree { .. } if sh => {
                 self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", "@shader kernel cannot allocate/free heap/Pool/container memory (Law 3)", expr.span, Some("Pre-allocate on host and pass into @shader.".into())));
             }
             HirExprKind::BufferPush { buffer: target, .. } | HirExprKind::TablePush { table: target, .. } => {
-                if sh {
-                    self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", "@shader kernel cannot dynamically resize/push containers (Law 3)", expr.span, None));
-                }
-                if leased.iter().any(|l| l == target) {
-                    self.diags.push(Diagnostic::new("E_LEASE_CONFLICT", format!("cannot resize/push leased `{}` inside `lease({})`", target, target), expr.span, Some("Move `.push(...)` outside `lease(...)`.".into())));
-                }
+                if sh { self.diags.push(Diagnostic::new("E_SHADER_FORBIDDEN_EFFECT", "@shader kernel cannot dynamically resize/push containers (Law 3)", expr.span, None)); }
+                if leased.iter().any(|l| l == target) { self.diags.push(Diagnostic::new("E_LEASE_CONFLICT", format!("cannot resize/push leased `{}` inside `lease({})`", target, target), expr.span, Some("Move `.push(...)` outside `lease(...)`.".into()))); }
             }
-            HirExprKind::MatchExpr { arms, .. } => {
-                for a in arms { self.check_stmts(&a.body, eff, sh, leased); }
-            }
+            HirExprKind::MatchExpr { arms, .. } => { for a in arms { self.check_stmts(&a.body, eff, sh, leased); } }
             HirExprKind::BlockExpr { stmts, .. } => self.check_stmts(stmts, eff, sh, leased),
             _ => {}
         }

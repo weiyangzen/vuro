@@ -3,25 +3,35 @@
 version = 4
 
 [[package]]
+name = "glsl300_backend"
+version = "1.6.0"
+dependencies = [
+ "vuro_web_ir",
+]
+
+[[package]]
 name = "linear_contract_checker"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "vuro_v15_unified",
 ]
 
 [[package]]
 name = "vuro_cli_web_compiler"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
+ "glsl300_backend",
  "linear_contract_checker",
  "vuro_v15_codegen",
  "vuro_v15_unified",
+ "vuro_wasm_simd_opt",
+ "vuro_web_ir",
  "wgsl_backend",
 ]
 
 [[package]]
 name = "vuro_v15_codegen"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "linear_contract_checker",
  "vuro_v15_unified",
@@ -29,11 +39,26 @@ dependencies = [
 
 [[package]]
 name = "vuro_v15_unified"
-version = "1.5.0"
+version = "1.6.0"
+
+[[package]]
+name = "vuro_wasm_simd_opt"
+version = "1.6.0"
+dependencies = [
+ "vuro_web_ir",
+]
+
+[[package]]
+name = "vuro_web_ir"
+version = "1.6.0"
+dependencies = [
+ "linear_contract_checker",
+ "vuro_v15_unified",
+]
 
 [[package]]
 name = "wgsl_backend"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "linear_contract_checker",
  "vuro_v15_unified",

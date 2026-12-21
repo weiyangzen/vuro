@@ -7,7 +7,7 @@
 
 set -eu
 
-VURO_VERSION="${VURO_VERSION:-1.5.0}"
+VURO_VERSION="${VURO_VERSION:-1.6.0}"
 VURO_RELEASE_BASE="${VURO_RELEASE_BASE:-https://github.com/weiyangzen/vuro/releases/download/v${VURO_VERSION}}"
 VURO_INSTALL_DIR="${VURO_INSTALL_DIR:-${HOME}/.vuro/bin}"
 LOCAL_ARCHIVE=""

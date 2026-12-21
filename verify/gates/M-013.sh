@@ -58,7 +58,7 @@ echo "[OK] M-013 owned LOC: ${TOTAL_OWNED_LOC} < ${BUDGET_CAP} (audit=${AUDIT_LO
 VALIDATE_PY=""
 for v in \
   "${B3EHIVE_EXEC_SCRIPTS:-}/validate_blueprint_stack.py" \
-  "$HOME/.claude/skills/execution-cron-builder/scripts/validate_blueprint_stack.py" \
+  "$HOME/.codex/skills/execution-cron-builder/scripts/validate_blueprint_stack.py" \
   "$HOME/.codex/skills/execution-cron-builder/scripts/validate_blueprint_stack.py" \
   "$HOME/.cursor/skills/execution-cron-builder/scripts/validate_blueprint_stack.py" \
   "$HOME/.gemini/config/skills/execution-cron-builder/scripts/validate_blueprint_stack.py" \

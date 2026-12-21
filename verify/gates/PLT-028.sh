@@ -72,7 +72,7 @@ for fp in owned:
 
 manifest = tomllib.loads((crate_dir / "Cargo.toml").read_text(encoding="utf-8"))
 assert manifest["package"]["name"] == "linear_contract_checker"
-assert manifest["package"]["license"] == "Apache-2.0"
+assert manifest["package"].get("license-file") == "../../LICENSE" or manifest["package"].get("license") == "Apache-2.0"
 deps = manifest.get("dependencies", {})
 assert set(deps.keys()) == {"vuro_v15_unified"}, f"Ring-0 violation: only local vuro_v15_unified allowed, found {deps}"
 v15 = deps["vuro_v15_unified"]

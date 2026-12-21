@@ -1,7 +1,7 @@
 //! `vuro vibe init <dir>` 1-Command AI-Agent & Vibe-Coder Workspace Bootstrapper.
 //!
 //! Injects ready-to-use `SKILL.md`, `AGENTS.md`, `.cursorrules`, `.windsurfrules`, and `.mcp.json`
-//! (plus an optional verified starter `.vuro` kernel) for Cursor, Claude Code, Antigravity, and Windsurf.
+//! (plus an optional verified starter `.vuro` kernel) for Cursor, Codex, Antigravity, and Windsurf.
 
 use std::fs;
 use std::path::{Path, PathBuf};

@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+module instances::atlas;
+
+struct Vec2 { x:f32, y:f32 }
+struct Vec3 { x:f32, y:f32, z:f32 }
+struct Vec4 { x:f32, y:f32, z:f32, w:f32 }
+struct Projected { position:Vec4, u:f32, v:f32 }
+
+fn signNZ(x:f32) -> f32 { return if x < 0.0 { -1.0 } else { 1.0 }; }
+fn tile(x:f32, n:f32) -> f32 {
+    return min(n - 1.0, floor((x*0.5 + 0.5)*n));
+}
+fn uv(k:f32, s:f32, n:f32, width:f32, gutter:f32) -> f32 {
+    let inset = gutter + 0.5;
+    let texel = inset + (s*0.5 + 0.5)*(width - 2.0*inset);
+    return (k*width + texel) / (n*width);
+}
+
+// Unit quad in local XY. The caller supplies one object-local eye direction
+// per draw and four world-to-clip rows. Dimensions include both gutters.
+fn project(point:Vec2, a:Vec4, b:Vec4, c:Vec4,
+    clipX:Vec4, clipY:Vec4, clipZ:Vec4, clipW:Vec4, eye:Vec3,
+    grid:f32, tileWidth:f32, tileHeight:f32, gutter:f32) -> Projected {
+    let x = a.x*point.x + a.y*point.y + a.w;
+    let y = b.x*point.x + b.y*point.y + b.w;
+    let z = c.x*point.x + c.y*point.y + c.w;
+    let pos = Vec4 {
+        x:clipX.x*x + clipX.y*y + clipX.z*z + clipX.w,
+        y:clipY.x*x + clipY.y*y + clipY.z*z + clipY.w,
+        z:clipZ.x*x + clipZ.y*y + clipZ.z*z + clipZ.w,
+        w:clipW.x*x + clipW.y*y + clipW.z*z + clipW.w
+    };
+    let l1 = abs(eye.x) + abs(eye.y) + abs(eye.z);
+    let dx = eye.x/l1;
+    let dy = eye.y/l1;
+    let fx = if eye.z < 0.0 { (1.0-abs(dy))*signNZ(dx) } else { dx };
+    let fy = if eye.z < 0.0 { (1.0-abs(dx))*signNZ(dy) } else { dy };
+    let u = uv(tile(fx,grid),point.x,grid,tileWidth,gutter);
+    let v = uv(tile(fy,grid),point.y,grid,tileHeight,gutter);
+    return Projected { position:pos, u:u, v:v };
+}
+
+fn shade(u:f32, v:f32, image:u32) -> Vec4 {
+    return Vec4 { x:sample_r(image,u,v), y:sample_g(image,u,v),
+                  z:sample_b(image,u,v), w:sample_a(image,u,v) };
+}

@@ -22,7 +22,7 @@ assert.ok(compilerBytes.length > 20_480, `compiler wasm too small (stub?): ${com
 assert.ok(gzipBytes.length < 1_572_864, `compiler wasm.gz exceeded 1.5 MiB: ${gzipBytes.length}`);
 
 const compiler = await loadVuroWebCompiler(compilerBytes);
-assert.equal(compiler.version(), "1.5.0");
+assert.equal(compiler.version(), "1.6.0");
 
 // Unified Auto-SoA particle + @shader(workgroup = 64) Vuro v1.5 source
 const PARTICLE_SHADER_SRC = `

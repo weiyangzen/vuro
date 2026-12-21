@@ -1,0 +1,41 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT-0
+//! Deterministic Q16.16 signed fixed-point math (cross-platform bit-exact game physics).
+
+module std::det::q16_16;
+
+fn q16_from_i32(x: i32) -> i32 effect(pure) { return x << 16; }
+
+fn q16_to_i32(x: i32) -> i32 effect(pure) { return x >> 16; }
+
+fn q16_mul(a: i32, b: i32) -> i32 effect(pure) {
+    let prod: i64 = i64(a) * i64(b);
+    return i32(prod >> 16);
+}
+
+fn q16_div(a: i32, b: i32) -> i32 effect(pure) {
+    if b == 0 { return if a >= 0 { 2147483647 } else { -2147483647 }; }
+    let num: i64 = i64(a) << 16;
+    return i32(num / i64(b));
+}
+
+fn q16_clamp(x: i32, lo: i32, hi: i32) -> i32 effect(pure) {
+    return clamp(x, lo, hi);
+}
+
+fn q16_lerp(a: i32, b: i32, t: i32) -> i32 effect(pure) {
+    return a + q16_mul(b - a, t);
+}
+
+fn q16_sqrt(x: i32) -> i32 effect(pure) {
+    if x <= 0 { return 0; }
+    let target: u64 = u64(x) << 16;
+    let mut lo: u64 = 0;
+    let mut hi: u64 = 65536;
+    if target > 65536 { hi = target; }
+    if hi > 2147483647 { hi = 2147483647; }
+    for _iter in 0..32 {
+        let mid: u64 = (lo + hi + 1) >> 1;
+        if mid * mid <= target { lo = mid; } else { hi = mid - 1; }
+    }
+    return i32(lo);
+}

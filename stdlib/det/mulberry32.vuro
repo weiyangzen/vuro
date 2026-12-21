@@ -1,0 +1,31 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT-0
+//! Deterministic Mulberry32 PRNG (bit-exact across Wasm32, ISO C11, N-API, and RefEval).
+
+module std::det::mulberry32;
+
+fn mulberry32_next(inout state: u32) -> u32 effect(pure) {
+    state = state + 1831565813;
+    let mut t: u32 = state;
+    t = (t ^ (t >> 15)) * (t | 1);
+    t = t ^ (t + ((t ^ (t >> 7)) * (t | 61)));
+    return t ^ (t >> 14);
+}
+
+fn mulberry32_f32(inout state: u32) -> f32 effect(pure) {
+    let bits: u32 = mulberry32_next(state);
+    return f32(bits >> 8) * 0.000000059604645;
+}
+
+fn mulberry32_range(inout state: u32, bound: u32) -> u32 effect(pure) {
+    if bound == 0 { return 0; }
+    return mulberry32_next(state) % bound;
+}
+
+fn mulberry32_fill_u32(seed: u32, inout out: Slice<u32>, n: u32) -> u32 effect(pure) {
+    pre(n <= out.len());
+    let mut s: u32 = seed;
+    for i in 0..n {
+        out[i] = mulberry32_next(s);
+    }
+    return s;
+}

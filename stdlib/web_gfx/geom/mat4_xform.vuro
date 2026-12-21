@@ -1,0 +1,47 @@
+// SPDX-License-Identifier: Apache-2.0
+module std::web_gfx::mat4_xform;
+
+struct Vec4 {
+    x:f32, y:f32, z:f32, w:f32
+}
+
+struct Mat4VertRow {
+    ix:f32, iy:f32, iz:f32,
+    inx:f32, iny:f32, inz:f32,
+    ox:f32, oy:f32, oz:f32,
+    onx:f32, ony:f32, onz:f32
+}
+
+// Ring-0 Vuro SIMD128 batch Mat4 vertex + normal transformer (replaces JS per-vertex Matrix4 loops in MeshBuilder & Landmark Batch!).
+@shader(workgroup = 64)
+fn mat4_xform(
+    inout v:Table<Mat4VertRow>,
+    c0:Vec4, c1:Vec4, c2:Vec4, c3:Vec4,
+    n0:Vec4, n1:Vec4, n2:Vec4, flags:Vec4
+) -> void effect(pure) {
+    let doNor: f32 = flags.x;
+    let eps: f32 = 0.000001;
+    let one: f32 = 1.0;
+
+    for i in 0..v.len() {
+        let x = v.ix[i];
+        let y = v.iy[i];
+        let z = v.iz[i];
+        v.ox[i] = c0.x * x + c1.x * y + c2.x * z + c3.x;
+        v.oy[i] = c0.y * x + c1.y * y + c2.y * z + c3.y;
+        v.oz[i] = c0.z * x + c1.z * y + c2.z * z + c3.z;
+
+        if doNor > 0.5 {
+            let nx = v.inx[i];
+            let ny = v.iny[i];
+            let nz = v.inz[i];
+            let rx = n0.x * nx + n1.x * ny + n2.x * nz;
+            let ry = n0.y * nx + n1.y * ny + n2.y * nz;
+            let rz = n0.z * nx + n1.z * ny + n2.z * nz;
+            let invL = one / sqrt(rx * rx + ry * ry + rz * rz + eps);
+            v.onx[i] = rx * invL;
+            v.ony[i] = ry * invL;
+            v.onz[i] = rz * invL;
+        }
+    }
+}

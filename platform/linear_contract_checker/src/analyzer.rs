@@ -1017,6 +1017,7 @@ pub(crate) fn format_expr(expr: &HirExpr) -> String {
         HirExprKind::TableLen { table: t } | HirExprKind::SharedLen { target: t } | HirExprKind::PoolLen { pool: t } => format!("{}.len()", t),
         HirExprKind::TableColSlice { table, col_path, .. } => format!("{}.{}", table, col_path),
         HirExprKind::Call { callee, .. } => format!("{}(...)", callee),
+        HirExprKind::Intrinsic { op, .. } => format!("{}(...)", op.name()),
         HirExprKind::FieldGet { base, field } => format!("{}.{}", format_expr(base), field),
         _ => "<expr>".into(),
     }

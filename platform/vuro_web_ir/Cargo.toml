@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "vuro_web_ir"
+version = "1.6.0"
+edition = "2021"
+license-file = "../../LICENSE"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }

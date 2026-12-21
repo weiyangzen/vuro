@@ -10,7 +10,7 @@ use std::fmt::Write as _;
 use linear_contract_checker::CheckReport;
 use vuro_v15_unified::{
     BinOp, HirEnum, HirExpr, HirExprKind, HirFn, HirMatchArm, HirModule, HirPattern, HirStmt,
-    HirStruct, HirType, PrimType, ReduceOp, Span, UnaryOp,
+    HirStruct, HirType, MathOp, PrimType, ReduceOp, Span, UnaryOp,
 };
 use crate::layout::{CodegenStats, ProofIndex};
 
@@ -423,7 +423,69 @@ impl<'a> C11FnEmitter<'a> {
             HirExprKind::Binary { op, lhs, rhs } => self.emit_binary(*op, lhs, rhs, expr.span, out),
             HirExprKind::Cast { expr: inner, to } => {
                 let ie = self.emit_expr(inner, out)?;
-                Ok(match to { PrimType::Bool => format!("(({ie}) != 0)"), PrimType::Void => String::new(), _ => format!("(({})({ie}))", c_type(&HirType::Prim(*to))) })
+                Ok(match (&inner.ty, to) {
+                    (_, PrimType::Bool) => format!("(({ie}) != 0)"),
+                    (_, PrimType::Void) => String::new(),
+                    (HirType::Prim(PrimType::F32), PrimType::I32) => format!("vuro_f32_to_i32_sat({ie})"),
+                    (HirType::Prim(PrimType::F32), PrimType::U32) => format!("vuro_f32_to_u32_sat({ie})"),
+                    (HirType::Prim(PrimType::F32), PrimType::U8) => format!("vuro_f32_to_u8_sat({ie})"),
+                    (HirType::Prim(PrimType::F32), PrimType::I64) => format!("vuro_f32_to_i64_sat({ie})"),
+                    (HirType::Prim(PrimType::F32), PrimType::U64) => format!("vuro_f32_to_u64_sat({ie})"),
+                    (HirType::Prim(PrimType::F64), PrimType::I32) => format!("vuro_f64_to_i32_sat({ie})"),
+                    (HirType::Prim(PrimType::F64), PrimType::U32) => format!("vuro_f64_to_u32_sat({ie})"),
+                    (HirType::Prim(PrimType::F64), PrimType::U8) => format!("vuro_f64_to_u8_sat({ie})"),
+                    (HirType::Prim(PrimType::F64), PrimType::I64) => format!("vuro_f64_to_i64_sat({ie})"),
+                    (HirType::Prim(PrimType::F64), PrimType::U64) => format!("vuro_f64_to_u64_sat({ie})"),
+                    _ => format!("(({})({ie}))", c_type(&HirType::Prim(*to))),
+                })
+            }
+            HirExprKind::Intrinsic { op, args } => {
+                let mut ca = Vec::with_capacity(args.len());
+                for a in args { ca.push(self.emit_expr(a, out)?); }
+                let expr_s = match (op, &expr.ty) {
+                    (MathOp::PackRgba8, _) => format!("vuro_pack_rgba8({}, {}, {}, {})", ca[0], ca[1], ca[2], ca[3]),
+                    (MathOp::Sqrt, HirType::Prim(PrimType::F32)) => format!("sqrtf({})", ca[0]),
+                    (MathOp::Sqrt, _) => format!("sqrt({})", ca[0]),
+                    (MathOp::Abs, HirType::Prim(PrimType::F32)) => format!("fabsf({})", ca[0]),
+                    (MathOp::Abs, HirType::Prim(PrimType::F64)) => format!("fabs({})", ca[0]),
+                    (MathOp::Abs, HirType::Prim(PrimType::I32)) => format!("vuro_abs_i32({})", ca[0]),
+                    (MathOp::Abs, HirType::Prim(PrimType::I64)) => format!("vuro_abs_i64({})", ca[0]),
+                    (MathOp::Floor, HirType::Prim(PrimType::F32)) => format!("floorf({})", ca[0]),
+                    (MathOp::Floor, _) => format!("floor({})", ca[0]),
+                    (MathOp::Ceil, HirType::Prim(PrimType::F32)) => format!("ceilf({})", ca[0]),
+                    (MathOp::Ceil, _) => format!("ceil({})", ca[0]),
+                    (MathOp::Sin, HirType::Prim(PrimType::F32)) => format!("sinf({})", ca[0]),
+                    (MathOp::Sin, _) => format!("sin({})", ca[0]),
+                    (MathOp::Cos, HirType::Prim(PrimType::F32)) => format!("cosf({})", ca[0]),
+                    (MathOp::Cos, _) => format!("cos({})", ca[0]),
+                    (MathOp::Exp, HirType::Prim(PrimType::F32)) => format!("expf({})", ca[0]),
+                    (MathOp::Exp, _) => format!("exp({})", ca[0]),
+                    (MathOp::Fract, HirType::Prim(PrimType::F32)) => format!("vuro_fract_f32({})", ca[0]),
+                    (MathOp::Fract, _) => format!("vuro_fract_f64({})", ca[0]),
+                    (MathOp::FastSin, HirType::Prim(PrimType::F32)) => format!("vuro_fast_sin_f32({})", ca[0]),
+                    (MathOp::FastSin, _) => format!("((double)vuro_fast_sin_f32((float)({})))", ca[0]),
+                    (MathOp::FastCos, HirType::Prim(PrimType::F32)) => format!("vuro_fast_cos_f32({})", ca[0]),
+                    (MathOp::FastCos, _) => format!("((double)vuro_fast_cos_f32((float)({})))", ca[0]),
+                    (MathOp::Min, HirType::Prim(PrimType::F32)) => format!("fminf({}, {})", ca[0], ca[1]),
+                    (MathOp::Min, HirType::Prim(PrimType::F64)) => format!("fmin({}, {})", ca[0], ca[1]),
+                    (MathOp::Min, HirType::Prim(p)) => format!("vuro_min_{}({}, {})", p.name(), ca[0], ca[1]),
+                    (MathOp::Max, HirType::Prim(PrimType::F32)) => format!("fmaxf({}, {})", ca[0], ca[1]),
+                    (MathOp::Max, HirType::Prim(PrimType::F64)) => format!("fmax({}, {})", ca[0], ca[1]),
+                    (MathOp::Max, HirType::Prim(p)) => format!("vuro_max_{}({}, {})", p.name(), ca[0], ca[1]),
+                    (MathOp::Atan2, HirType::Prim(PrimType::F32)) => format!("atan2f({}, {})", ca[0], ca[1]),
+                    (MathOp::Atan2, _) => format!("atan2({}, {})", ca[0], ca[1]),
+                    (MathOp::Clamp, HirType::Prim(PrimType::F32)) => format!("vuro_clamp_f32({}, {}, {})", ca[0], ca[1], ca[2]),
+                    (MathOp::Clamp, HirType::Prim(PrimType::F64)) => format!("vuro_clamp_f64({}, {}, {})", ca[0], ca[1], ca[2]),
+                    (MathOp::Clamp, HirType::Prim(p)) => format!("vuro_clamp_{}({}, {}, {})", p.name(), ca[0], ca[1], ca[2]),
+                    (MathOp::Mix, HirType::Prim(PrimType::F32)) => format!("vuro_mix_f32({}, {}, {})", ca[0], ca[1], ca[2]),
+                    (MathOp::Mix, _) => format!("vuro_mix_f64({}, {}, {})", ca[0], ca[1], ca[2]),
+                    (MathOp::Smoothstep, HirType::Prim(PrimType::F32)) => format!("vuro_smoothstep_f32({}, {}, {})", ca[0], ca[1], ca[2]),
+                    (MathOp::Smoothstep, _) => format!("vuro_smoothstep_f64({}, {}, {})", ca[0], ca[1], ca[2]),
+                    _ => return Err(format!("c11: unsupported intrinsic `{}`", op.name())),
+                };
+                let t = self.fresh("mi");
+                let _ = writeln!(out, "    {} {t} = {expr_s};", c_type(&expr.ty));
+                Ok(t)
             }
             HirExprKind::Call { callee, args, is_extern } => {
                 let pio: Vec<bool> = self.module.find_fn(callee).map(|f| f.params.iter().map(|p| p.is_inout).collect())
@@ -737,5 +799,43 @@ typedef struct { uint8_t *data; uint32_t len; uint32_t cap; } VuroBuffer_u8;
 VURO_FN VuroBuffer_u8 vuro_buf_new(uint32_t cap) { VuroBuffer_u8 b = { cap ? (uint8_t*)vuro_xmalloc(cap) : NULL, 0u, cap }; return b; }
 VURO_FN VuroBuffer_u8 vuro_buf_clone(VuroBuffer_u8 s) { uint32_t c = s.cap > s.len ? s.cap : s.len; VuroBuffer_u8 b = { c ? (uint8_t*)vuro_xmalloc(c) : NULL, s.len, c }; if (s.len) memcpy(b.data, s.data, s.len); return b; }
 VURO_FN void vuro_buf_push(VuroBuffer_u8 *b, uint8_t v) { if (b->len >= b->cap) { uint32_t nc = b->cap ? b->cap * 2u : 16u; b->data = (uint8_t*)vuro_xrealloc(b->data, nc); b->cap = nc; } b->data[b->len++] = v; }
+
+/* Zero-UB saturating float-to-int conversions matching Wasm32 trunc_sat */
+VURO_FN int32_t vuro_f32_to_i32_sat(float x) { if (isnan(x)) return 0; if (x <= -2147483648.0f) return (-2147483647 - 1); if (x >= 2147483648.0f) return 2147483647; return (int32_t)x; }
+VURO_FN uint32_t vuro_f32_to_u32_sat(float x) { if (isnan(x) || x <= 0.0f) return 0u; if (x >= 4294967296.0f) return 4294967295u; return (uint32_t)x; }
+VURO_FN uint8_t vuro_f32_to_u8_sat(float x) { if (isnan(x) || x <= 0.0f) return 0u; if (x >= 255.0f) return 255u; return (uint8_t)x; }
+VURO_FN int64_t vuro_f32_to_i64_sat(float x) { if (isnan(x)) return 0; if (x <= -9223372036854775808.0f) return (-9223372036854775807LL - 1LL); if (x >= 9223372036854775808.0f) return 9223372036854775807LL; return (int64_t)x; }
+VURO_FN uint64_t vuro_f32_to_u64_sat(float x) { if (isnan(x) || x <= 0.0f) return 0ULL; if (x >= 18446744073709551616.0f) return 18446744073709551615ULL; return (uint64_t)x; }
+VURO_FN int32_t vuro_f64_to_i32_sat(double x) { if (isnan(x)) return 0; if (x <= -2147483648.0) return (-2147483647 - 1); if (x >= 2147483647.0) return 2147483647; return (int32_t)x; }
+VURO_FN uint32_t vuro_f64_to_u32_sat(double x) { if (isnan(x) || x <= 0.0) return 0u; if (x >= 4294967295.0) return 4294967295u; return (uint32_t)x; }
+VURO_FN uint8_t vuro_f64_to_u8_sat(double x) { if (isnan(x) || x <= 0.0) return 0u; if (x >= 255.0) return 255u; return (uint8_t)x; }
+VURO_FN int64_t vuro_f64_to_i64_sat(double x) { if (isnan(x)) return 0; if (x <= -9223372036854775808.0) return (-9223372036854775807LL - 1LL); if (x >= 9223372036854775808.0) return 9223372036854775807LL; return (int64_t)x; }
+VURO_FN uint64_t vuro_f64_to_u64_sat(double x) { if (isnan(x) || x <= 0.0) return 0ULL; if (x >= 18446744073709551616.0) return 18446744073709551615ULL; return (uint64_t)x; }
+
+/* Built-in pure math helpers */
+VURO_FN float vuro_fract_f32(float x) { return x - floorf(x); }
+VURO_FN double vuro_fract_f64(double x) { return x - floor(x); }
+VURO_FN float vuro_clamp_f32(float x, float lo, float hi) { return fminf(fmaxf(x, lo), hi); }
+VURO_FN double vuro_clamp_f64(double x, double lo, double hi) { return fmin(fmax(x, lo), hi); }
+VURO_FN float vuro_mix_f32(float a, float b, float t) { return a + (b - a) * t; }
+VURO_FN double vuro_mix_f64(double a, double b, double t) { return a + (b - a) * t; }
+VURO_FN float vuro_smoothstep_f32(float e0, float e1, float x) { float t = vuro_clamp_f32((x - e0) / (e1 - e0), 0.0f, 1.0f); return t * t * (3.0f - 2.0f * t); }
+VURO_FN double vuro_smoothstep_f64(double e0, double e1, double x) { double t = vuro_clamp_f64((x - e0) / (e1 - e0), 0.0, 1.0); return t * t * (3.0 - 2.0 * t); }
+VURO_FN float vuro_fast_sin_f32(float x) { float t = x * 0.15915494f; float r = (t - floorf(t + 0.5f)) * 6.2831855f; float y = 1.2732395f * r - 0.40528473f * r * fabsf(r); return y * (0.775f + 0.225f * fabsf(y)); }
+VURO_FN float vuro_fast_cos_f32(float x) { return vuro_fast_sin_f32(x + 1.5707964f); }
+VURO_FN uint32_t vuro_pack_rgba8(float r, float g, float b, float a) {
+    uint32_t qr = vuro_f32_to_u32_sat(vuro_clamp_f32(r, 0.0f, 1.0f) * 255.0f + 0.5f) & 0xFFu;
+    uint32_t qg = vuro_f32_to_u32_sat(vuro_clamp_f32(g, 0.0f, 1.0f) * 255.0f + 0.5f) & 0xFFu;
+    uint32_t qb = vuro_f32_to_u32_sat(vuro_clamp_f32(b, 0.0f, 1.0f) * 255.0f + 0.5f) & 0xFFu;
+    uint32_t qa = vuro_f32_to_u32_sat(vuro_clamp_f32(a, 0.0f, 1.0f) * 255.0f + 0.5f) & 0xFFu;
+    return qr | (qg << 8) | (qb << 16) | (qa << 24);
+}
+VURO_FN int32_t vuro_abs_i32(int32_t x) { return x < 0 ? vuro_neg_i32(x) : x; }
+VURO_FN int64_t vuro_abs_i64(int64_t x) { return x < 0 ? vuro_neg_i64(x) : x; }
+#define VURO_INT_MM(NM, T) \
+  VURO_FN T vuro_min_##NM(T a, T b) { return a < b ? a : b; } \
+  VURO_FN T vuro_max_##NM(T a, T b) { return a > b ? a : b; } \
+  VURO_FN T vuro_clamp_##NM(T x, T lo, T hi) { return x < lo ? lo : (x > hi ? hi : x); }
+VURO_INT_MM(i32, int32_t) VURO_INT_MM(i64, int64_t) VURO_INT_MM(u32, uint32_t) VURO_INT_MM(u64, uint64_t) VURO_INT_MM(u8, uint8_t)
 
 "#;

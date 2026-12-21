@@ -9,12 +9,14 @@ use std::process::{self, Command};
 
 use linear_contract_checker::{check_module, check_source};
 use vuro_v15_codegen::{
-    c_fn_name, compile_c11_executable, compile_napi_addon, emit_napi_dts, unpack_and_verify_vrb2,
-    C11BuildProfile,
+    c_fn_name, compile_c11_executable, compile_napi_addon_with_options, emit_napi_dts,
+    unpack_and_verify_vrb2, C11BuildProfile, NapiLinkOptions,
 };
 use vuro_v15_unified::diag::json_escape;
 use vuro_v15_unified::{compile_source, diagnostics_to_json, verify_hir_module, HirType, PrimType};
 use vuro_web_compiler::fmt::format_source;
+#[cfg(feature = "webgl2-simd")]
+use vuro_web_compiler::pipeline::{compile_glsl300_source, compile_simd_wasm};
 use vuro_web_compiler::pipeline::{
     check_vuro_json, compile_c11_source, compile_wasm_bundle, compile_wgsl_source, eval_ref_fn,
     resolve_entry_fn, verify_ir_json, wasm_meta_json,
@@ -35,7 +37,7 @@ fn main() {
         "verify-ir" => cmd_verify_ir(&args[1..]),
         "verify-vrb" => cmd_verify_vrb(&args[1..]),
         "version" | "--version" | "-V" => {
-            println!("vuro {} (Ring-0 unified Vuro v1.5 CLI)", VURO_VERSION);
+            println!("vuro {} (Ring-0 unified Vuro v1.6 CLI)", VURO_VERSION);
             0
         }
         "help" | "--help" | "-h" => {
@@ -52,7 +54,7 @@ fn main() {
 
 fn print_help() {
     println!(
-        "vuro {} — Unified Ring-0 Vuro v1.5 Compiler & Contract Checker\n\n\
+        "vuro {} — Unified Ring-0 Vuro v1.6 Compiler & Contract Checker\n\n\
 USAGE:\n\
     vuro <COMMAND> [OPTIONS]\n\n\
 COMMANDS:\n\
@@ -60,11 +62,11 @@ COMMANDS:\n\
         Type-check, verify Anti-Cartesian laws, and run <15 ms linear-interval contract checker.\n\
     run <file.vuro> [--fn <name>] [--backend ref|c11|wasm] [--json]\n\
         Compile and execute a zero-arg entry function via RefEval, ISO C11, or Wasm32 (Node.js).\n\
-    build <file.vuro> --target <wasm|c11|native|napi|wgsl|vrb> -o <out> [OPTIONS]\n\
-        Emit Tier C1 Wasm32/VRB2, Tier C2 C11/native/zero-node-gyp N-API v8, or WebGPU WGSL.\n\
-        Options: --dts <out.d.ts> --vrb <out.vrb> --manifest <out.json> --opt O0|O1|O3 --fn <entry> --verify-ir\n\
+    build <file.vuro> --target <wasm|wasm32-simd128|wasm32-scalar|glsl300|wgsl|c11|native|napi|vrb>[,...] -o <out|dir> [OPTIONS]\n\
+        Emit Wasm32/SIMD128/Scalar/VRB2, GLSL ES 3.00, WebGPU WGSL, or ISO C11/native/N-API v8.\n\
+        Options: --interface <spec.web.json> --dts <out.d.ts> --vrb <out.vrb> --manifest <out.json> --opt O0|O1|O3 --universal2 --fn <entry> --verify-ir\n\
     fmt [--check] [--stdout] [-w|--write] <file.vuro | ->\n\
-        Deterministic canonical formatter for Vuro v1.5 source files.\n\
+        Deterministic canonical formatter for Vuro source files.\n\
     verify-ir [--json] <file.vuro>\n\
         Verify typed VuroHIR, Auto-SoA layouts, Anti-Cartesian laws, and static contracts.\n\
     verify-vrb <file.vrb> [--extract-wasm <out.wasm>]\n\
@@ -452,8 +454,9 @@ const fs = require("fs");
 
 fn cmd_build(args: &[String]) -> i32 {
     let (mut file, mut target, mut out_path) = (None::<String>, None::<String>, None::<String>);
-    let (mut dts_path, mut vrb_path, mut manifest_path) = (None::<String>, None::<String>, None::<String>);
-    let (mut entry_fn, mut verify_ir) = (None::<String>, false);
+    let (mut dts_path, mut vrb_path, mut manifest_path, mut iface_path) =
+        (None::<String>, None::<String>, None::<String>, None::<String>);
+    let (mut entry_fn, mut verify_ir, mut universal2) = (None::<String>, false, false);
     let mut profile = C11BuildProfile::ReleaseO3;
 
     let mut i = 0;
@@ -461,6 +464,7 @@ fn cmd_build(args: &[String]) -> i32 {
         match args[i].as_str() {
             "--target" | "-t" if i + 1 < args.len() => { target = Some(args[i + 1].clone()); i += 2; }
             "-o" | "--out" if i + 1 < args.len() => { out_path = Some(args[i + 1].clone()); i += 2; }
+            "--interface" if i + 1 < args.len() => { iface_path = Some(args[i + 1].clone()); i += 2; }
             "--dts" if i + 1 < args.len() => { dts_path = Some(args[i + 1].clone()); i += 2; }
             "--vrb" if i + 1 < args.len() => { vrb_path = Some(args[i + 1].clone()); i += 2; }
             "--manifest" if i + 1 < args.len() => { manifest_path = Some(args[i + 1].clone()); i += 2; }
@@ -475,6 +479,7 @@ fn cmd_build(args: &[String]) -> i32 {
                 i += 2;
             }
             "--verify-ir" => { verify_ir = true; i += 1; }
+            "--universal2" => { universal2 = true; i += 1; }
             s if s.starts_with('-') && s != "-" => {
                 eprintln!("error: unknown `build` flag `{}`", s);
                 return 2;
@@ -482,11 +487,18 @@ fn cmd_build(args: &[String]) -> i32 {
             s => { file = Some(s.to_string()); i += 1; }
         }
     }
-    let (Some(path), Some(tgt), Some(out_p)) = (file, target, out_path) else {
-        eprintln!("usage: vuro build <file.vuro> --target <wasm|c11|native|napi|wgsl|vrb> -o <out>");
+    let (Some(path), Some(tgt_raw), Some(out_p)) = (file, target, out_path) else {
+        eprintln!("usage: vuro build <file.vuro> --target <wasm|wasm32-simd128|wasm32-scalar|glsl300|wgsl|c11|native|napi|vrb>[,...] -o <out|dir>");
         return 2;
     };
     let Ok(src) = read_source_arg(&path) else { return 2; };
+    let iface_src = match iface_path {
+        Some(ref ip) => match fs::read_to_string(ip) {
+            Ok(s) => Some(s),
+            Err(e) => { eprintln!("error: read --interface `{}`: {}", ip, e); return 2; }
+        },
+        None => None,
+    };
 
     if verify_ir {
         let (ok, ir_json) = verify_ir_json(&src);
@@ -496,117 +508,168 @@ fn cmd_build(args: &[String]) -> i32 {
         }
     }
 
-    match tgt.as_str() {
-        "wasm" => match compile_wasm_bundle(&src) {
-            Ok(out) => {
-                if let Err(e) = fs::write(&out_p, &out.wasm.bytes) { eprintln!("error: write `{}`: {}", out_p, e); return 2; }
-                if let Some(dp) = dts_path {
-                    if let Err(e) = fs::write(&dp, &out.dts) { eprintln!("error: write `{}`: {}", dp, e); return 2; }
+    let targets: Vec<&str> = tgt_raw.split(',').map(str::trim).filter(|s| !s.is_empty()).collect();
+    let multi = targets.len() > 1 || out_p.ends_with('/') || PathBuf::from(&out_p).is_dir();
+    let stem = PathBuf::from(&path).file_stem().and_then(|s| s.to_str()).unwrap_or("module").to_string();
+    if multi {
+        if let Err(e) = fs::create_dir_all(&out_p) { eprintln!("error: mkdir `{}`: {}", out_p, e); return 2; }
+    }
+    let resolve_out = |default_ext: &str| -> String {
+        if !multi { out_p.clone() } else { PathBuf::from(&out_p).join(format!("{stem}.{default_ext}")).display().to_string() }
+    };
+
+    for tgt in targets {
+        let rc = match tgt {
+            "wasm" => match compile_wasm_bundle(&src) {
+                Ok(out) => {
+                    let dst = resolve_out("wasm");
+                    if let Err(e) = fs::write(&dst, &out.wasm.bytes) { eprintln!("error: write `{}`: {}", dst, e); return 2; }
+                    if let Some(ref dp) = dts_path {
+                        if let Err(e) = fs::write(dp, &out.dts) { eprintln!("error: write `{}`: {}", dp, e); return 2; }
+                    }
+                    if let Some(ref vp) = vrb_path {
+                        if let Err(e) = fs::write(vp, &out.vrb2) { eprintln!("error: write `{}`: {}", vp, e); return 2; }
+                    }
+                    println!("{}", wasm_meta_json(&out));
+                    0
                 }
-                if let Some(vp) = vrb_path {
-                    if let Err(e) = fs::write(&vp, &out.vrb2) { eprintln!("error: write `{}`: {}", vp, e); return 2; }
+                Err(e) => { eprintln!("error: {}", e); 1 }
+            },
+            #[cfg(feature = "webgl2-simd")]
+            "wasm32-simd128" | "wasm32-scalar" => {
+                let simd = tgt == "wasm32-simd128";
+                match compile_simd_wasm(&src, iface_src.as_deref(), entry_fn.as_deref(), simd) {
+                    Ok((bytes, n)) => {
+                        let dst = resolve_out(if simd { "simd128.wasm" } else { "scalar.wasm" });
+                        if let Err(e) = fs::write(&dst, &bytes) { eprintln!("error: write `{}`: {}", dst, e); return 2; }
+                        println!("{{\"status\":\"ok\",\"target\":\"{}\",\"out\":\"{}\",\"wasm_bytes\":{},\"kernels\":{}}}", tgt, json_escape(&dst), bytes.len(), n);
+                        0
+                    }
+                    Err(e) => { eprintln!("error: {}", e); 1 }
                 }
-                println!("{}", wasm_meta_json(&out));
-                0
             }
-            Err(e) => { eprintln!("error: {}", e); 1 }
-        },
-        "vrb" => match compile_wasm_bundle(&src) {
-            Ok(out) => {
-                if let Err(e) = fs::write(&out_p, &out.vrb2) { eprintln!("error: write `{}`: {}", out_p, e); return 2; }
-                if let Some(dp) = dts_path {
-                    if let Err(e) = fs::write(&dp, &out.dts) { eprintln!("error: write `{}`: {}", dp, e); return 2; }
-                }
-                println!("{}", wasm_meta_json(&out));
-                0
-            }
-            Err(e) => { eprintln!("error: {}", e); 1 }
-        },
-        "c11" => match compile_c11_source(&src) {
-            Ok(out) => {
-                if let Err(e) = fs::write(&out_p, &out.c11.source) { eprintln!("error: write `{}`: {}", out_p, e); return 2; }
-                println!(
-                    "{{\"status\":\"ok\",\"target\":\"c11\",\"c11_bytes\":{},\"emit_us\":{},\"elided_bounds\":{},\"runtime_bounds\":{}}}",
-                    out.c11.source.len(), out.emit_us,
-                    out.c11.stats.elided_bounds_checks, out.c11.stats.runtime_bounds_checks,
-                );
-                0
-            }
-            Err(e) => { eprintln!("error: {}", e); 1 }
-        },
-        "native" => match compile_c11_source(&src) {
-            Ok(out) => {
-                let fn_name = match resolve_entry_fn(&out.module, entry_fn.as_deref()) {
-                    Ok(n) => n,
-                    Err(e) => { eprintln!("error: {}", e); return 1; }
+            #[cfg(feature = "webgl2-simd")]
+            "glsl300" => {
+                let Some(ref isrc) = iface_src else {
+                    eprintln!("error: --target glsl300 requires --interface <spec.web.json>");
+                    return 2;
                 };
-                let f = out.module.find_fn(&fn_name).unwrap();
-                let full = match wrap_c11_main(&out.c11.source, &f.name, &f.ret) {
-                    Ok(c) => c,
-                    Err(e) => { eprintln!("error: {}", e); return 1; }
+                match compile_glsl300_source(&src, isrc) {
+                    Ok(stages) => {
+                        let dst = resolve_out("glsl");
+                        let text = stages.iter().map(|(e, st, gl)| format!("// stage: {st} ({e})\n{gl}")).collect::<Vec<_>>().join("\n");
+                        if let Err(e) = fs::write(&dst, &text) { eprintln!("error: write `{}`: {}", dst, e); return 2; }
+                        println!("{{\"status\":\"ok\",\"target\":\"glsl300\",\"out\":\"{}\",\"stages\":{},\"glsl_bytes\":{}}}", json_escape(&dst), stages.len(), text.len());
+                        0
+                    }
+                    Err(e) => { eprintln!("error: {}", e); 1 }
+                }
+            }
+            "vrb" => match compile_wasm_bundle(&src) {
+                Ok(out) => {
+                    let dst = resolve_out("vrb");
+                    if let Err(e) = fs::write(&dst, &out.vrb2) { eprintln!("error: write `{}`: {}", dst, e); return 2; }
+                    if let Some(ref dp) = dts_path {
+                        if let Err(e) = fs::write(dp, &out.dts) { eprintln!("error: write `{}`: {}", dp, e); return 2; }
+                    }
+                    println!("{}", wasm_meta_json(&out));
+                    0
+                }
+                Err(e) => { eprintln!("error: {}", e); 1 }
+            },
+            "c11" => match compile_c11_source(&src) {
+                Ok(out) => {
+                    let dst = resolve_out("c");
+                    if let Err(e) = fs::write(&dst, &out.c11.source) { eprintln!("error: write `{}`: {}", dst, e); return 2; }
+                    println!(
+                        "{{\"status\":\"ok\",\"target\":\"c11\",\"c11_bytes\":{},\"emit_us\":{},\"elided_bounds\":{},\"runtime_bounds\":{}}}",
+                        out.c11.source.len(), out.emit_us,
+                        out.c11.stats.elided_bounds_checks, out.c11.stats.runtime_bounds_checks,
+                    );
+                    0
+                }
+                Err(e) => { eprintln!("error: {}", e); 1 }
+            },
+            "native" => match compile_c11_source(&src) {
+                Ok(out) => {
+                    let fn_name = match resolve_entry_fn(&out.module, entry_fn.as_deref()) {
+                        Ok(n) => n,
+                        Err(e) => { eprintln!("error: {}", e); return 1; }
+                    };
+                    let f = out.module.find_fn(&fn_name).unwrap();
+                    let full = match wrap_c11_main(&out.c11.source, &f.name, &f.ret) {
+                        Ok(c) => c,
+                        Err(e) => { eprintln!("error: {}", e); return 1; }
+                    };
+                    let dst = resolve_out("bin");
+                    match compile_c11_executable(&full, &PathBuf::from(&dst), profile) {
+                        Ok(rec) => {
+                            println!(
+                                "{{\"status\":\"ok\",\"target\":\"native\",\"fn\":\"{}\",\"compiler\":\"{}\",\"profile\":\"{}\",\"elapsed_ms\":{:.3},\"bytes\":{}}}",
+                                json_escape(&fn_name), rec.compiler, rec.profile.label(), rec.elapsed_ms, rec.artifact_bytes,
+                            );
+                            0
+                        }
+                        Err(e) => { eprintln!("error: {}", e); 1 }
+                    }
+                }
+                Err(e) => { eprintln!("error: {}", e); 1 }
+            },
+            "napi" => {
+                let module = match compile_source(&src) {
+                    Ok(m) => m,
+                    Err(ds) => { eprintln!("error: {}", diagnostics_to_json(&ds)); return 1; }
                 };
-                match compile_c11_executable(&full, &PathBuf::from(&out_p), profile) {
-                    Ok(rec) => {
+                if let Err(ir_diags) = verify_hir_module(&module) {
+                    eprintln!("error: {}", diagnostics_to_json(&ir_diags));
+                    return 1;
+                }
+                let report = check_module(&module);
+                if !report.is_ok() {
+                    eprintln!("error: {}", report.to_json());
+                    return 1;
+                }
+                let dst = resolve_out("node");
+                let nopts = NapiLinkOptions { profile, universal2, dead_strip: true, use_cache: true };
+                match compile_napi_addon_with_options(&module, Some(&report), &PathBuf::from(&dst), nopts) {
+                    Ok((rec, art)) => {
+                        if let Some(ref dp) = dts_path {
+                            if let Err(e) = fs::write(dp, emit_napi_dts(&module)) {
+                                eprintln!("error: write `{}`: {}", dp, e);
+                                return 2;
+                            }
+                        }
                         println!(
-                            "{{\"status\":\"ok\",\"target\":\"native\",\"fn\":\"{}\",\"compiler\":\"{}\",\"profile\":\"{}\",\"elapsed_ms\":{:.3},\"bytes\":{}}}",
-                            json_escape(&fn_name), rec.compiler, rec.profile.label(), rec.elapsed_ms, rec.artifact_bytes,
+                            "{{\"status\":\"ok\",\"target\":\"napi\",\"zero_node_gyp\":true,\"universal2\":{},\"compiler\":\"{}\",\"profile\":\"{}\",\"elapsed_ms\":{:.3},\"bytes\":{},\"exports\":{}}}",
+                            universal2, rec.compiler, rec.profile.label(), rec.elapsed_ms, rec.artifact_bytes, art.exported_fns.len(),
                         );
                         0
                     }
                     Err(e) => { eprintln!("error: {}", e); 1 }
                 }
             }
-            Err(e) => { eprintln!("error: {}", e); 1 }
-        },
-        "napi" => {
-            let module = match compile_source(&src) {
-                Ok(m) => m,
-                Err(ds) => { eprintln!("error: {}", diagnostics_to_json(&ds)); return 1; }
-            };
-            if let Err(ir_diags) = verify_hir_module(&module) {
-                eprintln!("error: {}", diagnostics_to_json(&ir_diags));
-                return 1;
-            }
-            let report = check_module(&module);
-            if !report.is_ok() {
-                eprintln!("error: {}", report.to_json());
-                return 1;
-            }
-            match compile_napi_addon(&module, Some(&report), &PathBuf::from(&out_p), profile) {
-                Ok((rec, art)) => {
-                    if let Some(dp) = dts_path {
-                        if let Err(e) = fs::write(&dp, emit_napi_dts(&module)) {
-                            eprintln!("error: write `{}`: {}", dp, e);
-                            return 2;
-                        }
+            "wgsl" => match compile_wgsl_source(&src) {
+                Ok(art) => {
+                    let dst = resolve_out("wgsl");
+                    if let Err(e) = fs::write(&dst, &art.wgsl_source) { eprintln!("error: write `{}`: {}", dst, e); return 2; }
+                    let manifest = art.to_manifest_json();
+                    if let Some(ref mp) = manifest_path {
+                        if let Err(e) = fs::write(mp, &manifest) { eprintln!("error: write `{}`: {}", mp, e); return 2; }
                     }
                     println!(
-                        "{{\"status\":\"ok\",\"target\":\"napi\",\"zero_node_gyp\":true,\"compiler\":\"{}\",\"profile\":\"{}\",\"elapsed_ms\":{:.3},\"bytes\":{},\"exports\":{}}}",
-                        rec.compiler, rec.profile.label(), rec.elapsed_ms, rec.artifact_bytes, art.exported_fns.len(),
+                        "{{\"status\":\"ok\",\"target\":\"wgsl\",\"wgsl_bytes\":{},\"workgroup_size\":{},\"entry_points\":{},\"bindings\":{},\"emit_us\":{}}}",
+                        art.wgsl_source.len(), art.workgroup_size, art.entry_points.len(), art.bindings.len(), art.emit_us,
                     );
                     0
                 }
                 Err(e) => { eprintln!("error: {}", e); 1 }
+            },
+            other => {
+                eprintln!("error: unknown target `{}` (expected wasm|wasm32-simd128|wasm32-scalar|glsl300|wgsl|c11|native|napi|vrb)", other);
+                2
             }
-        }
-        "wgsl" => match compile_wgsl_source(&src) {
-            Ok(art) => {
-                if let Err(e) = fs::write(&out_p, &art.wgsl_source) { eprintln!("error: write `{}`: {}", out_p, e); return 2; }
-                let manifest = art.to_manifest_json();
-                if let Some(mp) = manifest_path {
-                    if let Err(e) = fs::write(&mp, &manifest) { eprintln!("error: write `{}`: {}", mp, e); return 2; }
-                }
-                println!(
-                    "{{\"status\":\"ok\",\"target\":\"wgsl\",\"wgsl_bytes\":{},\"workgroup_size\":{},\"entry_points\":{},\"bindings\":{},\"emit_us\":{}}}",
-                    art.wgsl_source.len(), art.workgroup_size, art.entry_points.len(), art.bindings.len(), art.emit_us,
-                );
-                0
-            }
-            Err(e) => { eprintln!("error: {}", e); 1 }
-        },
-        other => {
-            eprintln!("error: unknown target `{}` (expected wasm|c11|native|napi|wgsl|vrb)", other);
-            2
-        }
+        };
+        if rc != 0 { return rc; }
     }
+    0
 }

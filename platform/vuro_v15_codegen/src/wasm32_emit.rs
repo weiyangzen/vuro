@@ -10,14 +10,15 @@ use std::collections::{HashMap, HashSet};
 use linear_contract_checker::CheckReport;
 use vuro_v15_unified::{
     BinOp, HirExpr, HirExprKind, HirExternFn, HirFn, HirMatchArm, HirModule, HirPattern, HirStmt,
-    HirType, PrimType, ReduceOp, Span, UnaryOp,
+    HirType, MathOp, PrimType, ReduceOp, Span, UnaryOp,
 };
 use crate::layout::{
     hir_to_wasm_valtype, is_aggregate_type, is_container_type, is_scalar_type, CodegenStats,
     LayoutTable, ProofIndex, WasmValType,
 };
+use crate::wasm_math::{build_helper_body, collect_needed_helpers, MathHelper};
 
-const HEAP_BASE: i32 = 1024;
+const HEAP_BASE: i32 = 4096; // [0..2048] reserved for 512 LIFO vuro_mark/vuro_rewind frames
 const HDR_BUF_BYTES: i32 = 12;   // [data_ptr, len, cap]
 const HDR_SLICE_BYTES: i32 = 8;  // [data_ptr, len]
 const HDR_POOL_BYTES: i32 = 32;  // [val, gen, alive, free, slots_len, cap, free_len, alive_count]
@@ -38,7 +39,7 @@ struct FuncSig { params: Vec<WasmValType>, results: Vec<WasmValType> }
 struct LocalBind { idx: u32, ty: HirType, is_scalar_inout: bool }
 
 #[derive(Clone, Copy)]
-struct RtFns { alloc: u32, alloc_zero: u32, reset: u32, memcpy: u32, buf_wrap: u32, slice_wrap: u32 }
+struct RtFns { alloc: u32, alloc_zero: u32, reset: u32, mark: u32, rewind: u32, memcpy: u32, buf_wrap: u32, slice_wrap: u32 }
 
 /// Emit a valid, dead-stripped WebAssembly 1.0 binary directly from `HirModule`.
 pub fn emit_wasm32(
@@ -67,32 +68,47 @@ pub fn emit_wasm32(
     }
 
     let b = import_sigs.len() as u32;
-    let rt = RtFns { alloc: b, alloc_zero: b + 1, reset: b + 2, memcpy: b + 3, buf_wrap: b + 4, slice_wrap: b + 5 };
+    let rt = RtFns { alloc: b, alloc_zero: b + 1, reset: b + 2, mark: b + 3, rewind: b + 4, memcpy: b + 5, buf_wrap: b + 6, slice_wrap: b + 7 };
     let i32t = WasmValType::I32;
     let mut def_type_ids = vec![
-        intern_sig(vec![i32t], vec![i32t]),             // vuro_alloc
-        intern_sig(vec![i32t], vec![i32t]),             // vuro_alloc_zero
+        intern_sig(vec![i32t], vec![i32t]),             // vuro_alloc (16B aligned)
+        intern_sig(vec![i32t], vec![i32t]),             // vuro_alloc_zero (memory.fill)
         intern_sig(vec![], vec![]),                     // vuro_reset
-        intern_sig(vec![i32t, i32t, i32t], vec![]),     // vuro_memcpy
+        intern_sig(vec![], vec![i32t]),                 // vuro_mark
+        intern_sig(vec![], vec![]),                     // vuro_rewind
+        intern_sig(vec![i32t, i32t, i32t], vec![]),     // vuro_memcpy (memory.copy)
         intern_sig(vec![i32t, i32t], vec![i32t]),       // vuro_buf_wrap
         intern_sig(vec![i32t, i32t], vec![i32t]),       // vuro_slice_wrap
     ];
+    let needed_math = collect_needed_helpers(&reach_fns);
+    let mut math_indices: HashMap<MathHelper, u32> = HashMap::new();
+    for (i, &mh) in needed_math.iter().enumerate() {
+        let idx = b + 8 + i as u32;
+        math_indices.insert(mh, idx);
+        let (ps, rs) = mh.sig();
+        def_type_ids.push(intern_sig(ps, rs));
+    }
+    let user_base = b + 8 + needed_math.len() as u32;
     for (i, f) in reach_fns.iter().enumerate() {
-        fn_indices.insert(f.name.clone(), b + 6 + i as u32);
+        fn_indices.insert(f.name.clone(), user_base + i as u32);
         def_type_ids.push(intern_sig(fn_wasm_params(&f.params), hir_to_wasm_valtype(&f.ret).into_iter().collect()));
     }
 
     let mut bodies = vec![
         build_rt_alloc(), build_rt_alloc_zero(rt.alloc), build_rt_reset(),
+        build_rt_mark(), build_rt_rewind(),
         build_rt_memcpy(), build_rt_buf_wrap(rt.alloc), build_rt_slice_wrap(rt.alloc),
     ];
+    for &mh in &needed_math {
+        bodies.push(build_helper_body(mh, math_indices.get(&MathHelper::SinF32).copied(), math_indices.get(&MathHelper::SinF64).copied()));
+    }
     let mut stats = CodegenStats {
         emitted_functions: reach_fns.len(),
         stripped_functions: module.functions.len().saturating_sub(reach_fns.len()),
         ..CodegenStats::default()
     };
     for f in &reach_fns {
-        bodies.push(FnCompiler::new(module, &layouts, &proof, &fn_indices, rt, f, &mut stats).compile(f)?);
+        bodies.push(FnCompiler::new(module, &layouts, &proof, &fn_indices, &math_indices, rt, f, &mut stats).compile(f)?);
     }
 
     let mut out = Vec::with_capacity(2048);
@@ -124,14 +140,16 @@ pub fn emit_wasm32(
     sec.clear(); push_uleb(&mut sec, 1); sec.push(0x00); push_uleb(&mut sec, opts.initial_memory_pages.max(1));
     push_section(&mut out, 5, &sec);
 
-    // Section 6: Global ($heap_ptr = HEAP_BASE)
-    sec.clear(); push_uleb(&mut sec, 1); sec.extend_from_slice(&[i32t.byte(), 0x01, 0x41]);
-    push_sleb32(&mut sec, HEAP_BASE); sec.push(0x0B);
+    // Section 6: Globals ($heap_ptr = HEAP_BASE, $mark_sp = 0)
+    sec.clear(); push_uleb(&mut sec, 2);
+    sec.extend_from_slice(&[i32t.byte(), 0x01, 0x41]); push_sleb32(&mut sec, HEAP_BASE); sec.push(0x0B);
+    sec.extend_from_slice(&[i32t.byte(), 0x01, 0x41, 0x00, 0x0B]);
     push_section(&mut out, 6, &sec);
 
     // Section 7: Export
     let mut exports: Vec<(&str, u8, u32)> = vec![
         ("memory", 0x02, 0), ("vuro_alloc", 0x00, rt.alloc), ("vuro_reset", 0x00, rt.reset),
+        ("vuro_mark", 0x00, rt.mark), ("vuro_rewind", 0x00, rt.rewind),
         ("vuro_buf_wrap", 0x00, rt.buf_wrap), ("vuro_slice_wrap", 0x00, rt.slice_wrap),
     ];
     for name in &exported_names { if let Some(&idx) = fn_indices.get(name) { exports.push((name.as_str(), 0x00, idx)); } }
@@ -234,7 +252,8 @@ fn finish_body(extra_locals: &[WasmValType], code: &[u8]) -> Vec<u8> {
 
 fn build_rt_alloc() -> Vec<u8> {
     let mut c = Vec::new();
-    c.extend_from_slice(&[0x23, 0x00, 0x41, 0x07, 0x6A, 0x41, 0x78, 0x71, 0x22, 0x01]);
+    // 16-byte alignment for SIMD128 v128.load/store safety: ($heap_ptr + 15) & -16
+    c.extend_from_slice(&[0x23, 0x00, 0x41, 0x0F, 0x6A, 0x41, 0x70, 0x71, 0x22, 0x01]);
     c.extend_from_slice(&[0x20, 0x00, 0x41, 0x00, 0x4A, 0x04, 0x7F, 0x20, 0x00, 0x05, 0x41, 0x00, 0x0B, 0x6A, 0x21, 0x02]);
     c.extend_from_slice(&[0x3F, 0x00, 0x41, 0x10, 0x74, 0x21, 0x03]);
     c.extend_from_slice(&[0x20, 0x02, 0x20, 0x03, 0x4B, 0x04, 0x40, 0x20, 0x02, 0x20, 0x03, 0x6B, 0x41]);
@@ -246,23 +265,37 @@ fn build_rt_alloc() -> Vec<u8> {
 
 fn build_rt_alloc_zero(alloc_fn: u32) -> Vec<u8> {
     let mut c = vec![0x20, 0x00, 0x10]; push_uleb(&mut c, alloc_fn);
-    c.extend_from_slice(&[0x21, 0x01, 0x41, 0x00, 0x21, 0x02, 0x02, 0x40, 0x03, 0x40, 0x20, 0x02, 0x20, 0x00, 0x4F, 0x0D, 0x01]);
-    c.extend_from_slice(&[0x20, 0x01, 0x20, 0x02, 0x6A, 0x41, 0x00, 0x3A, 0x00, 0x00, 0x20, 0x02, 0x41, 0x01, 0x6A, 0x21, 0x02, 0x0C, 0x00, 0x0B, 0x0B, 0x20, 0x01]);
-    finish_body(&[WasmValType::I32; 2], &c)
+    // memory.fill(ptr, 0, max(size, 0))
+    c.extend_from_slice(&[0x22, 0x01, 0x41, 0x00, 0x20, 0x00, 0x41, 0x00, 0x4A, 0x04, 0x7F, 0x20, 0x00, 0x05, 0x41, 0x00, 0x0B, 0xFC, 0x0B, 0x00, 0x20, 0x01]);
+    finish_body(&[WasmValType::I32], &c)
 }
 
 fn build_rt_reset() -> Vec<u8> {
-    let mut c = vec![0x41]; push_sleb32(&mut c, HEAP_BASE); c.extend_from_slice(&[0x24, 0x00]);
+    let mut c = vec![0x41]; push_sleb32(&mut c, HEAP_BASE); c.extend_from_slice(&[0x24, 0x00, 0x41, 0x00, 0x24, 0x01]);
+    finish_body(&[], &c)
+}
+
+fn build_rt_mark() -> Vec<u8> {
+    let mut c = Vec::new();
+    c.extend_from_slice(&[0x23, 0x01, 0x41]); push_sleb32(&mut c, 512);
+    c.extend_from_slice(&[0x4F, 0x04, 0x40, 0x00, 0x0B]);
+    c.extend_from_slice(&[0x23, 0x01, 0x41, 0x02, 0x74, 0x23, 0x00, 0x36, 0x02, 0x00]);
+    c.extend_from_slice(&[0x23, 0x01, 0x41, 0x01, 0x6A, 0x24, 0x01, 0x23, 0x00]);
+    finish_body(&[], &c)
+}
+
+fn build_rt_rewind() -> Vec<u8> {
+    let c = [
+        0x23, 0x01, 0x45, 0x04, 0x40, 0x00, 0x0B,
+        0x23, 0x01, 0x41, 0x01, 0x6B, 0x24, 0x01,
+        0x23, 0x01, 0x41, 0x02, 0x74, 0x28, 0x02, 0x00, 0x24, 0x00,
+    ];
     finish_body(&[], &c)
 }
 
 fn build_rt_memcpy() -> Vec<u8> {
-    let c = [
-        0x41, 0x00, 0x21, 0x03, 0x02, 0x40, 0x03, 0x40, 0x20, 0x03, 0x20, 0x02, 0x4F, 0x0D, 0x01,
-        0x20, 0x00, 0x20, 0x03, 0x6A, 0x20, 0x01, 0x20, 0x03, 0x6A, 0x2D, 0x00, 0x00, 0x3A, 0x00, 0x00,
-        0x20, 0x03, 0x41, 0x01, 0x6A, 0x21, 0x03, 0x0C, 0x00, 0x0B, 0x0B,
-    ];
-    finish_body(&[WasmValType::I32], &c)
+    let c = [0x20, 0x00, 0x20, 0x01, 0x20, 0x02, 0xFC, 0x0A, 0x00, 0x00];
+    finish_body(&[], &c)
 }
 
 fn build_rt_buf_wrap(alloc_fn: u32) -> Vec<u8> {
@@ -281,15 +314,17 @@ fn build_rt_slice_wrap(alloc_fn: u32) -> Vec<u8> {
 
 struct FnCompiler<'a> {
     module: &'a HirModule, layouts: &'a LayoutTable, proof: &'a ProofIndex,
-    fn_indices: &'a HashMap<String, u32>, rt: RtFns, fn_name: String, ret_ty: HirType,
+    fn_indices: &'a HashMap<String, u32>, math_indices: &'a HashMap<MathHelper, u32>, rt: RtFns, fn_name: String, ret_ty: HirType,
     param_count: u32, extra_locals: Vec<WasmValType>, scopes: Vec<HashMap<String, LocalBind>>,
+    hoisted_slices: HashMap<String, (u32, u32)>,
     code: Vec<u8>, stats: &'a mut CodegenStats,
 }
 
 impl<'a> FnCompiler<'a> {
+    #[allow(clippy::too_many_arguments)]
     fn new(
         module: &'a HirModule, layouts: &'a LayoutTable, proof: &'a ProofIndex,
-        fn_indices: &'a HashMap<String, u32>, rt: RtFns, f: &HirFn, stats: &'a mut CodegenStats,
+        fn_indices: &'a HashMap<String, u32>, math_indices: &'a HashMap<MathHelper, u32>, rt: RtFns, f: &HirFn, stats: &'a mut CodegenStats,
     ) -> Self {
         let (mut pscope, mut pidx) = (HashMap::new(), 0u32);
         for p in &f.params {
@@ -299,7 +334,7 @@ impl<'a> FnCompiler<'a> {
                 pscope.insert(p.name.clone(), LocalBind { idx: pidx, ty: p.ty.clone(), is_scalar_inout: false }); pidx += 1;
             }
         }
-        Self { module, layouts, proof, fn_indices, rt, fn_name: f.name.clone(), ret_ty: f.ret.clone(), param_count: pidx, extra_locals: Vec::new(), scopes: vec![pscope], code: Vec::new(), stats }
+        Self { module, layouts, proof, fn_indices, math_indices, rt, fn_name: f.name.clone(), ret_ty: f.ret.clone(), param_count: pidx, extra_locals: Vec::new(), scopes: vec![pscope], hoisted_slices: HashMap::new(), code: Vec::new(), stats }
     }
 
     fn alloc_local(&mut self, vt: WasmValType) -> u32 { let i = self.param_count + self.extra_locals.len() as u32; self.extra_locals.push(vt); i }
@@ -442,13 +477,19 @@ impl<'a> FnCompiler<'a> {
                 if let Some(vt) = hir_to_wasm_valtype(&lty) { let vl = self.alloc_local(vt); self.lset(vl); self.emit_store_at(b.idx, off, vl, &lty); }
             }
             HirStmt::IndexSet { target, target_ty, index, value, span } => {
-                let b = self.lookup(target)?;
-                let len = self.i32_loc(); self.ld32(b.idx, 4); self.lset(len);
-                let idx = self.emit_checked_index(index, len, *span)?;
                 let ety = match target_ty { HirType::Slice(e) | HirType::SharedSlice(e) => (**e).clone(), HirType::Buffer => HirType::Prim(PrimType::U8), _ => return Err("bad IndexSet".into()) };
+                let esz = self.layouts.type_size(&ety) as i32;
+                let hoisted = self.hoisted_slices.get(target).copied();
+                let (len, addr_base) = if let Some((dp, ln)) = hoisted { (ln, Some(dp)) } else {
+                    let b = self.lookup(target)?;
+                    let l = self.i32_loc(); self.ld32(b.idx, 4); self.lset(l); (l, None)
+                };
+                let idx = self.emit_checked_index(index, len, *span)?;
                 self.emit_expr(value)?;
                 let vl = self.alloc_local(hir_to_wasm_valtype(&ety).unwrap()); self.lset(vl);
-                let addr = self.elem_addr_from_hdr(b.idx, 0, idx, self.layouts.type_size(&ety) as i32);
+                let addr = if let Some(dp) = addr_base { self.elem_addr(dp, idx, esz) } else {
+                    let b = self.lookup(target)?; self.elem_addr_from_hdr(b.idx, 0, idx, esz)
+                };
                 self.emit_store_at(addr, 0, vl, &ety);
             }
             HirStmt::TableColSet { table, struct_name, col_index, index, value, span, .. } => {
@@ -479,6 +520,20 @@ impl<'a> FnCompiler<'a> {
                 let vt = if is64 { WasmValType::I64 } else { WasmValType::I32 };
                 let (cur, lim) = (self.alloc_local(vt), self.alloc_local(vt));
                 self.emit_expr(start)?; self.lset(cur); self.emit_expr(end)?; self.lset(lim);
+                // Hoist invariant Slice/SharedSlice headers (data_ptr + len) out of loop body
+                let mut newly_hoisted = Vec::new();
+                for sname in collect_hoistable_slices(body) {
+                    if self.hoisted_slices.contains_key(&sname) || sname == *var { continue; }
+                    if let Ok(b) = self.lookup(&sname) {
+                        if matches!(b.ty, HirType::Slice(_) | HirType::SharedSlice(_)) {
+                            let (dp, ln) = (self.i32_loc(), self.i32_loc());
+                            self.ld32(b.idx, 0); self.lset(dp);
+                            self.ld32(b.idx, 4); self.lset(ln);
+                            self.hoisted_slices.insert(sname.clone(), (dp, ln));
+                            newly_hoisted.push(sname);
+                        }
+                    }
+                }
                 let exit_cmp = match (is64, is_s, *inclusive) {
                     (false, true, false) => 0x4E, (false, true, true) => 0x4A, (false, false, false) => 0x4F, (false, false, true) => 0x4B,
                     (true, true, false) => 0x59, (true, true, true) => 0x55, (true, false, false) => 0x5A, (true, false, true) => 0x56,
@@ -495,6 +550,7 @@ impl<'a> FnCompiler<'a> {
                 self.ltee(cur);
                 if !*inclusive { self.lget(lim); self.op(exit_cmp); self.br_if(1); } else { self.op(0x1A); }
                 self.br(0); self.op(0x0B); self.op(0x0B);
+                for sname in newly_hoisted { self.hoisted_slices.remove(&sname); }
             }
             HirStmt::While { cond, body, .. } => {
                 self.code.extend_from_slice(&[0x02, 0x40, 0x03, 0x40]);
@@ -524,6 +580,7 @@ impl<'a> FnCompiler<'a> {
             HirExprKind::Binary { op, lhs, rhs } => self.emit_binary(*op, lhs, rhs, expr.span)?,
             HirExprKind::Cast { expr: inner, to } => self.emit_cast(inner, *to)?,
             HirExprKind::Call { callee, args, .. } => self.emit_call(callee, args)?,
+            HirExprKind::Intrinsic { op, args } => self.emit_intrinsic(*op, args, &expr.ty)?,
             HirExprKind::StructInit { struct_name, fields } => {
                 let sl = self.layouts.structs.get(struct_name).ok_or("unknown struct")?.clone();
                 let ptr = self.i32_loc(); self.alloc_const(sl.size as i32); self.lset(ptr);
@@ -597,11 +654,18 @@ impl<'a> FnCompiler<'a> {
                 self.st32(hdr, 0, data); self.st32(hdr, 4, n); self.lget(hdr);
             }
             HirExprKind::SliceGet { slice, index } => {
-                self.emit_expr(slice)?; let sh = self.i32_loc(); self.lset(sh);
-                let len = self.i32_loc(); self.ld32(sh, 4); self.lset(len);
-                let idx = self.emit_checked_index(index, len, expr.span)?;
-                let addr = self.elem_addr_from_hdr(sh, 0, idx, self.layouts.type_size(&expr.ty) as i32);
-                self.emit_load_at(addr, 0, &expr.ty);
+                let hoisted = match &slice.kind { HirExprKind::Var(vn) => self.hoisted_slices.get(vn).copied(), _ => None };
+                if let Some((dp, len)) = hoisted {
+                    let idx = self.emit_checked_index(index, len, expr.span)?;
+                    let addr = self.elem_addr(dp, idx, self.layouts.type_size(&expr.ty) as i32);
+                    self.emit_load_at(addr, 0, &expr.ty);
+                } else {
+                    self.emit_expr(slice)?; let sh = self.i32_loc(); self.lset(sh);
+                    let len = self.i32_loc(); self.ld32(sh, 4); self.lset(len);
+                    let idx = self.emit_checked_index(index, len, expr.span)?;
+                    let addr = self.elem_addr_from_hdr(sh, 0, idx, self.layouts.type_size(&expr.ty) as i32);
+                    self.emit_load_at(addr, 0, &expr.ty);
+                }
             }
             HirExprKind::SliceLen { slice } | HirExprKind::BufferLen { buffer: slice } => { self.emit_expr(slice)?; self.mem(0x28, 2, 4); }
             HirExprKind::BufferNew { capacity } => {
@@ -837,13 +901,120 @@ impl<'a> FnCompiler<'a> {
             (PrimType::I64, PrimType::F32) => self.op(0xB4), (PrimType::U64, PrimType::F32) => self.op(0xB5), (PrimType::F64, PrimType::F32) => self.op(0xB6),
             (PrimType::I32, PrimType::F64) => self.op(0xB7), (PrimType::U32 | PrimType::U8 | PrimType::Bool, PrimType::F64) => self.op(0xB8),
             (PrimType::I64, PrimType::F64) => self.op(0xB9), (PrimType::U64, PrimType::F64) => self.op(0xBA), (PrimType::F32, PrimType::F64) => self.op(0xBB),
-            (PrimType::F32, PrimType::I32) => self.op(0xA8), (PrimType::F32, PrimType::U32) => self.op(0xA9),
-            (PrimType::F32, PrimType::U8) => { self.op(0xA9); self.i32_const(0xFF); self.op(0x71); }
-            (PrimType::F32, PrimType::I64) => self.op(0xAE), (PrimType::F32, PrimType::U64) => self.op(0xAF),
-            (PrimType::F64, PrimType::I32) => self.op(0xAA), (PrimType::F64, PrimType::U32) => self.op(0xAB),
-            (PrimType::F64, PrimType::U8) => { self.op(0xAB); self.i32_const(0xFF); self.op(0x71); }
-            (PrimType::F64, PrimType::I64) => self.op(0xB0), (PrimType::F64, PrimType::U64) => self.op(0xB1),
+            (PrimType::F32, PrimType::I32) => self.code.extend_from_slice(&[0xFC, 0x00]),
+            (PrimType::F32, PrimType::U32) => self.code.extend_from_slice(&[0xFC, 0x01]),
+            (PrimType::F32, PrimType::U8) => {
+                self.code.extend_from_slice(&[0xFC, 0x01]);
+                let t = self.i32_loc(); self.ltee(t); self.i32_const(255); self.lget(t); self.i32_const(255); self.op(0x49); self.op(0x1B);
+            }
+            (PrimType::F32, PrimType::I64) => self.code.extend_from_slice(&[0xFC, 0x04]),
+            (PrimType::F32, PrimType::U64) => self.code.extend_from_slice(&[0xFC, 0x05]),
+            (PrimType::F64, PrimType::I32) => self.code.extend_from_slice(&[0xFC, 0x02]),
+            (PrimType::F64, PrimType::U32) => self.code.extend_from_slice(&[0xFC, 0x03]),
+            (PrimType::F64, PrimType::U8) => {
+                self.code.extend_from_slice(&[0xFC, 0x03]);
+                let t = self.i32_loc(); self.ltee(t); self.i32_const(255); self.lget(t); self.i32_const(255); self.op(0x49); self.op(0x1B);
+            }
+            (PrimType::F64, PrimType::I64) => self.code.extend_from_slice(&[0xFC, 0x06]),
+            (PrimType::F64, PrimType::U64) => self.code.extend_from_slice(&[0xFC, 0x07]),
             _ => {}
+        }
+        Ok(())
+    }
+
+    fn emit_intrinsic(&mut self, op: MathOp, args: &[HirExpr], rty: &HirType) -> Result<(), String> {
+        if op == MathOp::PackRgba8 {
+            let acc = self.i32_loc(); self.i32_const(0); self.lset(acc);
+            for (i, a) in args.iter().enumerate() {
+                self.emit_expr(a)?;
+                self.f32_const(0.0); self.op(0x97); self.f32_const(1.0); self.op(0x96);
+                self.f32_const(255.0); self.op(0x94); self.f32_const(0.5); self.op(0x92);
+                self.code.extend_from_slice(&[0xFC, 0x01]); self.i32_const(0xFF); self.op(0x71);
+                if i > 0 { self.i32_const((i * 8) as i32); self.op(0x74); }
+                self.lget(acc); self.op(0x72); self.lset(acc);
+            }
+            self.lget(acc); return Ok(());
+        }
+        let HirType::Prim(p) = *rty else { return Err("intrinsic non-prim".into()); };
+        if p.is_float() {
+            let f64m = p == PrimType::F64;
+            match op {
+                MathOp::Sqrt => { self.emit_expr(&args[0])?; self.op(if f64m { 0x9F } else { 0x91 }); }
+                MathOp::Abs => { self.emit_expr(&args[0])?; self.op(if f64m { 0x99 } else { 0x8B }); }
+                MathOp::Floor => { self.emit_expr(&args[0])?; self.op(if f64m { 0x9C } else { 0x8E }); }
+                MathOp::Ceil => { self.emit_expr(&args[0])?; self.op(if f64m { 0x9B } else { 0x8D }); }
+                MathOp::Min => { self.emit_expr(&args[0])?; self.emit_expr(&args[1])?; self.op(if f64m { 0xA4 } else { 0x96 }); }
+                MathOp::Max => { self.emit_expr(&args[0])?; self.emit_expr(&args[1])?; self.op(if f64m { 0xA5 } else { 0x97 }); }
+                MathOp::Clamp => {
+                    self.emit_expr(&args[0])?; self.emit_expr(&args[1])?; self.op(if f64m { 0xA5 } else { 0x97 });
+                    self.emit_expr(&args[2])?; self.op(if f64m { 0xA4 } else { 0x96 });
+                }
+                MathOp::Fract => {
+                    let t = self.alloc_local(if f64m { WasmValType::F64 } else { WasmValType::F32 });
+                    self.emit_expr(&args[0])?; self.ltee(t); self.lget(t);
+                    self.op(if f64m { 0x9C } else { 0x8E }); self.op(if f64m { 0xA1 } else { 0x93 });
+                }
+                MathOp::Mix => {
+                    let a = self.alloc_local(if f64m { WasmValType::F64 } else { WasmValType::F32 });
+                    self.emit_expr(&args[0])?; self.ltee(a);
+                    self.emit_expr(&args[1])?; self.lget(a); self.op(if f64m { 0xA1 } else { 0x93 });
+                    self.emit_expr(&args[2])?; self.op(if f64m { 0xA2 } else { 0x94 }); self.op(if f64m { 0xA0 } else { 0x92 });
+                }
+                MathOp::Smoothstep => {
+                    let vt = if f64m { WasmValType::F64 } else { WasmValType::F32 };
+                    let (e0, t) = (self.alloc_local(vt), self.alloc_local(vt));
+                    self.emit_expr(&args[0])?; self.lset(e0);
+                    self.emit_expr(&args[2])?; self.lget(e0); self.op(if f64m { 0xA1 } else { 0x93 });
+                    self.emit_expr(&args[1])?; self.lget(e0); self.op(if f64m { 0xA1 } else { 0x93 });
+                    self.op(if f64m { 0xA3 } else { 0x95 });
+                    if f64m { self.f64_const(0.0); self.op(0xA5); self.f64_const(1.0); self.op(0xA4); }
+                    else { self.f32_const(0.0); self.op(0x97); self.f32_const(1.0); self.op(0x96); }
+                    self.ltee(t); self.lget(t); self.op(if f64m { 0xA2 } else { 0x94 });
+                    if f64m { self.f64_const(3.0); self.f64_const(2.0); self.lget(t); self.op(0xA2); self.op(0xA1); self.op(0xA2); }
+                    else { self.f32_const(3.0); self.f32_const(2.0); self.lget(t); self.op(0x94); self.op(0x93); self.op(0x94); }
+                }
+                MathOp::FastSin | MathOp::FastCos => {
+                    let &fi = self.math_indices.get(&MathHelper::FastSinF32).ok_or("missing fast_sin helper")?;
+                    self.emit_expr(&args[0])?; if f64m { self.op(0xB6); }
+                    if op == MathOp::FastCos { self.f32_const(1.5707964); self.op(0x92); }
+                    self.call_fn(fi); if f64m { self.op(0xBB); }
+                }
+                MathOp::Sin | MathOp::Cos | MathOp::Exp | MathOp::Atan2 => {
+                    let mh = MathHelper::for_intrinsic(op, rty).ok_or("missing math helper")?;
+                    let &fi = self.math_indices.get(&mh).ok_or("unregistered math helper")?;
+                    for a in args { self.emit_expr(a)?; }
+                    self.call_fn(fi);
+                }
+                MathOp::PackRgba8 => unreachable!(),
+            }
+            return Ok(());
+        }
+        // Integer abs/min/max/clamp
+        let is64 = matches!(p, PrimType::I64 | PrimType::U64);
+        let is_s = matches!(p, PrimType::I32 | PrimType::I64);
+        let vt = if is64 { WasmValType::I64 } else { WasmValType::I32 };
+        let (lt_op, gt_op) = match (is64, is_s) {
+            (false, true) => (0x48, 0x4A), (false, false) => (0x49, 0x4B),
+            (true, true) => (0x53, 0x55), (true, false) => (0x54, 0x56),
+        };
+        match op {
+            MathOp::Abs => {
+                let x = self.alloc_local(vt); self.emit_expr(&args[0])?; self.lset(x);
+                if is64 { self.i64_const(0); self.lget(x); self.op(0x7D); self.lget(x); self.lget(x); self.i64_const(0); self.op(0x53); self.op(0x1B); }
+                else { self.i32_const(0); self.lget(x); self.op(0x6B); self.lget(x); self.lget(x); self.i32_const(0); self.op(0x48); self.op(0x1B); }
+            }
+            MathOp::Min | MathOp::Max => {
+                let (a, b) = (self.alloc_local(vt), self.alloc_local(vt));
+                self.emit_expr(&args[0])?; self.lset(a); self.emit_expr(&args[1])?; self.lset(b);
+                self.lget(a); self.lget(b); self.lget(a); self.lget(b); self.op(if op == MathOp::Min { lt_op } else { gt_op }); self.op(0x1B);
+            }
+            MathOp::Clamp => {
+                let (x, lo, hi) = (self.alloc_local(vt), self.alloc_local(vt), self.alloc_local(vt));
+                self.emit_expr(&args[0])?; self.lset(x); self.emit_expr(&args[1])?; self.lset(lo); self.emit_expr(&args[2])?; self.lset(hi);
+                self.lget(lo); self.lget(x); self.lget(x); self.lget(lo); self.op(lt_op); self.op(0x1B); self.lset(x);
+                self.lget(hi); self.lget(x); self.lget(x); self.lget(hi); self.op(gt_op); self.op(0x1B);
+            }
+            _ => return Err(format!("wasm32: unsupported int intrinsic `{}`", op.name())),
         }
         Ok(())
     }
@@ -1196,4 +1367,54 @@ impl<'a> FnCompiler<'a> {
         }
         Ok(())
     }
+}
+
+fn collect_hoistable_slices(stmts: &[HirStmt]) -> Vec<String> {
+    let (mut used, mut dirty) = (Vec::new(), HashSet::new());
+    scan_hoist_stmts(stmts, &mut used, &mut dirty);
+    let mut seen = HashSet::new();
+    used.into_iter().filter(|n| !dirty.contains(n) && seen.insert(n.clone())).collect()
+}
+
+fn scan_hoist_stmts(stmts: &[HirStmt], used: &mut Vec<String>, dirty: &mut HashSet<String>) {
+    for s in stmts {
+        match s {
+            HirStmt::Let { name, value, .. } => { dirty.insert(name.clone()); scan_hoist_expr(value, used, dirty); }
+            HirStmt::Assign { name, value, .. } => { dirty.insert(name.clone()); scan_hoist_expr(value, used, dirty); }
+            HirStmt::FieldSet { var, value, .. } => { dirty.insert(var.clone()); scan_hoist_expr(value, used, dirty); }
+            HirStmt::IndexSet { target, target_ty, index, value, .. } => {
+                if matches!(target_ty, HirType::Slice(_) | HirType::SharedSlice(_)) { used.push(target.clone()); }
+                scan_hoist_expr(index, used, dirty); scan_hoist_expr(value, used, dirty);
+            }
+            HirStmt::TableColSet { index, value, .. } | HirStmt::TableRowSet { index, value, .. } => {
+                scan_hoist_expr(index, used, dirty); scan_hoist_expr(value, used, dirty);
+            }
+            HirStmt::If { cond, then_body, else_body, .. } => {
+                scan_hoist_expr(cond, used, dirty); scan_hoist_stmts(then_body, used, dirty); scan_hoist_stmts(else_body, used, dirty);
+            }
+            HirStmt::ForRange { var, start, end, body, .. } => {
+                dirty.insert(var.clone()); scan_hoist_expr(start, used, dirty); scan_hoist_expr(end, used, dirty); scan_hoist_stmts(body, used, dirty);
+            }
+            HirStmt::While { cond, body, .. } => { scan_hoist_expr(cond, used, dirty); scan_hoist_stmts(body, used, dirty); }
+            HirStmt::Match { scrutinee, arms, .. } => {
+                scan_hoist_expr(scrutinee, used, dirty);
+                for a in arms { scan_hoist_stmts(&a.body, used, dirty); if let Some(v) = &a.value { scan_hoist_expr(v, used, dirty); } }
+            }
+            HirStmt::Lease { body, .. } => scan_hoist_stmts(body, used, dirty),
+            HirStmt::Return { value: Some(v), .. } | HirStmt::Pre { cond: v, .. }
+            | HirStmt::ExprStmt { expr: v, .. } | HirStmt::AwaitSlot { expr: Some(v), .. } => scan_hoist_expr(v, used, dirty),
+            HirStmt::Return { value: None, .. } | HirStmt::AwaitSlot { expr: None, .. } => {}
+        }
+    }
+}
+
+fn scan_hoist_expr(e: &HirExpr, used: &mut Vec<String>, dirty: &mut HashSet<String>) {
+    match &e.kind {
+        HirExprKind::SliceGet { slice, .. } => if let HirExprKind::Var(vn) = &slice.kind { used.push(vn.clone()); }
+        HirExprKind::Call { args, .. } => { for a in args { if let HirExprKind::Var(vn) = &a.kind { dirty.insert(vn.clone()); } } }
+        HirExprKind::MatchExpr { arms, .. } => for a in arms { scan_hoist_stmts(&a.body, used, dirty); },
+        HirExprKind::BlockExpr { stmts, .. } => scan_hoist_stmts(stmts, used, dirty),
+        _ => {}
+    }
+    e.for_each_child(&mut |c| scan_hoist_expr(c, used, dirty));
 }

@@ -81,13 +81,16 @@ for fp in owned:
 
 manifest = tomllib.loads((crate_dir / "Cargo.toml").read_text(encoding="utf-8"))
 assert manifest["package"]["name"] == "vuro_cli_web_compiler"
-assert manifest["package"]["license"] == "Apache-2.0"
+assert manifest["package"].get("license-file") == "../../LICENSE" or manifest["package"].get("license") == "Apache-2.0"
 deps = manifest.get("dependencies", {})
 expected_deps = {
     "vuro_v15_unified": "../vuro_v15_unified",
     "linear_contract_checker": "../linear_contract_checker",
     "vuro_v15_codegen": "../vuro_v15_codegen",
     "wgsl_backend": "../wgsl_backend",
+    "vuro_web_ir": "../vuro_web_ir",
+    "vuro_wasm_simd_opt": "../vuro_wasm_simd_opt",
+    "glsl300_backend": "../glsl300_backend",
 }
 assert set(deps.keys()) == set(expected_deps.keys()), f"Ring-0 violation: found {deps}"
 for k, expected_path in expected_deps.items():
@@ -97,7 +100,7 @@ for sec in ("dev-dependencies", "build-dependencies"):
     assert len(manifest.get(sec, {})) == 0, f"Ring-0 violation: [{sec}] must be empty"
 
 pkg_json = json.loads((crate_dir / "dist/npm/package.json").read_text(encoding="utf-8"))
-assert pkg_json["name"] == "@vurolang/cli" and pkg_json["license"] == "Apache-2.0"
+assert pkg_json["name"] == "@vurolang/cli" and pkg_json["license"] in ("Apache-2.0", "SEE LICENSE IN LICENSE")
 assert len(pkg_json.get("dependencies", {})) == 0, "npm launcher must have 0 runtime deps"
 
 assert total_loc < 3600, f"total LOC budget exceeded: {total_loc} >= 3600"
@@ -266,7 +269,7 @@ set -e
 if command -v ruby >/dev/null 2>&1; then
   ruby -c "$CRATE_DIR/dist/vuro.rb" >/dev/null
 fi
-VURO_BIN="$VURO_BIN" node "$CRATE_DIR/dist/npm/bin/vuro.mjs" version | grep -q "vuro 1.5.0"
+VURO_BIN="$VURO_BIN" node "$CRATE_DIR/dist/npm/bin/vuro.mjs" version | grep -q "vuro 1.6.0"
 echo "[OK] Distribution templates (install.sh SHA-256 + tamper, vuro.rb, npx @vurolang/cli launcher) verified"
 
 echo "=== [PLT-032] ALL CHECKS PASSED ==="

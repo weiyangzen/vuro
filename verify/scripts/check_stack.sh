@@ -2,8 +2,8 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-B3_EXEC_SCRIPTS="${B3EHIVE_EXEC_SCRIPTS:-$HOME/.claude/skills/execution-cron-builder/scripts}"
-B3_LEARN_SCRIPTS="${B3EHIVE_LEARN_SCRIPTS:-$HOME/.claude/skills/learn-cron-builder/scripts}"
+B3_EXEC_SCRIPTS="${B3EHIVE_EXEC_SCRIPTS:-$HOME/.codex/skills/execution-cron-builder/scripts}"
+B3_LEARN_SCRIPTS="${B3EHIVE_LEARN_SCRIPTS:-$HOME/.codex/skills/learn-cron-builder/scripts}"
 
 python3 "$B3_EXEC_SCRIPTS/validate_blueprint_stack.py" stack "$REPO_ROOT/blueprint_stack.json" --repo-root "$REPO_ROOT"
 python3 "$B3_EXEC_SCRIPTS/validate_blueprint_stack.py" boundaries "$REPO_ROOT/blueprint_stack.json" --repo-root "$REPO_ROOT"

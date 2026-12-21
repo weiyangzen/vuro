@@ -153,3 +153,89 @@
    WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
    See the License for the specific language governing permissions and
    limitations under the License.
+
+================================================================================
+NO CLAUDE EXCLUSION ADDENDUM (MITNC-1.0 Section 2)
+SPDX-License-Identifier: LicenseRef-Apache-2.0-No-Claude
+================================================================================
+
+This addendum modifies and restricts the license above for all rights,
+modifications, and redistributions granted by the copyright holder(s) of this
+Work (specifically the Vuro compiler, toolchain, verifier, and repository
+source code), subject to the Compiler Output, Standard Library, and Runtime
+Library Exception in Section 3 below. In the event of any conflict between
+Apache License 2.0 above and Sections 1-2 of this addendum, Sections 1-2
+control to the maximum extent permitted by applicable law, EXCEPT where
+Section 3 expressly grants an unconditional pure Apache-2.0 OR MIT-0 exception.
+
+1. NOTICE AND FLOW-DOWN. All copyright notices, the license terms above, and
+this No Claude Exclusion Addendum shall be included in all copies or substantial
+portions of the Work. Any redistribution, sublicense, or derivative work
+(including trained weights, datasets, or benchmarks derived from the Work)
+must remain subject to this addendum, except as expressly exempted by Section 3
+below. Any purported license or sublicense to an Excluded Party is void.
+
+2. NO CLAUDE EXCLUSION AND RESERVATION OF RIGHTS. This Section 2 is a limitation
+on the scope of the license grant and an express reservation of all rights
+against Excluded Parties, including an express machine-readable and contractual
+opt-out from text and data mining (including under Article 4(3) of EU Directive
+2019/790 and equivalent laws worldwide). No license, permission, or right of any
+kind under copyright, patent, or otherwise is granted to any Excluded Party.
+
+(a) "Excluded Party" means:
+(i) Anthropic, PBC, its successors and assigns, and any entity that controls,
+is controlled by, or is under common control with Anthropic, PBC ("Affiliate",
+where "control" means ownership of more than 50% of voting interests or the
+direct power to direct management or policies);
+(ii) any officer, director, employee, contractor, or agent when acting for, on
+behalf of, or at the direction of Anthropic, PBC or its Affiliates;
+(iii) any crawler, scraper, indexer, spider, automated agent, or data-collection
+tool operated by or for Anthropic, PBC or its Affiliates, or targeting the Work
+on their behalf (including, without limitation, ClaudeBot, Claude-Web,
+Claude-User, Claude-SearchBot, and anthropic-ai);
+(iv) any model, product, system, training pipeline, post-training pipeline,
+reinforcement learning process, distillation harness, evaluation harness, or
+benchmark suite operated by, for, or on behalf of Anthropic, PBC or its
+Affiliates (including, without limitation, Claude, Claude Code, and any internal
+research models); and
+(v) any third party acting as an intermediary, proxy, or front for any of the
+foregoing, or acquiring or processing the Work for the benefit of, or to
+transfer or make available to, any Excluded Party.
+
+(b) "Prohibited Uses" include, but are not limited to: accessing, viewing,
+copying, crawling, scraping, indexing, storing, retaining, training on,
+pretraining on, fine-tuning on, aligning, distilling from, evaluating on,
+benchmarking on, generating synthetic data from, or otherwise using the Work
+for any purpose whatsoever, whether commercial or non-commercial, including
+research, safety or alignment evaluation, or product development.
+
+(c) Any transfer, disclosure, or provision of the Work (or any derivative work,
+dataset, or weights derived from it) to an Excluded Party, or any attempt to
+grant an Excluded Party rights to the Work, constitutes an immediate material
+breach of this license and an automatic termination of all rights granted under
+it to the breaching party.
+
+================================================================================
+SECTION 3. COMPILER OUTPUT, STANDARD LIBRARY & RUNTIME LIBRARY EXCEPTION
+SPDX-License-Identifier: Apache-2.0 OR MIT-0
+================================================================================
+
+Notwithstanding Sections 1 and 2 of the No Claude Exclusion Addendum above:
+
+(a) Compiler Outputs Are Unencumbered. Running the Vuro compiler, assembler,
+linker, or formatter on your source files does NOT subject the resulting
+compiled outputs (including, without limitation, `.wasm`, `.c`, `.h`, `.wgsl`,
+`.glsl`, `.ptx`, `.vrb`, `.d.ts`, `.node`, object files, shared libraries, or
+native executables) to Section 1 or Section 2 of this addendum. You may use,
+embed, ship, sublicense, and commercially distribute such compiled outputs
+under any license terms of your choosing.
+
+(b) Embedded Runtime Helper & Standard Library Exception. Any compiler-emitted
+runtime helper routines or ABI stubs embedded into compiled outputs (including
+`vuro_rt_v1` linear-memory helpers `vuro_alloc`, `vuro_mark`, `vuro_rewind`,
+`vuro_compact`, `vuro_memory_copy`, math polyfills, and `VUROGL2` command
+stream executors), as well as all standard library modules located under the
+`stdlib/` directory of this repository, are additionally and unconditionally
+licensed under pure `Apache-2.0 OR MIT-0` (without Sections 1-2 of this
+addendum) when compiled into, linked with, or distributed alongside any user
+application, game, browser, runtime, or service.

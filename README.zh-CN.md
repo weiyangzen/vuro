@@ -5,7 +5,8 @@
 
 [English](README.md) · **简体中文** · [日本語](README.ja.md)
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: Apache-2.0 + No Claude (产物: Apache-2.0 OR MIT-0)](https://img.shields.io/badge/License-Apache--2.0_%2B_No_Claude_(Output_MIT--0)-crimson.svg)](LICENSE)
+[![Release: v1.6.0](https://img.shields.io/badge/Release-v1.6.0-blue.svg)](stdlib/README.md)
 [![Compiler Ring-0: 0 External Crates](https://img.shields.io/badge/Compiler_Ring--0-0_External_Crates-informational.svg)](docs/open_seams/ring0_ring1_policy_v33.json)
 [![Lean 4.34: 0 sorry](https://img.shields.io/badge/Lean_4.34-0_sorry_%C2%B7_78%2F78_b3elean-2ea44f.svg)](verify/waves/v3_3_stack_cert_report.md)
 [![Diff Fuzz: 10,000/10,000 · 0 Mismatches](https://img.shields.io/badge/4--Way_Diff_Fuzz-10%2C000%2F10%2C000_%C2%B7_0_Mismatches-2ea44f.svg)](verify/gates/MIG-011.sh)
@@ -17,17 +18,27 @@
 
 ---
 
-## Vuro v1.5 是什么
+## Vuro v1.6 是什么
 
-**Vuro v1.5** 是一门 Apache-2.0 开源、仅含 **18 个关键字**（`module`、`extern`、`struct`、`enum`、`fn`、`let`、`mut`、`inout`、`if`、`else`、`for`、`in`、`while`、`match`、`return`、`lease`、`effect`、`pre`）的静态编译语言，专注于**数据导向热核计算、零 GC 多租户安全沙箱与跨 CPU/Wasm/GPU 可移植算子**，100% 运行在 Node.js、Bun、主流浏览器、macOS/Linux/Windows、WebGPU 与 CUDA 开放平台上，无任何私有运行时绑定。
+**Vuro v1.6** 是一门仅含 **18 个关键字**（`module`、`extern`、`struct`、`enum`、`fn`、`let`、`mut`、`inout`、`if`、`else`、`for`、`in`、`while`、`match`、`return`、`lease`、`effect`、`pre`）的开放平台静态编译语言，专注于**数据导向热核计算、零 GC 多租户安全沙箱、小游戏与跨 CPU/Wasm/GPU 可移植算子**，100% 运行在 Node.js、Bun、主流浏览器、微信/抖音小游戏运行时、macOS/Linux/Windows、WebGL2、WebGPU 与 CUDA 上，无任何私有运行时绑定。
 
-从**同一份 `.vuro` 源码**出发，Ring-0（`0` 外部 Crate 依赖）统一编译器在 `< 15 ms` 内完成线性区间越界证明、`lease(buf)` 防别名/防分离、`SharedSlice<T>` 强制原子写与传递式 `effect(pure)` 校验，并将嵌套扁平结构体自动拆分为连续 **Auto-SoA** 列布局（`Table<T>`），一键输出：
+从**同一份 `.vuro` 源码**出发，Ring-0（`0` 外部 Crate 依赖）统一编译器在 `< 15 ms` 内完成线性区间越界证明、`lease(buf)` 防别名/防分离、`SharedSlice<T>` 强制原子写与传递式 `effect(pure)` 校验，并将嵌套扁平结构体自动拆分为连续 **Auto-SoA** 列布局（`Table<T>`），通过唯一 CLI `vuro build` 一键输出全部 9 种目标：
 
-1. **零 LLVM 纯 Rust WebAssembly（`Tier C1`）**：`< 5 ms` 输出 `<= 10 KB` 的 `.wasm` + `.d.ts` + 可执行 `\0asm` `VRB2` 能力封装包；编译器本体也可编译为 **`272.8 KiB` gzip-9** 的零导入浏览器 Wasm（`vuro_web_compiler.wasm`）。
-2. **ISO C11 原生可执行文件与零 `node-gyp` N-API v8 `.node` 插件（`Tier C2`）**：诚实标注调用系统 `cc -O3`，内联 ~100 行极简 N-API 头文件（零 Python `gyp`、零 `node-addon-api`）。
-3. **通用 WebGPU `.wgsl`（`Ring-0`）**：零硬编码模板，`< 0.1 ms` 将任意 `@shader(workgroup = N)` Auto-SoA 变换与 `workgroupBarrier()` 树归约直接下沉为标准 WGSL。
-4. **通用 CUDA `sm_86` `.ptx`（`Ring-0`，零 `nvcc`）**：直接将通用 Auto-SoA 算子与 `shfl.sync.bfly.b32` Warp 归约编译为 PTX ISA 7.8。
-5. **可选 Alive2 风格逐程序翻译验证（`--verify-ir` / `@verify(tv)`）**：将真实用户优化前后 HIR 提取至 Lean 4.34（`bv_decide` + `Init`-only 反射校验器），对不可验证的 `@fast_math` 浮点与 `effect(io)` 函数诚实标注 `SKIPPED`。
+1. **零 LLVM 纯 Rust WebAssembly（`wasm`、`wasm32-simd128`、`wasm32-scalar`、`vrb`）**：`< 5 ms` 编译，`0` 宿主导入，按需 DCE，统一 `vuro_rt_v1` 16 字节 SIMD 对齐线性内存（`vuro_mark`/`vuro_rewind`、`HEAP_BASE = 4096`）、`Slice<T>` 循环头外提，以及自举浏览器编译器（`vuro_web_compiler.wasm`，核心版 `290.1 KiB` gzip-9 / 全量 WebGL2+SIMD 版 `351.0 KiB` gzip-9）。
+2. **ISO C11 原生可执行文件与零 `node-gyp` N-API v8 `.node` 插件（`c11`、`native`、`napi`）**：诚实标注调用系统 `cc -O3`，内联 ~100 行 N-API 头文件（零 Python `gyp`），支持 `-Wl,-dead_strip`/`--gc-sections`、内容哈希缓存与 macOS `--universal2`。
+3. **WebGL2 GLSL ES 3.00（`glsl300`）与 `VUROGL2` 命令流执行器**：`#version 300 es`（`tf-map`/`vertex`/`fragment`、`std140`、`flat` 整型插值）配合零依赖执行器（`HostStateGuard` + `ZeroIpcStateGuard` 消除每帧同步 `gl.getParameter()` IPC 卡顿）。
+4. **通用 WebGPU `.wgsl`（`wgsl`）与 CUDA `sm_86` `.ptx`（零 `nvcc`）**：零硬编码模板，动态下沉任意 `@shader(workgroup = N)` Auto-SoA 变换与归约。
+5. **可选 Alive2 风格逐程序翻译验证（`--verify-ir` / `@verify(tv)`）**：将真实用户优化前后 HIR 提取至 Lean 4.34（`bv_decide` + `Init`-only 反射校验器），对浮点与 `effect(io)` 函数诚实标注 `SKIPPED`。
+
+### v1.6.0 核心新增能力
+
+- **唯一官方 9 目标 CLI 与零样板单核编译**：`vuro build kernel.vuro --target wasm32-simd128,wasm32-scalar,wasm,c11 -o dist/` 单条命令输出多端产物；单核自动推导默认 `wasm-kernel` 接口，不再强制手写 `.web.json`（保留 `vuro-web` 兼容别名）。
+- **14+3 内置纯数学原语（`0` 宿主导入）**：内置 `sqrt`、`abs`、`min`、`max`、`floor`、`ceil`、`clamp`、`sin`、`cos`、`atan2`、`exp`、`fract`、`mix`、`smoothstep`（及可遮蔽 `fast_sin`、`fast_cos`、`pack_rgba8`），全后端按需 DCE 且**用户自定义 `fn` 优先遮蔽内置函数**（发非致命 `W_SHADOW_INTRINSIC` 警告，100% 兼容 v1.5 代码）。
+- **五端统一非陷阱饱和浮点转整数**：`RefEval`、`Wasm32`（`trunc_sat`）、`SIMD128`（`0xFD 0xF8/0xF9`）、零 UB `ISO C11`、`WGSL` 与 `GLSL300` 统一采用饱和强转语义，彻底消除跨端偏差与 C11 未定义行为。
+- **同仓官方标准库（[`stdlib/`](stdlib/README.md)）**：与 `v1.6.0` 同版本发布（不开多余小仓，纯 `Apache-2.0 OR MIT-0` 授权）：
+  - `stdlib/det/`：确定性 `mulberry32.vuro`、Castagnoli `crc32c.vuro`（通过 RFC 3720 `0xE3069283` 向量校验）与 `q16_16.vuro` 定点数学。
+  - `stdlib/web_runtime/`：零依赖小游戏通用加载器 `minigame_loader.mjs`（支持标准 `WebAssembly` / 微信 `WXWebAssembly` / 抖音 `TTWebAssembly` + SIMD128→Scalar 自动降级 + `vuro_rt_v1` 内存视图刷新）与 `webgl2_executor.mjs`。
+  - `stdlib/web_gfx/`：10 万实例 LOD 与八面体图集（`instances/`）、Clustered Forward+ 通用光照（`lighting/`）、Specular AA 与 GLSL ES 3.00 Karis Bloom（`aa/`）、批量 `Mat4` 变换与几何打包（`geom/`）。
 
 ---
 
@@ -114,12 +125,16 @@
 # 1. 一键复现 Hero 1 浏览器编译器（<1.5 MiB）、公平竞品 ABBA/BAAB 与反作弊 Linter：
 bash verify/repro_all_v33.sh
 
-# 2. 运行裁剪版原生 Vuro v1.5 CLI（931.5 KiB）：
+# 2. 运行裁剪版原生 Vuro v1.6 CLI（1.05 MiB，统一 9 目标）：
 ./platform/vuro_cli_web_compiler/target/release/vuro check --json targets/migrate/hero1_vurolang_playground/particles_10k.vuro
-./platform/vuro_cli_web_compiler/target/release/vuro build targets/migrate/hero1_vurolang_playground/particles_10k.vuro --target wasm -o /tmp/particles.wasm
+./platform/vuro_cli_web_compiler/target/release/vuro build stdlib/det/crc32c.vuro --target wasm,c11 -o /tmp/vuro_det/
+./platform/vuro_cli_web_compiler/target/release/vuro build stdlib/web_gfx/geom/mat4_xform.vuro --target wasm32-simd128,wasm32-scalar -o /tmp/vuro_gfx/
 
 # 3. 运行 Wave A/B/C 全链路门禁与 78/78 b3elean 栈认证：
 bash verify/gates/M-017.sh
 ```
 
-采用 **[Apache-2.0](LICENSE)** 协议开源（Ring-0 与 Ring-1 全链 `0` GPL/AGPL/LGPL 依赖）。
+## 开源许可说明
+
+- **编译器、工具链与验证器源码**：采用 **[Apache-2.0 + No Claude Exclusion](LICENSE)**（`LicenseRef-Apache-2.0-No-Claude`；Ring-0 与 Ring-1 全链 `0` GPL/AGPL/LGPL 依赖，排除 Anthropic、Claude 与 Claude Code）。
+- **编译器输出产物、运行时辅助代码与 `stdlib/` 例外条款（第 3 节）**：使用 Vuro 编译器生成的全部产物（`.wasm`、`.c`、`.wgsl`、`.glsl`、`.ptx`、`.vrb`、`.node` 与原生二进制）、内嵌 `vuro_rt_v1` / `VUROGL2` 运行时辅助代码以及 [`stdlib/`](stdlib/) 下的全部官方标准库，均无条件采用纯 **`Apache-2.0 OR MIT-0`** 双许可，绝不向用户的小游戏、应用、浏览器或商业软件传递任何附加限制。

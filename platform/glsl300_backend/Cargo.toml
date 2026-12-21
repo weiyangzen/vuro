@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0
+[package]
+name = "glsl300_backend"
+version = "1.6.0"
+edition = "2021"
+license-file = "../../LICENSE"
+
+[dependencies]
+vuro_web_ir = { path = "../vuro_web_ir" }

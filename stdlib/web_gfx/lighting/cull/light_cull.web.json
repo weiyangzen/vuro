@@ -1,0 +1,3 @@
+{
+  "stages": [{"entry": "light_cull", "stage": "wasm-kernel"}]
+}

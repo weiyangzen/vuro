@@ -11,7 +11,7 @@ use linear_contract_checker::{check_module, Severity};
 use vuro_v15_unified::diag::json_escape;
 use vuro_v15_unified::{
     BinOp, EffectKind, HirExpr, HirExprKind, HirFn, HirMatchArm, HirModule, HirParam, HirPattern,
-    HirStmt, HirType, PrimType, ReduceOp, Span, UnaryOp,
+    HirStmt, HirType, MathOp, PrimType, ReduceOp, Span, UnaryOp,
 };
 
 pub const MAX_WGSL_WORKGROUP_SIZE: u32 = 256;
@@ -987,7 +987,28 @@ impl<'a> WgslCompiler<'a> {
                     }
                 }
             }
-            HirExprKind::Cast { expr: inner, to } => format!("{}({})", WgslScalarTy::from_prim(*to).map(|t| t.wgsl_name()).unwrap_or("f32"), self.emit_expr(inner, ctx, ind)),
+            HirExprKind::Cast { expr: inner, to } => {
+                let ie = self.emit_expr(inner, ctx, ind);
+                match (&inner.ty, to) {
+                    (HirType::Prim(PrimType::F32), PrimType::I32) => format!("i32(clamp({ie}, -2147483648.0f, 2147483520.0f))"),
+                    (HirType::Prim(PrimType::F32), PrimType::U32) => format!("u32(clamp({ie}, 0.0f, 4294967040.0f))"),
+                    _ => format!("{}({ie})", WgslScalarTy::from_prim(*to).map(|t| t.wgsl_name()).unwrap_or("f32")),
+                }
+            }
+            HirExprKind::Intrinsic { op, args } => {
+                let fa: Vec<String> = args.iter().map(|a| self.emit_expr(a, ctx, ind)).collect();
+                match op {
+                    MathOp::Sqrt | MathOp::Abs | MathOp::Min | MathOp::Max | MathOp::Floor | MathOp::Ceil
+                    | MathOp::Clamp | MathOp::Sin | MathOp::Cos | MathOp::Atan2 | MathOp::Exp
+                    | MathOp::Fract | MathOp::Mix | MathOp::Smoothstep => format!("{}({})", op.name(), fa.join(", ")),
+                    MathOp::FastSin => format!("sin({})", fa[0]),
+                    MathOp::FastCos => format!("cos({})", fa[0]),
+                    MathOp::PackRgba8 => format!(
+                        "(u32(clamp({}, 0.0f, 1.0f) * 255.0f + 0.5f) | (u32(clamp({}, 0.0f, 1.0f) * 255.0f + 0.5f) << 8u) | (u32(clamp({}, 0.0f, 1.0f) * 255.0f + 0.5f) << 16u) | (u32(clamp({}, 0.0f, 1.0f) * 255.0f + 0.5f) << 24u))",
+                        fa[0], fa[1], fa[2], fa[3]
+                    ),
+                }
+            }
             HirExprKind::Call { callee, args, .. } => {
                 let ps: Vec<HirParam> = self.fn_map.get(callee.as_str()).map(|f| f.params.clone()).unwrap_or_default();
                 let fa: Vec<String> = args.iter().enumerate().map(|(i, a)| {

@@ -1,8 +1,8 @@
 {
   "name": "@vurolang/cli",
-  "version": "1.5.0",
-  "description": "1-command launcher for the Ring-0 unified Vuro v1.5 compiler & <15ms linear contract checker",
-  "license": "Apache-2.0",
+  "version": "1.6.0",
+  "description": "1-command launcher for the Ring-0 unified Vuro v1.6 compiler & <15ms linear contract checker",
+  "license": "SEE LICENSE IN LICENSE",
   "type": "module",
   "bin": {
     "vuro": "./bin/vuro.mjs"

@@ -3,7 +3,8 @@
   "blueprint_item": "top#M-014",
   "blueprint_revision": "b3ehive-v3.3.0",
   "repository": "https://github.com/weiyangzen/vuro",
-  "root_license": "Apache-2.0",
+  "root_license": "LicenseRef-Apache-2.0-No-Claude",
+  "compiler_output_and_stdlib_exception": "Apache-2.0 OR MIT-0",
   "erratum_ref": "docs/RELEASE_ERRATUM_V14_V20.md",
   "enforcement_gate": "verify/gates/M-014.sh",
   "deprecated_git_tags": [
@@ -28,6 +29,7 @@
       "max_external_crates": 0,
       "allowed_dependency_kinds": ["workspace_local_path"],
       "allowed_spdx_licenses": ["Apache-2.0", "CC0-1.0"],
+      "allow_root_license_file": true,
       "legacy_inherited_root_license_crates": [
         "targets/cpu_io/edge_pack",
         "targets/migrate/web_plug"
@@ -127,8 +129,13 @@
     { "crate_dir": "platform/vuro_v15_codegen", "package_name": null, "item_id": "PLT-029", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
     { "crate_dir": "platform/verify_ir_tv", "package_name": null, "item_id": "PLT-030", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
     { "crate_dir": "platform/ring1_net_wasm_hitl", "package_name": null, "item_id": "PLT-031", "ring": "ring1", "status": "v33_planned", "disposition": "v33_ring1_iron", "spdx": "Apache-2.0" },
-    { "crate_dir": "platform/vuro_cli_web_compiler", "package_name": null, "item_id": "PLT-032", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
-    { "crate_dir": "platform/wgsl_backend", "package_name": null, "item_id": "PLT-033", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "Apache-2.0" },
+    { "crate_dir": "platform/vuro_cli_web_compiler", "package_name": null, "item_id": "PLT-032", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
+    { "crate_dir": "platform/wgsl_backend", "package_name": null, "item_id": "PLT-033", "ring": "ring0", "status": "v33_planned", "disposition": "v33_core_replacement", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
+    { "crate_dir": "platform/vuro_web_ir", "package_name": "vuro_web_ir", "item_id": "V16-WEB-IR", "ring": "ring0", "status": "v16_active", "disposition": "v16_unified_webgl2_simd", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
+    { "crate_dir": "platform/vuro_wasm_simd_opt", "package_name": "vuro_wasm_simd_opt", "item_id": "V16-SIMD", "ring": "ring0", "status": "v16_active", "disposition": "v16_unified_webgl2_simd", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
+    { "crate_dir": "platform/glsl300_backend", "package_name": "glsl300_backend", "item_id": "V16-GLSL300", "ring": "ring0", "status": "v16_active", "disposition": "v16_unified_webgl2_simd", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
+    { "crate_dir": "platform/vuro_webgl2_rt", "package_name": "vuro_webgl2_rt", "item_id": "V16-WEBGL2-RT", "ring": "ring0", "status": "v16_active", "disposition": "v16_unified_webgl2_simd", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
+    { "crate_dir": "platform/vuro_web_cli", "package_name": "vuro_web_cli", "item_id": "V16-WEB-CLI", "ring": "ring0", "status": "v16_active", "disposition": "v16_compat_alias", "spdx": "LicenseRef-Apache-2.0-No-Claude" },
     { "crate_dir": "targets/cpu_io/io_runtime", "package_name": "vuro-io-runtime", "item_id": "CIO-001", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
     { "crate_dir": "targets/cpu_io/codecs", "package_name": "vuro-codecs", "item_id": "CIO-002", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
     { "crate_dir": "targets/cpu_io/edge_pack", "package_name": "vuro-edge-pack", "item_id": "CIO-003", "ring": "ring0", "status": "on_disk", "disposition": "keep", "spdx": "Apache-2.0" },
@@ -264,8 +271,8 @@
     }
   ],
   "zero_proprietary_firewall": {
-    "policy": "100pct_standalone_apache2_open_core",
-    "scan_roots": ["docs", "platform", "targets", "blueprint_stack.json"],
+    "policy": "100pct_standalone_open_core_with_output_exception",
+    "scan_roots": ["docs", "platform", "stdlib", "targets", "blueprint_stack.json"],
     "forbidden_exact_token_count": 11,
     "forbidden_word_bounded_short_token_count": 1,
     "pattern_encoding_in_gate": "hex_encoded_bytes_fromhex",

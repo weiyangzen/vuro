@@ -18,7 +18,7 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 RECEIPT="$REPO_ROOT/verify/waves/wave6_receipt.json"
 GATE_SCRIPT="$REPO_ROOT/verify/gates/M-008.sh"
 STACK_CERT="$REPO_ROOT/formal/StackCert.lean"
-B3_EXEC="${B3EHIVE_EXEC_SCRIPTS:-$HOME/.claude/skills/execution-cron-builder/scripts}"
+B3_EXEC="${B3EHIVE_EXEC_SCRIPTS:-$HOME/.codex/skills/execution-cron-builder/scripts}"
 
 export PATH="$HOME/.elan/bin:$HOME/.cargo/bin:$HOME/.nvm/versions/node/v22.14.0/bin:$PATH"
 export CARGO_TERM_COLOR=never

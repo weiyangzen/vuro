@@ -5,7 +5,8 @@
 
 **English** · [简体中文](README.zh-CN.md) · [日本語](README.ja.md)
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: Apache-2.0 + No Claude (Output: Apache-2.0 OR MIT-0)](https://img.shields.io/badge/License-Apache--2.0_%2B_No_Claude_(Output_MIT--0)-crimson.svg)](LICENSE)
+[![Release: v1.6.0](https://img.shields.io/badge/Release-v1.6.0-blue.svg)](stdlib/README.md)
 [![Compiler Ring-0: 0 External Crates](https://img.shields.io/badge/Compiler_Ring--0-0_External_Crates-informational.svg)](docs/open_seams/ring0_ring1_policy_v33.json)
 [![Lean 4.34: 0 sorry](https://img.shields.io/badge/Lean_4.34-0_sorry_%C2%B7_78%2F78_b3elean-2ea44f.svg)](verify/waves/v3_3_stack_cert_report.md)
 [![Diff Fuzz: 10,000/10,000 · 0 Mismatches](https://img.shields.io/badge/4--Way_Diff_Fuzz-10%2C000%2F10%2C000_%C2%B7_0_Mismatches-2ea44f.svg)](verify/gates/MIG-011.sh)
@@ -17,17 +18,27 @@
 
 ---
 
-## What Vuro v1.5 Is
+## What Vuro v1.6 Is
 
-**Vuro v1.5** is an open-platform, Apache-2.0, **18-keyword** compiled language (`module`, `extern`, `struct`, `enum`, `fn`, `let`, `mut`, `inout`, `if`, `else`, `for`, `in`, `while`, `match`, `return`, `lease`, `effect`, `pre`) designed for **hot data-oriented kernels, zero-GC multi-tenant sandboxes, and portable CPU/Wasm/GPU compute** — running natively on Node.js, Bun, standard browsers, macOS/Linux/Windows, WebGPU, and CUDA with zero proprietary runtime lock-in.
+**Vuro v1.6** is an open-platform, **18-keyword** compiled language (`module`, `extern`, `struct`, `enum`, `fn`, `let`, `mut`, `inout`, `if`, `else`, `for`, `in`, `while`, `match`, `return`, `lease`, `effect`, `pre`) designed for **hot data-oriented kernels, zero-GC multi-tenant sandboxes, mini-games, and portable CPU/Wasm/GPU compute** — running natively on Node.js, Bun, standard browsers, WeChat/Douyin mini-game runtimes, macOS/Linux/Windows, WebGL2, WebGPU, and CUDA with zero proprietary runtime lock-in.
 
-From **one `.vuro` source file**, the Ring-0 (`0` external crates) unified compiler checks linear bounds, aliasing `lease(buf)`, `SharedSlice<T>` atomics, and transitive `effect(pure)` in `< 15 ms`, flattens nested flat structs into contiguous **Auto-SoA** columns (`Table<T>`), and emits:
+From **one `.vuro` source file**, the Ring-0 (`0` external crates) unified compiler checks linear bounds, aliasing `lease(buf)`, `SharedSlice<T>` atomics, and transitive `effect(pure)` in `< 15 ms`, flattens nested flat structs into contiguous **Auto-SoA** columns (`Table<T>`), and emits all 9 targets through one CLI (`vuro build --target ...`):
 
-1. **Zero-LLVM Pure-Rust WebAssembly (`Tier C1`)**: `<= 10 KB` `.wasm` + `.d.ts` + executable `\0asm` `VRB2` envelope in `< 5 ms`, plus a **`272.8 KiB` gzip-9** self-hosted browser compiler (`vuro_web_compiler.wasm`, `0` host imports).
-2. **ISO C11 Native Binaries & Zero-`node-gyp` Node-API v8 `.node` Addons (`Tier C2`)**: compiled with system `cc -O3` (explicitly credited) and an inline ~100-line N-API header (`0` Python `gyp`, `0` `node-addon-api`).
-3. **General WebGPU `.wgsl` (`Ring-0`)**: zero hardcoded templates, lowering arbitrary `@shader(workgroup = N)` Auto-SoA transforms and `workgroupBarrier()` tree reductions in `< 0.1 ms`.
-4. **General CUDA `sm_86` `.ptx` (`Ring-0`, `0` `nvcc`)**: lowering arbitrary Auto-SoA kernels and `shfl.sync.bfly.b32` warp reductions directly to PTX ISA 7.8.
-5. **Opt-In Alive2-Style Translation Validation (`--verify-ir` / `@verify(tv)`)**: lowers real user pre/post HIR into Lean 4.34 (`bv_decide` + `Init`-only reflective checker), honestly tagging `@fast_math` float and `effect(io)` functions `SKIPPED`.
+1. **Zero-LLVM Pure-Rust WebAssembly (`wasm`, `wasm32-simd128`, `wasm32-scalar`, `vrb`)**: `< 5 ms` builds with `0` host imports, demand-driven DCE, `vuro_rt_v1` 16-byte SIMD-aligned linear allocator (`vuro_mark`/`vuro_rewind`, `HEAP_BASE = 4096`), `Slice<T>` header loop hoisting, and a self-hosted browser compiler (`vuro_web_compiler.wasm`, `290.1 KiB` gzip-9 core / `351.0 KiB` gzip-9 with WebGL2+SIMD).
+2. **ISO C11 Native Binaries & Zero-`node-gyp` Node-API v8 `.node` Addons (`c11`, `native`, `napi`)**: compiled with system `cc -O3` (explicitly credited), inline ~100-line N-API header (`0` Python `gyp`), `-Wl,-dead_strip`/`--gc-sections`, hash build caching, and macOS `--universal2` fat binaries.
+3. **WebGL2 GLSL ES 3.00 (`glsl300`) & `VUROGL2` Command-Stream Runtime**: `#version 300 es` (`tf-map`/`vertex`/`fragment`, `std140`, `flat` integer varyings) paired with a zero-dep executor (`HostStateGuard` + `ZeroIpcStateGuard` eliminating synchronous `gl.getParameter()` IPC stalls).
+4. **General WebGPU `.wgsl` (`wgsl`) & CUDA `sm_86` `.ptx` (`0` `nvcc`)**: zero hardcoded templates, lowering arbitrary `@shader(workgroup = N)` Auto-SoA transforms and reductions dynamically.
+5. **Opt-In Alive2-Style Translation Validation (`--verify-ir` / `@verify(tv)`)**: lowers real user pre/post HIR into Lean 4.34 (`bv_decide` + `Init`-only reflective checker), honestly tagging float and `effect(io)` functions `SKIPPED`.
+
+### What's New in v1.6.0
+
+- **Unified 9-Target CLI & Zero-Boilerplate Row Kernels**: `vuro build kernel.vuro --target wasm32-simd128,wasm32-scalar,wasm,c11 -o dist/` emits multiple targets in one invocation and auto-infers single-kernel `wasm-kernel` interfaces without requiring a `.web.json` manifest (`vuro-web` retained as a compatibility alias).
+- **14+3 Built-in Pure Math Intrinsics (`0` Host Imports)**: `sqrt`, `abs`, `min`, `max`, `floor`, `ceil`, `clamp`, `sin`, `cos`, `atan2`, `exp`, `fract`, `mix`, `smoothstep` (plus `fast_sin`, `fast_cos`, `pack_rgba8`) lowered across all backends with demand-driven DCE and **user-`fn`-shadows-intrinsic precedence** (`W_SHADOW_INTRINSIC`, 100% v1.5 compatible).
+- **Unified Non-Trapping Saturating Float-to-Int Casts**: identical saturating `f32`/`f64 -> i32|u32|u8|i64|u64` semantics across `RefEval`, `Wasm32` (`trunc_sat`), `SIMD128` (`0xFD 0xF8/0xF9`), zero-UB `ISO C11`, `WGSL`, and `GLSL300`.
+- **Bundled Official Standard Library ([`stdlib/`](stdlib/README.md))**: versioned in lockstep with `v1.6.0` (no extra repos, dual-licensed pure `Apache-2.0 OR MIT-0`):
+  - `stdlib/det/`: deterministic `mulberry32.vuro`, Castagnoli `crc32c.vuro` (RFC 3720 verified `0xE3069283`), and `q16_16.vuro` fixed-point math.
+  - `stdlib/web_runtime/`: zero-dep `minigame_loader.mjs` (`WebAssembly` / `WXWebAssembly` / `TTWebAssembly` + SIMD128→Scalar fallback + `vuro_rt_v1` arena helpers) and `webgl2_executor.mjs`.
+  - `stdlib/web_gfx/`: 100k-instance LOD & octahedral atlas (`instances/`), Clustered Forward+ lighting (`lighting/`), Specular AA & GLSL ES 3.00 Karis bloom (`aa/`), and batch `Mat4` / geometry packing (`geom/`).
 
 ---
 
@@ -128,12 +139,16 @@ Do **not** migrate workloads in this table to Vuro v1.5 — keep the right tool 
 # 1. Reproduce Hero 1 browser compiler (<1.5 MiB), fair peer ABBA/BAAB & anti-gaming linter:
 bash verify/repro_all_v33.sh
 
-# 2. Run the native Vuro v1.5 CLI (931.5 KiB stripped):
+# 2. Run the native Vuro v1.6 CLI (1.05 MiB stripped, 9 targets):
 ./platform/vuro_cli_web_compiler/target/release/vuro check --json targets/migrate/hero1_vurolang_playground/particles_10k.vuro
-./platform/vuro_cli_web_compiler/target/release/vuro build targets/migrate/hero1_vurolang_playground/particles_10k.vuro --target wasm -o /tmp/particles.wasm
+./platform/vuro_cli_web_compiler/target/release/vuro build stdlib/det/crc32c.vuro --target wasm,c11 -o /tmp/vuro_det/
+./platform/vuro_cli_web_compiler/target/release/vuro build stdlib/web_gfx/geom/mat4_xform.vuro --target wasm32-simd128,wasm32-scalar -o /tmp/vuro_gfx/
 
 # 3. Verify Wave A, Wave B, Wave C & full 78/78 b3elean stack certification:
 bash verify/gates/M-017.sh
 ```
 
-Licensed under **[Apache-2.0](LICENSE)** (`0` GPL/AGPL/LGPL dependencies across Ring-0 and Ring-1).
+## License
+
+- **Compiler, Toolchain & Verifier Source**: **[Apache-2.0 + No Claude Exclusion](LICENSE)** (`LicenseRef-Apache-2.0-No-Claude`; `0` GPL/AGPL/LGPL dependencies across Ring-0 and Ring-1). Excludes Anthropic, Claude, and Claude Code.
+- **Compiler Outputs, Runtime Helpers & `stdlib/` Exception (Section 3)**: All compiled outputs (`.wasm`, `.c`, `.wgsl`, `.glsl`, `.ptx`, `.vrb`, `.node`, native binaries), compiler-emitted `vuro_rt_v1` / `VUROGL2` runtime helpers, and all standard library modules under [`stdlib/`](stdlib/) are unconditionally dual-licensed under pure **`Apache-2.0 OR MIT-0`** with zero flow-down restrictions on user games, apps, browsers, or commercial software.

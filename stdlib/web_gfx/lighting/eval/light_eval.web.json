@@ -1,0 +1,9 @@
+{
+  "stages": [
+    {
+      "stage": "fragment",
+      "entry": "light_eval",
+      "uniforms": ["d2", "invRange2", "cosTheta", "cosOuter", "cosInner", "radius2", "voh"]
+    }
+  ]
+}

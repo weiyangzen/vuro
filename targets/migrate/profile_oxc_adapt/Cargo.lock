@@ -182,7 +182,7 @@ checksum = "3bd1574e617a9a6c1f8f8181bd7e841e1f20e4277607ef28945765188d6284d4"
 
 [[package]]
 name = "linear_contract_checker"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "vuro_v15_unified",
 ]
@@ -722,7 +722,7 @@ dependencies = [
 
 [[package]]
 name = "vuro_v15_codegen"
-version = "1.5.0"
+version = "1.6.0"
 dependencies = [
  "linear_contract_checker",
  "vuro_v15_unified",
@@ -730,7 +730,7 @@ dependencies = [
 
 [[package]]
 name = "vuro_v15_unified"
-version = "1.5.0"
+version = "1.6.0"
 
 [[package]]
 name = "writeable"

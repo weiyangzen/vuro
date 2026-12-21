@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: Apache-2.0
+module geom::pack;
+
+struct VertexRow {
+    nx:f32, ny:f32, nz:f32,
+    sizePx:f32,
+    onx:f32, ony:f32, onz:f32,
+    tx:f32, ty:f32, tz:f32,
+    fade:f32
+}
+
+@shader(workgroup = 64)
+fn geom_pack(
+    inout a:Table<VertexRow>,
+    sx:f32, sy:f32, sz:f32,
+    bandLow:f32, bandHigh:f32
+) -> void effect(pure) {
+    let zero: f32 = 0.0;
+    let one: f32 = 1.0;
+    let eps: f32 = 0.00001;
+    let pole: f32 = 0.95;
+    let two: f32 = 2.0;
+    let three: f32 = 3.0;
+    let invSpan: f32 = one / max(bandHigh - bandLow, 0.0001);
+    for i in 0..a.len() {
+        let nx = a.nx[i] * sx;
+        let ny = a.ny[i] * sy;
+        let nz = a.nz[i] * sz;
+        let len = sqrt(nx * nx + ny * ny + nz * nz);
+        let safe = max(len, eps);
+        let unx = if len > eps { nx / safe } else { zero };
+        let uny = if len > eps { ny / safe } else { one };
+        let unz = if len > eps { nz / safe } else { zero };
+
+        a.onx[i] = unx;
+        a.ony[i] = uny;
+        a.onz[i] = unz;
+
+        let nearPole = abs(uny) >= pole;
+        let rx = if nearPole { one } else { zero };
+        let ry = if nearPole { zero } else { one };
+        let cx = ry * unz;
+        let cy = -rx * unz;
+        let cz = rx * uny - ry * unx;
+        let tlen = max(sqrt(cx * cx + cy * cy + cz * cz), eps);
+        a.tx[i] = cx / tlen;
+        a.ty[i] = cy / tlen;
+        a.tz[i] = cz / tlen;
+
+        let t = clamp((a.sizePx[i] - bandLow) * invSpan, zero, one);
+        a.fade[i] = t * t * (three - two * t);
+    }
+}

@@ -17,7 +17,7 @@ pub use diag::{diagnostics_to_json, Diagnostic, Span};
 pub use hir::{
     align_up, compute_soa_layout, verify_hir_module, FnAttrs, HirEnum, HirExpr, HirExprKind,
     HirExternFn, HirField, HirFn, HirMatchArm, HirModule, HirParam, HirPattern, HirStmt,
-    HirStruct, HirType, HirVariant, PrimType, ReduceOp, SoaColumn, SoaLayout,
+    HirStruct, HirType, HirVariant, MathOp, PrimType, ReduceOp, SoaColumn, SoaLayout,
 };
 pub use lexer::{lex, Keyword, Token, TokenKind, KEYWORDS};
 pub use parser::parse;

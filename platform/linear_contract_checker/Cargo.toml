@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "linear_contract_checker"
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
-description = "Decidable <15 ms Ring-0 Linear-Interval & Difference-Logic Static Contract Checker and Structured JSON fix_hint Engine for Vuro v1.5"
-license = "Apache-2.0"
+description = "Decidable <15 ms Ring-0 Linear-Interval & Difference-Logic Static Contract Checker and Structured JSON fix_hint Engine for Vuro v1.6"
+license-file = "../../LICENSE"
 
 [lib]
 name = "linear_contract_checker"

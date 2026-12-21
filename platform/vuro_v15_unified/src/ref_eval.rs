@@ -309,6 +309,11 @@ impl<'a> RefEval<'a> {
                 eval_binary(*op, lv, rv, self.config.int_mode)
             }
             HirExprKind::Cast { expr: inner, to } => eval_cast(self.eval_expr(inner, frame)?, *to),
+            HirExprKind::Intrinsic { op, args } => {
+                let mut eval_args = Vec::with_capacity(args.len());
+                for a in args { eval_args.push(self.eval_expr(a, frame)?); }
+                eval_intrinsic(*op, &eval_args)
+            }
             HirExprKind::Call { callee, args, is_extern } => {
                 if *is_extern { return Err(EvalError::UnknownFunction(format!("extern `{}`", callee))); }
                 let mut eval_args = Vec::with_capacity(args.len());
@@ -653,11 +658,15 @@ fn eval_binary(op: BinOp, lv: Value, rv: Value, mode: IntMode) -> Result<Value, 
 }
 
 fn eval_cast(v: Value, to: PrimType) -> Result<Value, EvalError> {
+    match v {
+        Value::F32(x) => return Ok(match to { PrimType::I32 => Value::I32(x as i32), PrimType::I64 => Value::I64(x as i64), PrimType::U32 => Value::U32(x as u32), PrimType::U64 => Value::U64(x as u64), PrimType::U8 => Value::U8(x as u8), PrimType::F32 => Value::F32(x), PrimType::F64 => Value::F64(x as f64), PrimType::Bool => Value::Bool(x != 0.0), PrimType::Void => Value::Void }),
+        Value::F64(x) => return Ok(match to { PrimType::I32 => Value::I32(x as i32), PrimType::I64 => Value::I64(x as i64), PrimType::U32 => Value::U32(x as u32), PrimType::U64 => Value::U64(x as u64), PrimType::U8 => Value::U8(x as u8), PrimType::F32 => Value::F32(x as f32), PrimType::F64 => Value::F64(x), PrimType::Bool => Value::Bool(x != 0.0), PrimType::Void => Value::Void }),
+        _ => {}
+    }
     let (f, i) = match v {
         Value::I32(x) => (x as f64, x as i128), Value::I64(x) => (x as f64, x as i128),
         Value::U32(x) => (x as f64, x as i128), Value::U64(x) => (x as f64, x as i128),
-        Value::U8(x) => (x as f64, x as i128), Value::F32(x) => (x as f64, x as i128),
-        Value::F64(x) => (x, x as i128), Value::Bool(b) => (if b { 1.0 } else { 0.0 }, if b { 1 } else { 0 }),
+        Value::U8(x) => (x as f64, x as i128), Value::Bool(b) => (if b { 1.0 } else { 0.0 }, if b { 1 } else { 0 }),
         _ => return Err(EvalError::TypeError("invalid cast source".into())),
     };
     Ok(match to {
@@ -666,6 +675,32 @@ fn eval_cast(v: Value, to: PrimType) -> Result<Value, EvalError> {
         PrimType::U8 => Value::U8(i as u8), PrimType::F32 => Value::F32(f as f32),
         PrimType::F64 => Value::F64(f), PrimType::Bool => Value::Bool(i != 0), PrimType::Void => Value::Void,
     })
+}
+
+fn fast_sin_f32(x: f32) -> f32 {
+    let t = x * 0.15915494_f32; let r = (t - (t + 0.5_f32).floor()) * 6.2831855_f32;
+    let y = 1.2732395_f32 * r - 0.40528473_f32 * r * r.abs(); y * (0.775_f32 + 0.225_f32 * y.abs())
+}
+
+fn eval_intrinsic(op: MathOp, args: &[Value]) -> Result<Value, EvalError> {
+    if let (MathOp::PackRgba8, [Value::F32(r), Value::F32(g), Value::F32(b), Value::F32(a)]) = (op, args) {
+        let q = |v: f32| -> u32 { (v.clamp(0.0, 1.0) * 255.0 + 0.5) as u32 & 0xFF };
+        return Ok(Value::U32(q(*r) | (q(*g) << 8) | (q(*b) << 16) | (q(*a) << 24)));
+    }
+    match args {
+        [Value::F32(x)] => Ok(Value::F32(match op { MathOp::Sqrt => x.sqrt(), MathOp::Abs => x.abs(), MathOp::Floor => x.floor(), MathOp::Ceil => x.ceil(), MathOp::Sin => x.sin(), MathOp::Cos => x.cos(), MathOp::Exp => x.exp(), MathOp::Fract => *x - x.floor(), MathOp::FastSin => fast_sin_f32(*x), MathOp::FastCos => fast_sin_f32(*x + 1.5707964), _ => return Err(EvalError::TypeError("bad f32 intrinsic".into())) })),
+        [Value::F64(x)] => Ok(Value::F64(match op { MathOp::Sqrt => x.sqrt(), MathOp::Abs => x.abs(), MathOp::Floor => x.floor(), MathOp::Ceil => x.ceil(), MathOp::Sin => x.sin(), MathOp::Cos => x.cos(), MathOp::Exp => x.exp(), MathOp::Fract => *x - x.floor(), MathOp::FastSin => fast_sin_f32(*x as f32) as f64, MathOp::FastCos => fast_sin_f32(*x as f32 + 1.5707964) as f64, _ => return Err(EvalError::TypeError("bad f64 intrinsic".into())) })),
+        [Value::F32(a), Value::F32(b)] => Ok(Value::F32(match op { MathOp::Min => a.min(*b), MathOp::Max => a.max(*b), MathOp::Atan2 => a.atan2(*b), _ => return Err(EvalError::TypeError("bad f32 bin".into())) })),
+        [Value::F64(a), Value::F64(b)] => Ok(Value::F64(match op { MathOp::Min => a.min(*b), MathOp::Max => a.max(*b), MathOp::Atan2 => a.atan2(*b), _ => return Err(EvalError::TypeError("bad f64 bin".into())) })),
+        [Value::F32(a), Value::F32(b), Value::F32(c)] => Ok(Value::F32(match op { MathOp::Clamp => a.max(*b).min(*c), MathOp::Mix => *a + (*b - *a) * *c, MathOp::Smoothstep => { let t = ((*c - *a) / (*b - *a)).max(0.0).min(1.0); t * t * (3.0 - 2.0 * t) } _ => return Err(EvalError::TypeError("bad f32 ter".into())) })),
+        [Value::F64(a), Value::F64(b), Value::F64(c)] => Ok(Value::F64(match op { MathOp::Clamp => a.max(*b).min(*c), MathOp::Mix => *a + (*b - *a) * *c, MathOp::Smoothstep => { let t = ((*c - *a) / (*b - *a)).max(0.0).min(1.0); t * t * (3.0 - 2.0 * t) } _ => return Err(EvalError::TypeError("bad f64 ter".into())) })),
+        [Value::I32(x)] if op == MathOp::Abs => Ok(Value::I32(x.wrapping_abs())), [Value::I64(x)] if op == MathOp::Abs => Ok(Value::I64(x.wrapping_abs())),
+        [Value::I32(a), Value::I32(b)] => Ok(Value::I32(if op == MathOp::Min { (*a).min(*b) } else { (*a).max(*b) })), [Value::I64(a), Value::I64(b)] => Ok(Value::I64(if op == MathOp::Min { (*a).min(*b) } else { (*a).max(*b) })),
+        [Value::U32(a), Value::U32(b)] => Ok(Value::U32(if op == MathOp::Min { (*a).min(*b) } else { (*a).max(*b) })), [Value::U64(a), Value::U64(b)] => Ok(Value::U64(if op == MathOp::Min { (*a).min(*b) } else { (*a).max(*b) })), [Value::U8(a), Value::U8(b)] => Ok(Value::U8(if op == MathOp::Min { (*a).min(*b) } else { (*a).max(*b) })),
+        [Value::I32(x), Value::I32(l), Value::I32(h)] if op == MathOp::Clamp => Ok(Value::I32((*x).max(*l).min(*h))), [Value::I64(x), Value::I64(l), Value::I64(h)] if op == MathOp::Clamp => Ok(Value::I64((*x).max(*l).min(*h))),
+        [Value::U32(x), Value::U32(l), Value::U32(h)] if op == MathOp::Clamp => Ok(Value::U32((*x).max(*l).min(*h))), [Value::U64(x), Value::U64(l), Value::U64(h)] if op == MathOp::Clamp => Ok(Value::U64((*x).max(*l).min(*h))), [Value::U8(x), Value::U8(l), Value::U8(h)] if op == MathOp::Clamp => Ok(Value::U8((*x).max(*l).min(*h))),
+        _ => Err(EvalError::TypeError(format!("unsupported intrinsic `{}`", op.name()))),
+    }
 }
 
 fn val_to_i128(v: &Value) -> Result<i128, EvalError> {

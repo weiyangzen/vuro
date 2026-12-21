@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "wgsl_backend"
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
-description = "Ring-0 pure-Rust general VuroHIR v1.5 to WebGPU WGSL compute shader compiler, validator, and deterministic CPU workgroup simulator"
-license = "Apache-2.0"
+description = "Ring-0 pure-Rust general VuroHIR v1.6 to WebGPU WGSL compute shader compiler, validator, and deterministic CPU workgroup simulator"
+license-file = "../../LICENSE"
 
 [lib]
 name = "wgsl_backend"

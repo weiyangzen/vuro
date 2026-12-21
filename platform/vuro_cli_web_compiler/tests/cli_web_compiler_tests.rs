@@ -232,7 +232,7 @@ fn test_wasm_c_abi_exports_roundtrip_and_safety() {
         ))
         .unwrap()
     };
-    assert_eq!(ver, "1.5.0");
+    assert_eq!(ver, "1.6.0");
 
     // Zero-length alloc/free must be safe no-op
     let p0 = vuro_web_alloc(0);
@@ -309,7 +309,7 @@ fn test_cli_binary_subcommands_check_run_fmt_verify_ir() {
 
     let v_out = Command::new(bin).arg("version").output().unwrap();
     assert!(v_out.status.success());
-    assert!(String::from_utf8_lossy(&v_out.stdout).contains("vuro 1.5.0"));
+    assert!(String::from_utf8_lossy(&v_out.stdout).contains("vuro 1.6.0"));
 
     let h_out = Command::new(bin).arg("--help").output().unwrap();
     assert!(h_out.status.success());

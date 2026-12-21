@@ -1,0 +1,9 @@
+{
+  "stages": [
+    {"entry":"advance","stage":"wasm-kernel"},
+    {"entry":"advance","stage":"tf-map"},
+    {"entry":"expand","stage":"tf-map"},
+    {"entry":"screen","stage":"vertex","uniforms":["scale"],"instances":["id"]},
+    {"entry":"paint","stage":"fragment","uniforms":["opacity"],"samplers":["image"]}
+  ]
+}

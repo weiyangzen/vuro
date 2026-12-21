@@ -1,0 +1,49 @@
+// SPDX-License-Identifier: Apache-2.0
+module instances::classify;
+
+struct Bounds {
+    x:f32, y:f32, z:f32, r:f32, hx:f32, hy:f32, hz:f32,
+    id:u32, prev:u32, rank:u32, key:u32, protected:u32,
+    row:u32, m0:u32, m1:u32, m2:u32, m3:u32
+}
+struct Vec4 { x:f32, y:f32, z:f32, w:f32 }
+
+fn boundary(t:f32, h:f32, prev:u32, k:u32) -> f32 {
+    let biased = if prev <= k { t-h } else { t+h };
+    return if prev == 255u32 { t } else { biased };
+}
+
+@shader(workgroup = 64)
+fn classify(inout a:Table<Bounds>,
+    left:Vec4, right:Vec4, bottom:Vec4, top:Vec4, front:Vec4, farPlane:Vec4,
+    depth:Vec4, near:f32, absPyy:f32, internalHeight:f32,
+    t0:f32, t1:f32, t2:f32, h:f32, orthographic:u32, rankLimit:u32
+) -> void effect(pure) {
+    for i in 0..a.len() {
+        let x = a.x[i];
+        let y = a.y[i];
+        let z = a.z[i];
+        let r = a.r[i];
+        let prev = a.prev[i];
+        let horizontal = (left.x*x + left.y*y + left.z*z + left.w) >= -r
+            && (right.x*x + right.y*y + right.z*z + right.w) >= -r;
+        let vertical = (bottom.x*x + bottom.y*y + bottom.z*z + bottom.w) >= -r
+            && (top.x*x + top.y*y + top.z*z + top.w) >= -r;
+        let longitudinal = (front.x*x + front.y*y + front.z*z + front.w) >= -r
+            && (farPlane.x*x + farPlane.y*y + farPlane.z*z + farPlane.w) >= -r;
+        let eligible = a.rank[i] <= rankLimit || a.protected[i] == 1u32;
+        let visible = horizontal && vertical && longitudinal && eligible;
+        let d = (depth.x*x + depth.y*y + depth.z*z + depth.w);
+        let keep = d-r <= near && near <= d+r;
+        let span = absPyy * internalHeight * r;
+        let size = if orthographic == 1u32 { span } else { span / max(near,d) };
+        let high = keep || size >= boundary(t0,h,prev,0u32);
+        let medium = size >= boundary(t1,h,prev,1u32);
+        let low = size >= boundary(t2,h,prev,2u32);
+        a.row[i] = i;
+        a.m0[i] = u32(visible && high);
+        a.m1[i] = u32(visible && !high && medium);
+        a.m2[i] = u32(visible && !high && !medium && low);
+        a.m3[i] = u32(visible && !high && !medium && !low);
+    }
+}

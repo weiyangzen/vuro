@@ -1,0 +1,3 @@
+{
+  "stages": [{"entry":"classify","stage":"wasm-kernel"}]
+}

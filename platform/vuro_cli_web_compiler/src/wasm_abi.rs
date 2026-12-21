@@ -110,7 +110,7 @@ pub extern "C" fn vuro_web_meta_len() -> usize {
     META_BUF.with(|b| b.borrow().len())
 }
 
-/// Pointer to the UTF-8 compiler version string (`"1.5.0"`).
+/// Pointer to the UTF-8 compiler version string (`"1.6.0"`).
 #[no_mangle]
 pub extern "C" fn vuro_web_version_ptr() -> *const u8 {
     VURO_VERSION.as_ptr()
@@ -288,5 +288,43 @@ pub extern "C" fn vuro_web_eval_json(
             set_error_json("E_EVAL", &err);
             1
         }
+    }
+}
+
+/// Compile Vuro v1.6 kernel to `wasm32-simd128` (`simd=1`) or `wasm32-scalar` (`simd=0`) inside the browser.
+#[cfg(feature = "webgl2-simd")]
+#[no_mangle]
+pub extern "C" fn vuro_web_compile_simd(
+    src_ptr: *const u8, src_len: usize, if_ptr: *const u8, if_len: usize, simd: i32,
+) -> i32 {
+    let Ok(src) = read_utf8(src_ptr, src_len) else { return 2; };
+    let iface = match read_utf8(if_ptr, if_len) { Ok("") => None, Ok(s) => Some(s), Err(rc) => return rc };
+    match crate::pipeline::compile_simd_wasm(src, iface, None, simd != 0) {
+        Ok((bytes, n)) => {
+            let mode = if simd != 0 { "wasm32-simd128" } else { "wasm32-scalar" };
+            set_meta(format!("{{\"status\":\"ok\",\"target\":\"{}\",\"wasm_bytes\":{},\"kernels\":{}}}", mode, bytes.len(), n).into_bytes());
+            set_result(bytes);
+            0
+        }
+        Err(err) => { set_error_json("E_SIMD", &err); 1 }
+    }
+}
+
+/// Compile Vuro v1.6 shader stages to `#version 300 es` GLSL inside the browser.
+#[cfg(feature = "webgl2-simd")]
+#[no_mangle]
+pub extern "C" fn vuro_web_compile_glsl300(
+    src_ptr: *const u8, src_len: usize, if_ptr: *const u8, if_len: usize,
+) -> i32 {
+    let Ok(src) = read_utf8(src_ptr, src_len) else { return 2; };
+    let Ok(iface) = read_utf8(if_ptr, if_len) else { return 2; };
+    match crate::pipeline::compile_glsl300_source(src, iface) {
+        Ok(stages) => {
+            let joined = stages.iter().map(|(e, st, gl)| format!("// stage: {st} ({e})\n{gl}")).collect::<Vec<_>>().join("\n");
+            set_meta(format!("{{\"status\":\"ok\",\"target\":\"glsl300\",\"stages\":{}}}", stages.len()).into_bytes());
+            set_result(joined.into_bytes());
+            0
+        }
+        Err(err) => { set_error_json("E_GLSL300", &err); 1 }
     }
 }

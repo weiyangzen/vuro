@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0
+module web::wave;
+
+struct Particle { x:f32, y:f32, z:f32, heat:f32, radius:f32, id:u32, group:i32 }
+fn advance_x(x:f32, y:f32, dt:f32) -> f32 { return x + y * dt; }
+
+@shader(workgroup = 64)
+fn advance(inout p:Table<Particle>, dt:f32, gain:f32) -> void effect(pure) {
+    for i in 0..p.len() {
+        let x = p.x[i];
+        let y = p.y[i];
+        let z = p.z[i];
+        let h = p.heat[i];
+        p.x[i] = advance_x(x,y,dt);
+        p.y[i] = y - z * dt;
+        p.z[i] = sqrt(abs(z) + 0.25) / gain;
+        p.heat[i] = clamp(h + sin(x) * cos(y), -1.0, 1.0);
+        p.radius[i] = max(floor(x),ceil(y)) + exp(z * 0.125) + atan2(y,x);
+        p.id[i] = (p.id[i] ^ i) + 17u32;
+        p.group[i] = if x > y { p.group[i] + 3i32 } else { p.group[i] - 2i32 };
+    }
+}
+
+struct Wide {
+    a:f32,b:f32,c:f32,d:f32,e:f32,f:f32,g:f32,h:f32,
+    i:f32,j:f32,k:f32,l:f32,m:f32,n:f32,o:f32,p:f32,q:f32
+}
+fn expand(x:f32) -> Wide {
+    return Wide {
+        a:x, b:x*2.0, c:x*3.0, d:x*4.0, e:x*5.0, f:x*6.0,
+        g:x*7.0, h:x*8.0, i:x*9.0, j:x*10.0, k:x*11.0, l:x*12.0,
+        m:x*13.0, n:x*14.0, o:x*15.0, p:x*16.0, q:x*17.0
+    };
+}
+
+struct Vec2 { x:f32, y:f32 }
+struct Vec4 { x:f32, y:f32, z:f32, w:f32 }
+struct ScreenOut { position:Vec4, u:f32, v:f32, id:u32 }
+fn screen(point:Vec2, id:u32, scale:f32) -> ScreenOut {
+    let pos=Vec4 {x:point.x*scale,y:point.y*scale,z:0.0,w:1.0};
+    return ScreenOut {position:pos,u:point.x*0.5+0.5,v:point.y*0.5+0.5,id:id};
+}
+fn paint(u:f32, v:f32, id:u32, opacity:f32, image:u32) -> Vec4 {
+    let texel = sample_r(image,u,v);
+    return Vec4 {x:u*0.75+0.125,y:v,z:f32(id)*texel*0.25,w:opacity};
+}

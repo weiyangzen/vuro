@@ -162,6 +162,7 @@ struct TypeChecker<'a> {
     mono_depth: usize,
     closure_counter: usize,
     diags: Vec<Diagnostic>,
+    warnings: Vec<Diagnostic>,
 }
 
 impl<'a> TypeChecker<'a> {
@@ -181,7 +182,7 @@ impl<'a> TypeChecker<'a> {
             hir_structs: BTreeMap::new(), hir_enums: BTreeMap::new(), hir_externs: Vec::new(),
             hir_fns: Vec::new(), soa_layouts: BTreeMap::new(), fn_sigs: HashMap::new(),
             instantiating_structs: HashSet::new(), instantiating_enums: HashSet::new(),
-            mono_fns: HashMap::new(), mono_depth: 0, closure_counter: 0, diags: Vec::new(),
+            mono_fns: HashMap::new(), mono_depth: 0, closure_counter: 0, diags: Vec::new(), warnings: Vec::new(),
         }
     }
 
@@ -214,6 +215,14 @@ impl<'a> TypeChecker<'a> {
                     self.hir_externs.push(HirExternFn { abi: ex.abi.clone(), name: ex.name.clone(), params, ret, effect, span: ex.span });
                 }
                 Item::Fn(f) => {
+                    if MathOp::from_name(&f.name).is_some() {
+                        self.warnings.push(Diagnostic::new(
+                            "W_SHADOW_INTRINSIC",
+                            format!("user function `{}` shadows built-in math intrinsic `{}` (user definition takes precedence)", f.name, f.name),
+                            f.span,
+                            Some("Remove or rename the function to use the built-in intrinsic, or keep it to override.".into()),
+                        ));
+                    }
                     if matches!(f.ret, TypeExpr::FnType { .. }) {
                         self.err("E_ESCAPING_CLOSURE", format!("function `{}` cannot return closure/fn type", f.name), f.ret.span(), Some("Pass closures downward instead of returning them.".into()));
                     }
@@ -241,6 +250,7 @@ impl<'a> TypeChecker<'a> {
             name: self.ast_mod.name.join("::"),
             structs: self.hir_structs.into_values().collect(), enums: self.hir_enums.into_values().collect(),
             externs: self.hir_externs, functions: self.hir_fns, soa_layouts: self.soa_layouts,
+            warnings: self.warnings,
         }
     }
 
@@ -1097,7 +1107,13 @@ impl<'a> TypeChecker<'a> {
             }
             return Some((HirExpr::new(HirExprKind::Call { callee: callee.into(), args: hargs, is_extern: true }, ret.clone(), span), InferTy::Concrete(ret)));
         }
-        let Some(&fdef) = self.fn_defs.get(callee) else { self.err("E_UNBOUND", format!("undefined function `{}`", callee), span, None); return None; };
+        let Some(&fdef) = self.fn_defs.get(callee) else {
+            if let Some(op) = MathOp::from_name(callee) {
+                return self.check_intrinsic_call(op, args, expected, span, env, infer);
+            }
+            self.err("E_UNBOUND", format!("undefined function `{}`", callee), span, None);
+            return None;
+        };
         if args.len() != fdef.params.len() { self.err("E_ARITY", format!("`{}` expects {} args, got {}", callee, fdef.params.len(), args.len()), span, None); return None; }
 
         let mut tp_subst: HashMap<String, HirType> = fdef.type_params.iter().zip(type_args.iter())
@@ -1140,6 +1156,30 @@ impl<'a> TypeChecker<'a> {
         let ret_ty = self.fn_sigs.get(&target_fn).map(|s| s.1.clone())
             .unwrap_or_else(|| self.resolve_type(&fdef.ret, &tp_subst).unwrap_or(HirType::Prim(PrimType::Void)));
         Some((HirExpr::new(HirExprKind::Call { callee: target_fn, args: final_hargs, is_extern: false }, ret_ty.clone(), span), InferTy::Concrete(ret_ty)))
+    }
+
+    fn check_intrinsic_call(&mut self, op: MathOp, args: &[Expr], expected: Option<&InferTy>, span: Span, env: &mut FnCheckEnv, infer: &mut InferCtx) -> Option<(HirExpr, InferTy)> {
+        if args.len() != op.arity() { self.err("E_ARITY", format!("intrinsic `{}` expects {} arg(s), got {}", op.name(), op.arity(), args.len()), span, None); return None; }
+        if op == MathOp::PackRgba8 {
+            let f32_exp = InferTy::Concrete(HirType::Prim(PrimType::F32));
+            let mut hargs = Vec::with_capacity(4);
+            for a in args { let (ha, at) = self.check_expr(a, Some(&f32_exp), env, infer)?; infer.unify(&f32_exp, &at, a.span, &mut self.diags); hargs.push(ha); }
+            let rty = HirType::Prim(PrimType::U32);
+            return Some((HirExpr::new(HirExprKind::Intrinsic { op, args: hargs }, rty.clone(), span), InferTy::Concrete(rty)));
+        }
+        let seed_exp = expected.and_then(|e| match infer.resolve(e) {
+            r @ InferTy::Concrete(HirType::Prim(p)) if p.is_float() || (op.supports_int() && p.is_int()) => Some(r),
+            r @ InferTy::FloatVar(_) => Some(r), r @ InferTy::IntVar(_) if op.supports_int() => Some(r), _ => None,
+        });
+        let (h0, t0) = self.check_expr(&args[0], seed_exp.as_ref(), env, infer)?;
+        let mut common = if let Some(ref se) = seed_exp { infer.unify(se, &t0, args[0].span, &mut self.diags) } else { t0 };
+        let mut hargs = Vec::with_capacity(args.len()); hargs.push(h0);
+        for a in &args[1..] { let (ha, at) = self.check_expr(a, Some(&common), env, infer)?; common = infer.unify(&common, &at, a.span, &mut self.diags); hargs.push(ha); }
+        let rty = infer.finalize_ty(&common);
+        let ok = matches!(rty, HirType::Prim(p) if p.is_float()) || matches!(rty, HirType::Prim(PrimType::I32 | PrimType::I64)) && op == MathOp::Abs || matches!(rty, HirType::Prim(p) if p.is_int()) && matches!(op, MathOp::Min | MathOp::Max | MathOp::Clamp);
+        if !ok { self.err("E_TYPE", format!("intrinsic `{}` does not support `{}`", op.name(), rty.display_name()), span, None); return None; }
+        if !matches!(common, InferTy::Concrete(_)) { infer.span_vars.insert((span.start, span.end), common.clone()); }
+        Some((HirExpr::new(HirExprKind::Intrinsic { op, args: hargs }, rty, span), common))
     }
 
     fn lift_closure(&mut self, expr: &Expr, param_types: &[HirType], expected_ret: Option<HirType>, env: &mut FnCheckEnv, outer_infer: &mut InferCtx) -> Option<(String, Vec<HirExpr>, HirType)> {

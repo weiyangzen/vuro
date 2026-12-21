@@ -62,6 +62,8 @@ pub fn emit_wasm_dts(module: &HirModule, exported_fns: &[String]) -> String {
     out.push_str("  readonly memory: WebAssembly.Memory;\n");
     out.push_str("  vuro_alloc(size: number): number;\n");
     out.push_str("  vuro_reset(): void;\n");
+    out.push_str("  vuro_mark(): number;\n");
+    out.push_str("  vuro_rewind(): void;\n");
     out.push_str("  vuro_buf_wrap(dataPtr: number, len: number): number;\n");
     out.push_str("  vuro_slice_wrap(dataPtr: number, len: number): number;\n");
     for name in exported_fns {

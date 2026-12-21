@@ -1,0 +1,9 @@
+{
+  "stages": [
+    {
+      "stage": "fragment",
+      "entry": "spec_aa_eval",
+      "uniforms": ["roughness", "normalVarSq", "variance", "threshold"]
+    }
+  ]
+}

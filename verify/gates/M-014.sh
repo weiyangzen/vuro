@@ -184,10 +184,15 @@ def audit_cargo_toml_data(cdir: str, data: dict, ring: str) -> list[str]:
     errs = []
     pkg = data.get("package", {})
     lic = pkg.get("license")
+    lic_file = pkg.get("license-file")
     allowed = allowed_ring0_spdx if ring == "ring0" else allowed_ring1_spdx
-    if lic is None:
+    if lic_file is not None and ring0_def.get("allow_root_license_file"):
+        resolved_lf = (repo / cdir / str(lic_file)).resolve()
+        if resolved_lf != (repo / "LICENSE").resolve():
+            errs.append(f"{cdir}: license-file `{lic_file}` does not resolve to root LICENSE")
+    elif lic is None:
         if cdir not in legacy_inherited:
-            errs.append(f"{cdir}: missing [package].license (only legacy root-inherited allowlist permitted)")
+            errs.append(f"{cdir}: missing [package].license or license-file (only legacy root-inherited allowlist permitted)")
     else:
         ok, why = validate_spdx(str(lic), allowed)
         if not ok:
@@ -202,6 +207,12 @@ def audit_cargo_toml_data(cdir: str, data: dict, ring: str) -> list[str]:
             elif ring == "ring0":
                 errs.append(f"{cdir}: Ring-0 forbids external dep [{sec}] {dep_name}={spec}")
     return errs
+
+# Verify root LICENSE matches policy root_license and includes Section 3 Compiler Output Exception
+root_license_txt = (repo / "LICENSE").read_text(encoding="utf-8")
+assert policy["root_license"] in root_license_txt, f"root LICENSE missing {policy['root_license']}"
+assert policy["compiler_output_and_stdlib_exception"] in root_license_txt, "root LICENSE missing Section 3 Compiler Output Exception"
+assert "SECTION 3. COMPILER OUTPUT" in root_license_txt, "root LICENSE missing Section 3 header"
 
 # Negative self-tests proving the Ring-0 / SPDX scanner catches real violations
 neg_toml_ring0_ext = {"package": {"name": "bad", "license": "Apache-2.0"}, "dependencies": {"serde": "1.0"}}
@@ -234,6 +245,8 @@ for ct in cargo_tomls:
             if actual_pkg != assigned["package_name"]:
                 scanner_errors.append(f"{cdir}: package name mismatch {actual_pkg} != {assigned['package_name']}")
     else:
+        if cdir.startswith("platform/"):
+            scanner_errors.append(f"{cdir}: unregistered platform/ crate (must be declared in ring0_ring1_policy_v33.json)")
         ring = "ring1" if any(cdir == pfx or cdir.startswith(pfx + "/") for pfx in ring1_prefixes) else "ring0"
     if ring == "ring0":
         ring0_count += 1
@@ -509,7 +522,11 @@ BINARY_EXTS = frozenset({
     ".zst", ".exe", ".node", ".olean", ".ilean", ".trace", ".pdb",
 })
 
-scan_targets = [repo / p for p in policy["zero_proprietary_firewall"]["scan_roots"]] + [gate_path]
+scan_targets = [repo / p for p in policy["zero_proprietary_firewall"]["scan_roots"] if (repo / p).exists()] + [gate_path]
+# Practical hygiene: forbid hardcoded local user home paths (/Users/<name>/ or /home/<name>/)
+host_path_re = re.compile(r"(?:/Users/[A-Za-z0-9._-]+/|/home/[A-Za-z0-9._-]+/)")
+assert host_path_re.search("VURO_ROOT=/Users/alice/GitHub/vuro") is not None, "host path regex self-test failed"
+host_path_hits = []
 scanned_files = 0
 fw_hits = []
 seen = set()
@@ -532,11 +549,17 @@ for root in scan_targets:
         if m:
             line_no = txt.count("\n", 0, m.start()) + 1
             fw_hits.append(f"{fp.relative_to(repo).as_posix()}:{line_no}")
+        if rp != gate_path.resolve() and not ("receipt" in fp.name and fp.suffix == ".json"):
+            hm = host_path_re.search(txt)
+            if hm:
+                line_no = txt.count("\n", 0, hm.start()) + 1
+                host_path_hits.append(f"{fp.relative_to(repo).as_posix()}:{line_no} ({hm.group(0)})")
 
 assert not fw_hits, f"ZERO-PROPRIETARY FIREWALL VIOLATION ({len(fw_hits)} hits): " + ", ".join(fw_hits[:10])
+assert not host_path_hits, f"HARDCODED HOST USER PATH VIOLATION ({len(host_path_hits)} hits): " + ", ".join(host_path_hits[:10])
 print(
-    f"[PASS 5/5] Zero-proprietary firewall: 11+1 pattern self-tests PASS, "
-    f"{scanned_files} files scanned across docs/, platform/, targets/, blueprint_stack.json, M-014.sh -> 0 hits"
+    f"[PASS 5/5] Zero-proprietary & host-path hygiene firewall: 11+1 + host-path self-tests PASS, "
+    f"{scanned_files} files scanned -> 0 proprietary hits, 0 local user path leaks"
 )
 print("=== [M-014] ALL 5 GATES PASSED (EXIT 0) ===")
 PY

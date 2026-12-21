@@ -1,0 +1,102 @@
+// SPDX-License-Identifier: Apache-2.0
+module lighting::cull;
+
+struct Vec4 {
+    x:f32, y:f32, z:f32, w:f32
+}
+
+struct Light {
+    x:f32, y:f32, z:f32,
+    dx:f32, dy:f32, dz:f32,
+    red:f32, green:f32, blue:f32,
+    intensity:f32, range:f32,
+    cosOuter:f32, cosInner:f32,
+    blinkPeriod:f32, blinkPhase:f32, blinkDuty:f32,
+    radius:f32, halfU:f32, halfV:f32,
+    ux:f32, uy:f32, uz:f32,
+    kind:u32, flags:u32, id:u32, receiverMask:u32,
+    boundRadius:f32,
+    viewX:f32, viewY:f32, viewZ:f32,
+    level:f32, score:f32,
+    row:u32, keep:u32
+}
+
+fn plane(px:f32, py:f32, pz:f32, pw:f32, x:f32, y:f32, z:f32) -> f32 {
+    return px*x + py*y + pz*z + pw;
+}
+
+fn envelope(t:f32, period:f32, phase:f32, duty:f32, enabled:u32) -> f32 {
+    let one: f32 = 1.0;
+    let u = t / max(period, 0.0001) + phase;
+    let p = u - floor(u);
+    let d = if p < duty {
+        min(p, duty - p)
+    } else {
+        -min(p - duty, 1.0 - p)
+    };
+    let k = clamp(d / 0.03 + 0.5, 0.0, 1.0);
+    let e = k * k * (3.0 - 2.0 * k);
+    return if period <= 0.0 || duty >= 1.0 || enabled == 0u32 { one } else { e };
+}
+
+@shader(workgroup = 64)
+fn light_cull(
+    inout a:Table<Light>,
+    left:Vec4, right:Vec4, bottom:Vec4, top:Vec4, front:Vec4, farPlane:Vec4,
+    viewRight:Vec4, viewUp:Vec4, viewDepth:Vec4,
+    camera:Vec4, focus:Vec4,
+    timeSeconds:f32, maxDistance:f32,
+    blinkEnabled:u32, viewMask:u32
+) -> void effect(pure) {
+    for i in 0..a.len() {
+        let x = a.x[i];
+        let y = a.y[i];
+        let z = a.z[i];
+        let r = a.boundRadius[i];
+
+        let cx = x - camera.x;
+        let cy = y - camera.y;
+        let cz = z - camera.z;
+        let dist2 = cx*cx + cy*cy + cz*cz;
+
+        let fx = x - focus.x;
+        let fy = y - focus.y;
+        let fz = z - focus.z;
+        let focus2 = fx*fx + fy*fy + fz*fz;
+
+        let blink = envelope(
+            timeSeconds,
+            a.blinkPeriod[i],
+            a.blinkPhase[i],
+            a.blinkDuty[i],
+            blinkEnabled
+        );
+
+        let visible =
+            plane(left.x, left.y, left.z, left.w, x, y, z) >= -r &&
+            plane(right.x, right.y, right.z, right.w, x, y, z) >= -r &&
+            plane(bottom.x, bottom.y, bottom.z, bottom.w, x, y, z) >= -r &&
+            plane(top.x, top.y, top.z, top.w, x, y, z) >= -r &&
+            plane(front.x, front.y, front.z, front.w, x, y, z) >= -r &&
+            plane(farPlane.x, farPlane.y, farPlane.z, farPlane.w, x, y, z) >= -r;
+
+        let reach = a.range[i];
+        let rangeWeight = reach / (reach + 6.0);
+        let nearWeight = 1.0 / (1.0 + dist2 / 144.0);
+        let focusWeight = 0.5 / (1.0 + focus2 / 64.0);
+        let importance = a.intensity[i] * rangeWeight * (nearWeight + focusWeight);
+
+        let limit = maxDistance + r;
+        let enabled = (a.flags[i] & 1u32) != 0u32;
+        let masked = (a.receiverMask[i] & viewMask) != 0u32;
+        let active = enabled && masked && visible && dist2 <= limit*limit && a.intensity[i] > 0.0;
+
+        a.viewX[i] = plane(viewRight.x, viewRight.y, viewRight.z, viewRight.w, x, y, z);
+        a.viewY[i] = plane(viewUp.x, viewUp.y, viewUp.z, viewUp.w, x, y, z);
+        a.viewZ[i] = plane(viewDepth.x, viewDepth.y, viewDepth.z, viewDepth.w, x, y, z);
+        a.level[i] = blink;
+        a.score[i] = importance;
+        a.row[i] = i;
+        a.keep[i] = u32(active);
+    }
+}

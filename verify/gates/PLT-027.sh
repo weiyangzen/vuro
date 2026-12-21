@@ -79,7 +79,7 @@ for fp in owned:
 
 manifest = tomllib.loads((crate_dir / "Cargo.toml").read_text(encoding="utf-8"))
 assert manifest["package"]["name"] == "vuro_v15_unified"
-assert manifest["package"]["license"] == "Apache-2.0"
+assert manifest["package"].get("license-file") == "../../LICENSE" or manifest["package"].get("license") == "Apache-2.0"
 for sec in ("dependencies", "dev-dependencies", "build-dependencies"):
     deps = manifest.get(sec, {})
     assert len(deps) == 0, f"Ring-0 violation: [{sec}] must be empty, found {deps}"

@@ -10,9 +10,11 @@ pub mod pipeline;
 pub mod wasm_abi;
 
 /// Unified compiler & CLI semantic version.
-pub const VURO_VERSION: &str = "1.5.0";
+pub const VURO_VERSION: &str = "1.6.0";
 
 pub use fmt::format_source;
+#[cfg(feature = "webgl2-simd")]
+pub use pipeline::{compile_glsl300_source, compile_simd_wasm};
 pub use pipeline::{
     check_vuro_json, compile_c11_source, compile_wasm_bundle, compile_wgsl_source, eval_ref_fn,
     verify_ir_json, EvalSummary,

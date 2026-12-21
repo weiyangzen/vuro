@@ -12,13 +12,14 @@ pub mod layout;
 pub mod napi_link;
 pub mod vrb2;
 pub mod wasm32_emit;
+pub mod wasm_math;
 
 pub use c11_emit::{c_fn_name, c_type, emit_c11, C11Artifact};
 pub use dts_emit::{emit_napi_dts, emit_wasm_dts};
 pub use layout::{CodegenStats, EnumLayout, FieldLayout, LayoutTable, ProofIndex, StructLayout, VariantLayout, WasmValType};
 pub use napi_link::{emit_napi_c11_source, emit_windows_napi_def, C11BuildProfile, NapiSourceArtifact, VURO_NAPI_MIN_H};
 #[cfg(not(target_arch = "wasm32"))]
-pub use napi_link::{compile_c11_executable, compile_napi_addon, NativeBuildReceipt};
+pub use napi_link::{compile_c11_executable, compile_napi_addon, compile_napi_addon_with_options, NapiLinkOptions, NativeBuildReceipt};
 pub use vrb2::{
     derive_capabilities, pack_vrb2, sha256, sha256_slices, to_hex, unpack_and_verify_vrb2,
     Vrb2Error, Vrb2Verified, CAP_EXTERN_IMPORT, CAP_IO, CAP_NAPI_EXPORT, CAP_PURE, CAP_SHADER,

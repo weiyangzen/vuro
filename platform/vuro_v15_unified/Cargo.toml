@@ -1,10 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0
 [package]
 name = "vuro_v15_unified"
-version = "1.5.0"
+version = "1.6.0"
 edition = "2021"
-description = "Unified Vuro v1.5 Ring-0 frontend, bidirectional type inferencer, monomorphizer, Auto-SoA HIR, Anti-Cartesian verifier, and reference evaluator"
-license = "Apache-2.0"
+description = "Unified Vuro v1.6 Ring-0 frontend, bidirectional type inferencer, monomorphizer, Auto-SoA HIR, Anti-Cartesian verifier, and reference evaluator"
+license-file = "../../LICENSE"
 
 [lib]
 name = "vuro_v15_unified"

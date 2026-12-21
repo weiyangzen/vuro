@@ -99,6 +99,9 @@ pub fn expr_struct_eq(a: &HirExpr, b: &HirExpr) -> bool {
             o1 == o2 && expr_struct_eq(l1, l2) && expr_struct_eq(r1, r2)
         }
         (HirExprKind::Cast { expr: e1, to: t1 }, HirExprKind::Cast { expr: e2, to: t2 }) => t1 == t2 && expr_struct_eq(e1, e2),
+        (HirExprKind::Intrinsic { op: o1, args: a1 }, HirExprKind::Intrinsic { op: o2, args: a2 }) => {
+            o1 == o2 && a1.len() == a2.len() && a1.iter().zip(a2.iter()).all(|(x, y)| expr_struct_eq(x, y))
+        }
         (HirExprKind::FieldGet { base: b1, field: f1 }, HirExprKind::FieldGet { base: b2, field: f2 }) => f1 == f2 && expr_struct_eq(b1, b2),
         _ => false,
     }
@@ -111,6 +114,7 @@ pub fn is_pure_expr(e: &HirExpr) -> bool {
         | HirExprKind::BoolLit(_) | HirExprKind::VoidLit | HirExprKind::Var(_) => true,
         HirExprKind::Unary { expr, .. } | HirExprKind::Cast { expr, .. }
         | HirExprKind::FieldGet { base: expr, .. } => is_pure_expr(expr),
+        HirExprKind::Intrinsic { args, .. } => args.iter().all(is_pure_expr),
         HirExprKind::Binary { op, lhs, rhs } => {
             !matches!(op, BinOp::Div | BinOp::Rem) && is_pure_expr(lhs) && is_pure_expr(rhs)
         }

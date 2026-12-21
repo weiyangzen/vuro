@@ -2,7 +2,7 @@
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
-B3_LEARN="${B3EHIVE_LEARN_SCRIPTS:-$HOME/.claude/skills/learn-cron-builder/scripts}"
+B3_LEARN="${B3EHIVE_LEARN_SCRIPTS:-$HOME/.codex/skills/learn-cron-builder/scripts}"
 
 # 1. Verify all 20 1:1 deep V8 learn notes pass strict depth=why check
 python3 "$B3_LEARN/check_depth.py" --depth why "$REPO_ROOT/docs/learn/files/v8_deep"

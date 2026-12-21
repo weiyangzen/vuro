@@ -372,37 +372,60 @@ pub fn compile_c11_executable(
 }
 
 #[cfg(not(target_arch = "wasm32"))]
-pub fn compile_napi_addon(
-    module: &HirModule,
-    report: Option<&CheckReport>,
-    out_node: &std::path::Path,
-    profile: C11BuildProfile,
+#[derive(Debug, Clone, Copy)]
+pub struct NapiLinkOptions { pub profile: C11BuildProfile, pub universal2: bool, pub dead_strip: bool, pub use_cache: bool }
+
+#[cfg(not(target_arch = "wasm32"))]
+impl NapiLinkOptions { pub const fn new(profile: C11BuildProfile) -> Self { Self { profile, universal2: false, dead_strip: true, use_cache: true } } }
+
+#[cfg(not(target_arch = "wasm32"))]
+fn fnv1a_hex(parts: &[&[u8]]) -> String {
+    let mut h: u64 = 0xcbf29ce484222325;
+    for p in parts { for &b in *p { h = (h ^ b as u64).wrapping_mul(0x100000001b3); } h = (h ^ 0xff).wrapping_mul(0x100000001b3); }
+    format!("{h:016x}")
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn compile_napi_addon(module: &HirModule, report: Option<&CheckReport>, out_node: &std::path::Path, profile: C11BuildProfile) -> Result<(NativeBuildReceipt, NapiSourceArtifact), String> {
+    compile_napi_addon_with_options(module, report, out_node, NapiLinkOptions::new(profile))
+}
+
+#[cfg(not(target_arch = "wasm32"))]
+pub fn compile_napi_addon_with_options(
+    module: &HirModule, report: Option<&CheckReport>, out_node: &std::path::Path, opts: NapiLinkOptions,
 ) -> Result<(NativeBuildReceipt, NapiSourceArtifact), String> {
     let t0 = std::time::Instant::now();
     let art = emit_napi_c11_source(module, report)?;
     let c_path = out_node.with_extension("napi.c");
     std::fs::write(&c_path, &art.c_source).map_err(|e| format!("write napi c11: {e}"))?;
     let cc = std::env::var("CC").unwrap_or_else(|_| "cc".into());
-    let mut flags = vec![
-        "-std=c11".into(), "-Wall".into(), "-Wextra".into(), "-Werror".into(),
-        "-shared".into(), "-fPIC".into(), profile.opt_flag().into(),
-    ];
+    let mut flags = vec!["-std=c11".into(), "-Wall".into(), "-Wextra".into(), "-Werror".into(), "-shared".into(), "-fPIC".into(), opts.profile.opt_flag().into()];
     if cfg!(target_os = "macos") {
-        flags.push("-undefined".into());
-        flags.push("dynamic_lookup".into());
+        flags.extend(["-undefined".into(), "dynamic_lookup".into()]);
+        if opts.dead_strip { flags.push("-Wl,-dead_strip".into()); }
     } else {
         flags.push("-Wl,--allow-shlib-undefined".into());
+        if opts.dead_strip { flags.extend(["-ffunction-sections".into(), "-fdata-sections".into(), "-Wl,--gc-sections".into()]); }
     }
-    let mut cmd = std::process::Command::new(&cc);
-    cmd.args(&flags).arg(&c_path).arg("-o").arg(out_node).arg("-lm");
-    let res = cmd.output().map_err(|e| format!("invoke `{cc}` for N-API: {e}"))?;
-    if !res.status.success() {
-        return Err(format!("N-API link failed ({}):\n{}", res.status, String::from_utf8_lossy(&res.stderr)));
+    let cache_path = out_node.with_extension("node.hash");
+    let digest = fnv1a_hex(&[art.c_source.as_bytes(), format!("{}:{}:{}", cc, opts.universal2, flags.join(" ")).as_bytes()]);
+    let cached = opts.use_cache && out_node.is_file() && std::fs::read_to_string(&cache_path).map(|s| s.trim() == digest).unwrap_or(false);
+    if !cached {
+        if cfg!(target_os = "macos") && opts.universal2 {
+            let (arm_out, x64_out) = (out_node.with_extension("arm64.node"), out_node.with_extension("x86_64.node"));
+            for (arch, dst) in [("arm64", &arm_out), ("x86_64", &x64_out)] {
+                let res = std::process::Command::new(&cc).arg("-arch").arg(arch).args(&flags).arg(&c_path).arg("-o").arg(dst).arg("-lm").output().map_err(|e| format!("invoke `{cc}` ({arch}): {e}"))?;
+                if !res.status.success() { return Err(format!("N-API universal2 ({arch}) failed:\n{}", String::from_utf8_lossy(&res.stderr))); }
+            }
+            let lipo = std::process::Command::new("lipo").args(["-create", "-output"]).arg(out_node).arg(&arm_out).arg(&x64_out).output().map_err(|e| format!("lipo: {e}"))?;
+            let _ = std::fs::remove_file(&arm_out); let _ = std::fs::remove_file(&x64_out);
+            if !lipo.status.success() { return Err(format!("lipo failed:\n{}", String::from_utf8_lossy(&lipo.stderr))); }
+        } else {
+            let res = std::process::Command::new(&cc).args(&flags).arg(&c_path).arg("-o").arg(out_node).arg("-lm").output().map_err(|e| format!("invoke `{cc}`: {e}"))?;
+            if !res.status.success() { return Err(format!("N-API link failed ({}):\n{}", res.status, String::from_utf8_lossy(&res.stderr))); }
+        }
+        if opts.use_cache { let _ = std::fs::write(&cache_path, &digest); }
     }
     let bytes = std::fs::metadata(out_node).map(|m| m.len()).unwrap_or(0);
-    let receipt = NativeBuildReceipt {
-        compiler: cc, profile, flags, elapsed_ms: t0.elapsed().as_secs_f64() * 1000.0,
-        artifact_bytes: bytes, output_path: out_node.display().to_string(), zero_node_gyp: true,
-    };
-    Ok((receipt, art))
+    Ok((NativeBuildReceipt { compiler: cc, profile: opts.profile, flags, elapsed_ms: t0.elapsed().as_secs_f64() * 1000.0, artifact_bytes: bytes, output_path: out_node.display().to_string(), zero_node_gyp: true }, art))
 }

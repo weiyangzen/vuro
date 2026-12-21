@@ -1,0 +1,32 @@
+// SPDX-License-Identifier: Apache-2.0
+module aa::spec;
+
+struct Vec4 {
+    x:f32, y:f32, z:f32, w:f32
+}
+
+// Tokuyoshi-Kaplanyan geometric & normal-map specular anti-aliasing kernel.
+// Inputs:
+//   roughness   - perceptual material roughness in [0, 1]
+//   normalVarSq - screen-space normal derivative energy |dN/dx|^2 + |dN/dy|^2
+//   variance    - filter variance scale (typically 0.15..0.30)
+//   threshold   - upper clamp on added roughness^2 (typically 0.12..0.22)
+// Outputs:
+//   x = filtered perceptual roughness
+//   y = filtered GGX alpha (x^2)
+//   z = added kernel roughness^2 term
+//   w = specular attenuation ratio (origAlpha / filteredAlpha)
+fn spec_aa_eval(
+    roughness:f32,
+    normalVarSq:f32,
+    variance:f32,
+    threshold:f32
+) -> Vec4 {
+    let r = clamp(roughness, 0.02, 1.0);
+    let r2 = r * r;
+    let kr = min(2.0 * max(variance, 0.0) * max(normalVarSq, 0.0), clamp(threshold, 0.0, 0.5));
+    let filteredR2 = clamp(r2 + kr, 0.0004, 1.0);
+    let filteredR = sqrt(filteredR2);
+    let ratio = r2 / max(filteredR2, 0.0004);
+    return Vec4 { x: filteredR, y: filteredR2, z: kr, w: ratio };
+}

@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0 OR MIT-0
+//! Deterministic Castagnoli CRC32C (0x82F63B78) for lockstep state digests and wire framing.
+
+module std::det::crc32c;
+
+fn crc32c_step(crc: u32, byte: u8) -> u32 effect(pure) {
+    let mut c: u32 = crc ^ u32(byte);
+    for _b in 0..8 {
+        let mask: u32 = if (c & 1) != 0 { 2197175160 } else { 0 };
+        c = (c >> 1) ^ mask;
+    }
+    return c;
+}
+
+fn crc32c_bytes(buf: Buffer<u8>, n: u32) -> u32 effect(pure) {
+    pre(n <= buf.len());
+    let mut crc: u32 = 4294967295;
+    for i in 0..n {
+        crc = crc32c_step(crc, buf[i]);
+    }
+    return crc ^ 4294967295;
+}
+
+fn crc32c_u32_slice(words: Slice<u32>, n: u32) -> u32 effect(pure) {
+    pre(n <= words.len());
+    let mut crc: u32 = 4294967295;
+    for i in 0..n {
+        let w: u32 = words[i];
+        crc = crc32c_step(crc, u8(w & 255));
+        crc = crc32c_step(crc, u8((w >> 8) & 255));
+        crc = crc32c_step(crc, u8((w >> 16) & 255));
+        crc = crc32c_step(crc, u8((w >> 24) & 255));
+    }
+    return crc ^ 4294967295;
+}

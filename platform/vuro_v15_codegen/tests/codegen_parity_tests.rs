@@ -690,3 +690,43 @@ console.log(JSON.stringify({ big, bytes: Array.from(out) }));
     assert_eq!(run_node_ok(napi_js, &[node_path.to_str().unwrap()]), exp_json);
     let _ = fs::remove_dir_all(&dir);
 }
+
+#[test]
+fn test_v16_math_intrinsics_saturating_casts_shadowing_and_rt_v1() {
+    let dir = scratch_dir("v16_math_sat");
+    let src = "module test::v16_math;\n\
+fn sat_casts(x: f32) -> u32 effect(pure) { return u32(x) ^ u32(u8(x * 300.0)) ^ u32(i32(x * 1e20)); }\n\
+fn math_all(x: f32, y: f32) -> f32 effect(pure) {\n\
+  return sin(x) + cos(y) + atan2(y, x) + exp(clamp(x, -2.0, 2.0)) + sqrt(abs(x) + 1.0) + floor(x) + ceil(y) + fract(x) + mix(x, y, 0.25) + smoothstep(0.0, 1.0, x) + fast_sin(x) + fast_cos(y) + min(x, y) + max(x, y);\n\
+}\n\
+fn rgba_test(r: f32, g: f32, b: f32, a: f32) -> u32 effect(pure) { return pack_rgba8(r, g, b, a); }\n\
+fn sum_hoist(xs: Slice<i32>, n: u32) -> i32 effect(pure) { pre(n <= xs.len()); let mut acc: i32 = 0; for i in 0..n { acc += clamp(xs[i], -10, 10) + abs(min(xs[i], 0)); } return acc; }\n";
+    let w = compile_to_wasm(src, &WasmEmitOptions::default()).unwrap();
+    let c = compile_to_c11(src).unwrap();
+    let wasm_path = dir.join("v16_math.wasm"); fs::write(&wasm_path, &w.wasm.bytes).unwrap();
+    let mut ev = RefEval::new(&w.module, EvalConfig::default());
+    let Value::U32(ref_sat_neg) = ev.call("sat_casts", vec![Value::F32(-1.5)]).unwrap().value else { panic!() };
+    let Value::U32(ref_sat_big) = ev.call("sat_casts", vec![Value::F32(2.5)]).unwrap().value else { panic!() };
+    let Value::F32(ref_math) = ev.call("math_all", vec![Value::F32(0.75), Value::F32(-0.4)]).unwrap().value else { panic!() };
+    let Value::U32(ref_rgba) = ev.call("rgba_test", vec![Value::F32(1.0), Value::F32(0.5), Value::F32(-0.2), Value::F32(1.5)]).unwrap().value else { panic!() };
+    let js = "const fs=require('fs');(async()=>{const{instance}=await WebAssembly.instantiate(fs.readFileSync(process.argv[1]));const ex=instance.exports;\
+const p1=ex.vuro_alloc(1),p2=ex.vuro_alloc(1);if((p1&15)!==0||(p2&15)!==0)throw new Error('align');\
+const m0=ex.vuro_mark(),p3=ex.vuro_alloc(64);ex.vuro_rewind();const p4=ex.vuro_alloc(64);if(p3!==p4||m0<4096)throw new Error('mark');\
+const ptr=ex.vuro_alloc(16);new Int32Array(ex.memory.buffer,ptr,4).set([-20,-3,5,40]);const sh=ex.vuro_slice_wrap(ptr,4);\
+console.log(JSON.stringify({sat_neg:ex.sat_casts(-1.5)>>>0,sat_big:ex.sat_casts(2.5)>>>0,math:ex.math_all(0.75,-0.4),rgba:ex.rgba_test(1.0,0.5,-0.2,1.5)>>>0,hoist:ex.sum_hoist(sh,4)}));})().catch(e=>{console.error(e);process.exit(1);});";
+    let out = run_node_ok(js, &[wasm_path.to_str().unwrap()]);
+    assert!(out.contains(&format!("\"sat_neg\":{}", ref_sat_neg)) && out.contains(&format!("\"sat_big\":{}", ref_sat_big)) && out.contains(&format!("\"rgba\":{}", ref_rgba)) && out.contains("\"hoist\":25"), "{out}");
+    let wasm_math: f32 = out.split("\"math\":").nth(1).unwrap().split(',').next().unwrap().parse().unwrap();
+    assert!((wasm_math - ref_math).abs() < 2e-5, "math drift: wasm={wasm_math} ref={ref_math}");
+    let mut c_full = c.c11.source.clone();
+    c_full.push_str("\nint main(void){ printf(\"%u %u %u %.6f\\n\", vf_sat_casts(-1.5f), vf_sat_casts(2.5f), vf_rgba_test(1.0f,0.5f,-0.2f,1.5f), (double)vf_math_all(0.75f,-0.4f)); return 0; }\n");
+    let bin = dir.join("v16_math_bin"); compile_c11_executable(&c_full, &bin, C11BuildProfile::ReleaseO3).unwrap();
+    let cout = String::from_utf8(Command::new(&bin).output().unwrap().stdout).unwrap();
+    assert!(cout.starts_with(&format!("{} {} {} ", ref_sat_neg, ref_sat_big, ref_rgba)), "c11 mismatch: {cout}");
+    let shadow_src = "module test::shadow;\nfn fast_sin(x: f32) -> f32 effect(pure) { return x + 42.0; }\nfn pack_rgba8(r: f32, g: f32, b: f32, a: f32) -> u32 effect(pure) { return u32(r + g + b + a); }\nfn call_both() -> u32 effect(pure) { return u32(fast_sin(1.0)) + pack_rgba8(1.0, 2.0, 3.0, 4.0); }\n";
+    let sw = compile_to_wasm(shadow_src, &WasmEmitOptions::default()).unwrap();
+    assert_eq!(sw.module.warnings.len(), 2); assert!(sw.module.warnings.iter().all(|d| d.code == "W_SHADOW_INTRINSIC"));
+    let mut sev = RefEval::new(&sw.module, EvalConfig::default());
+    assert_eq!(sev.call("call_both", vec![]).unwrap().value, Value::U32(53));
+    let _ = fs::remove_dir_all(&dir);
+}

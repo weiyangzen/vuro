@@ -1,0 +1,9 @@
+{
+  "stages": [
+    {
+      "stage": "fragment",
+      "entry": "atmo_eval",
+      "uniforms": ["mu", "g", "y0", "y1", "distanceM", "baseHeight", "scaleHeight", "nearKnee", "farBlend"]
+    }
+  ]
+}

@@ -5,7 +5,8 @@
 
 [English](README.md)・[简体中文](README.zh-CN.md)・**日本語**
 
-[![License: Apache-2.0](https://img.shields.io/badge/License-Apache--2.0-blue.svg)](LICENSE)
+[![License: Apache-2.0 + No Claude (出力: Apache-2.0 OR MIT-0)](https://img.shields.io/badge/License-Apache--2.0_%2B_No_Claude_(Output_MIT--0)-crimson.svg)](LICENSE)
+[![Release: v1.6.0](https://img.shields.io/badge/Release-v1.6.0-blue.svg)](stdlib/README.md)
 [![Compiler Ring-0: 0 External Crates](https://img.shields.io/badge/Compiler_Ring--0-0_External_Crates-informational.svg)](docs/open_seams/ring0_ring1_policy_v33.json)
 [![Lean 4.34: 0 sorry](https://img.shields.io/badge/Lean_4.34-0_sorry_%C2%B7_78%2F78_b3elean-2ea44f.svg)](verify/waves/v3_3_stack_cert_report.md)
 [![Diff Fuzz: 10,000/10,000・0 Mismatches](https://img.shields.io/badge/4--Way_Diff_Fuzz-10%2C000%2F10%2C000_%C2%B7_0_Mismatches-2ea44f.svg)](verify/gates/MIG-011.sh)
@@ -17,17 +18,27 @@
 
 ---
 
-## Vuro v1.5 とは
+## Vuro v1.6 とは
 
-**Vuro v1.5** は、Apache-2.0 ライセンスのもと **18 キーワード**（`module`、`extern`、`struct`、`enum`、`fn`、`let`、`mut`、`inout`、`if`、`else`、`for`、`in`、`while`、`match`、`return`、`lease`、`effect`、`pre`）で構成されたオープンな静的コンパイル言語です。**データ指向のホットカーネル、ゼロ GC のマルチテナント安全サンドボックス、および CPU・Wasm・GPU 間で移植可能な計算処理**に向けて設計されており、独自ランタイムへのロックインなしに Node.js・Bun・標準ブラウザ・macOS/Linux/Windows・WebGPU・CUDA 上でネイティブ動作します。
+**Vuro v1.6** は **18 キーワード**（`module`、`extern`、`struct`、`enum`、`fn`、`let`、`mut`、`inout`、`if`、`else`、`for`、`in`、`while`、`match`、`return`、`lease`、`effect`、`pre`）で構成されたオープンな静的コンパイル言語です。**データ指向のホットカーネル、ゼロ GC のマルチテナント安全サンドボックス、ミニゲーム、および CPU・Wasm・GPU 間で移植可能な計算処理**に向けて設計されており、独自ランタイムへのロックインなしに Node.js・Bun・標準ブラウザ・WeChat/Douyin ミニゲーム環境・macOS/Linux/Windows・WebGL2・WebGPU・CUDA 上でネイティブ動作します。
 
-**単一の `.vuro` ソースファイル**から、外部クレート依存 `0` の Ring-0 統合コンパイラが線形境界検査・`lease(buf)` のエイリアシング制約・`SharedSlice<T>` のアトミック操作・推移的 `effect(pure)` を `15 ms` 未満で静的検査し、ネストされたフラット構造体を連続した **Auto-SoA** 列レイアウト（`Table<T>`）へ平坦化したうえで、以下を出力します。
+**単一の `.vuro` ソースファイル**から、外部クレート依存 `0` の Ring-0 統合コンパイラが線形境界検査・`lease(buf)` のエイリアシング制約・`SharedSlice<T>` のアトミック操作・推移的 `effect(pure)` を `15 ms` 未満で静的検査し、ネストされたフラット構造体を連続した **Auto-SoA** 列レイアウト（`Table<T>`）へ平坦化したうえで、単一の CLI（`vuro build --target ...`）から全 9 ターゲットを出力します。
 
-1. **ゼロ LLVM の純 Rust 製 WebAssembly（`Tier C1`）**：`5 ms` 未満で `10 KB` 以下の `.wasm`・`.d.ts`・実行可能 `\0asm` `VRB2` エンベロープを生成します。さらに、**`272.8 KiB`（gzip-9）** のブラウザ向けセルフホストコンパイラ（`vuro_web_compiler.wasm`、ホストインポート `0` 件）も備えています。
-2. **ISO C11 ネイティブバイナリとゼロ `node-gyp` Node-API v8 `.node` アドオン（`Tier C2`）**：システムの `cc -O3` の利用を明示したうえで、約 100 行のインライン N-API ヘッダでコンパイルします（Python `gyp` 依存 `0`、`node-addon-api` 依存 `0`）。
-3. **汎用 WebGPU `.wgsl`（`Ring-0`）**：ハードコードされたテンプレートを一切使わず、任意の `@shader(workgroup = N)` Auto-SoA 変換と `workgroupBarrier()` ツリーリダクションを `0.1 ms` 未満で WGSL へローワリングします。
-4. **汎用 CUDA `sm_86` `.ptx`（`Ring-0`、`nvcc` 呼び出し `0`）**：任意の Auto-SoA カーネルと `shfl.sync.bfly.b32` ワープリダクションを PTX ISA 7.8 へ直接ローワリングします。
-5. **オプトイン型の Alive2 風翻訳検証（`--verify-ir` / `@verify(tv)`）**：実際のユーザーコードの最適化前後 HIR を Lean 4.34（`bv_decide` および `Init` のみのリフレクティブ検証器）へ変換して検証し、`@fast_math` 浮動小数点や `effect(io)` 関数はそのまま `SKIPPED` と明示します。
+1. **ゼロ LLVM の純 Rust 製 WebAssembly（`wasm`・`wasm32-simd128`・`wasm32-scalar`・`vrb`）**：ホストインポート `0` 件・オンデマンド DCE・16 バイト SIMD 整列の統合線形アロケータ `vuro_rt_v1`（`vuro_mark`/`vuro_rewind`、`HEAP_BASE = 4096`）・`Slice<T>` ヘッダ巻き上げを備え、`5 ms` 未満でビルドします。ブラウザ向けセルフホストコンパイラ `vuro_web_compiler.wasm` はコア構成 `290.1 KiB`（gzip-9）、WebGL2+SIMD 同梱構成 `351.0 KiB`（gzip-9）です。
+2. **ISO C11 ネイティブバイナリとゼロ `node-gyp` Node-API v8 `.node` アドオン（`c11`・`native`・`napi`）**：システムの `cc -O3` を明示したうえで、約 100 行のインライン N-API ヘッダでビルドします（Python `gyp` 依存 `0`、`-Wl,-dead_strip`/`--gc-sections`・ハッシュキャッシュ・macOS `--universal2` 対応）。
+3. **WebGL2 GLSL ES 3.00（`glsl300`）と `VUROGL2` コマンドストリーム実行系**：`#version 300 es`（`tf-map`/`vertex`/`fragment`、`std140`、`flat` 整数補間）とゼロ依存エグゼキュータ（同期 `gl.getParameter()` の IPC 停止を省く `ZeroIpcStateGuard` および `HostStateGuard`）を提供します。
+4. **汎用 WebGPU `.wgsl`（`wgsl`）と CUDA `sm_86` `.ptx`（`nvcc` 呼び出し `0`）**：ハードコードされたテンプレートを排し、任意の `@shader(workgroup = N)` Auto-SoA 変換とリダクションを動的にローワリングします。
+5. **オプトイン型の Alive2 風翻訳検証（`--verify-ir` / `@verify(tv)`）**：実際のユーザーコードの最適化前後 HIR を Lean 4.34（`bv_decide` および `Init` のみのリフレクティブ検証器）で検証し、浮動小数点や `effect(io)` 関数はそのまま `SKIPPED` と明示します。
+
+### v1.6.0 の主な新機能
+
+- **統合 9 ターゲット CLI とボイラープレート不要のカーネルビルド**：`vuro build kernel.vuro --target wasm32-simd128,wasm32-scalar,wasm,c11 -o dist/` で複数ターゲットを一括出力し、単一カーネルでは `.web.json` なしで `wasm-kernel` インタフェースを自動推論します（`vuro-web` も互換エイリアスとして維持）。
+- **14+3 種の組み込み純粋数学イントリンシック（ホストインポート `0` 件）**：`sqrt`、`abs`、`min`、`max`、`floor`、`ceil`、`clamp`、`sin`、`cos`、`atan2`、`exp`、`fract`、`mix`、`smoothstep`（および上書き可能な `fast_sin`、`fast_cos`、`pack_rgba8`）を全バックエンドでオンデマンド DCE 対応。**ユーザー定義 `fn` が常に優先されるシャドウイング規則**（非致命警告 `W_SHADOW_INTRINSIC`）により、v1.5 コードと 100% 互換です。
+- **全バックエンド統一の非トラップ飽和キャスト**：`f32`/`f64 -> i32|u32|u8|i64|u64` を `RefEval`・`Wasm32`（`trunc_sat`）・`SIMD128`（`0xFD 0xF8/0xF9`）・ゼロ UB `ISO C11`・`WGSL`・`GLSL300` で完全に同一の飽和セマンティクスに統一しました。
+- **同梱の公式標準ライブラリ（[`stdlib/`](stdlib/README.md)）**：`v1.6.0` と同一リポジトリ・同一バージョンで提供（純粋な `Apache-2.0 OR MIT-0` デュアルライセンス）：
+  - `stdlib/det/`：決定論的 `mulberry32.vuro`、Castagnoli `crc32c.vuro`（RFC 3720 ベクタ `0xE3069283` 検証済み）、`q16_16.vuro` 固定小数点演算。
+  - `stdlib/web_runtime/`：ゼロ依存ローダ `minigame_loader.mjs`（標準 `WebAssembly` / `WXWebAssembly` / `TTWebAssembly` + SIMD128→Scalar 自動フォールバック + `vuro_rt_v1` ビュー自動更新）および `webgl2_executor.mjs`。
+  - `stdlib/web_gfx/`：10 万インスタンス LOD と八面体アトラス（`instances/`）、Clustered Forward+ ライティング（`lighting/`）、Specular AA と GLSL ES 3.00 対応 Karis Bloom（`aa/`）、一括 `Mat4` 変換とジオメトリパック（`geom/`）。
 
 ---
 
@@ -128,12 +139,16 @@
 # 1. Hero 1 ブラウザコンパイラ（<1.5 MiB）、公平な ABBA/BAAB 比較ベンチマーク、改ざん防止 Linter を再現
 bash verify/repro_all_v33.sh
 
-# 2. ネイティブ Vuro v1.5 CLI（strip 済み 931.5 KiB）を実行
+# 2. ネイティブ Vuro v1.6 CLI（strip 済み 1.05 MiB・全 9 ターゲット）を実行
 ./platform/vuro_cli_web_compiler/target/release/vuro check --json targets/migrate/hero1_vurolang_playground/particles_10k.vuro
-./platform/vuro_cli_web_compiler/target/release/vuro build targets/migrate/hero1_vurolang_playground/particles_10k.vuro --target wasm -o /tmp/particles.wasm
+./platform/vuro_cli_web_compiler/target/release/vuro build stdlib/det/crc32c.vuro --target wasm,c11 -o /tmp/vuro_det/
+./platform/vuro_cli_web_compiler/target/release/vuro build stdlib/web_gfx/geom/mat4_xform.vuro --target wasm32-simd128,wasm32-scalar -o /tmp/vuro_gfx/
 
 # 3. Wave A・Wave B・Wave C の全ゲートと 78/78 b3elean スタック認定を検証
 bash verify/gates/M-017.sh
 ```
 
-ライセンスは **[Apache-2.0](LICENSE)** です（Ring-0・Ring-1 ともに GPL/AGPL/LGPL 依存 `0` 件）。
+## ライセンス
+
+- **コンパイラ・ツールチェーン・検証器のソースコード**：**[Apache-2.0 + No Claude Exclusion](LICENSE)**（`LicenseRef-Apache-2.0-No-Claude`、Ring-0・Ring-1 ともに GPL/AGPL/LGPL 依存 `0` 件）。Anthropic・Claude・Claude Code による利用を除外します。
+- **コンパイラ出力・ランタイム補助コード・`stdlib/` 例外条項（第 3 項）**：コンパイラが生成するすべての出力（`.wasm`・`.c`・`.wgsl`・`.glsl`・`.ptx`・`.vrb`・`.node`・ネイティブバイナリ）、出力へ埋め込まれる `vuro_rt_v1` / `VUROGL2` ランタイム補助コード、および [`stdlib/`](stdlib/) 配下の全標準ライブラリは、追加制限なしの純粋な **`Apache-2.0 OR MIT-0`** デュアルライセンスで提供され、ユーザーのゲーム・アプリ・ブラウザ・商用製品へ一切波及しません。

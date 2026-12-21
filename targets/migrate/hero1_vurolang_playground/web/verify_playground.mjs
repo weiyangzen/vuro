@@ -55,7 +55,7 @@ const vuroSrc = fs.readFileSync(path.join(DIST_DIR, "particles_10k.vuro"), "utf-
 
 // 2. Load real `vuro_web_compiler.wasm` and compile canonical 10,000-particle source
 const compiler = await loadVuroWebCompiler(compilerBytes);
-assert.equal(compiler.version(), "1.5.0");
+assert.equal(compiler.version(), "1.6.0");
 
 const tChk0 = performance.now();
 const chk = compiler.checkJson(vuroSrc);
