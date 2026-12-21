@@ -122,7 +122,7 @@ impl fmt::Display for EvalError {
 #[derive(Debug, Clone, PartialEq)]
 pub struct EvalResult { pub value: Value, pub inout_outs: Vec<(String, Value)>, pub steps_used: u64 }
 
-pub struct RefEval<'a> { module: &'a HirModule, config: EvalConfig, steps: u64 }
+pub struct RefEval<'a> { module: &'a HirModule, config: EvalConfig, steps: u64, str_arena: crate::utf8_str::StringArena }
 
 struct Frame { scopes: Vec<HashMap<String, Value>>, leased: Vec<String> }
 
@@ -139,7 +139,18 @@ impl Frame {
 enum Flow { Next, Return(Value) }
 
 impl<'a> RefEval<'a> {
-    pub fn new(module: &'a HirModule, config: EvalConfig) -> Self { Self { module, config, steps: 0 } }
+    pub fn new(module: &'a HirModule, config: EvalConfig) -> Self { Self { module, config, steps: 0, str_arena: crate::utf8_str::StringArena::new() } }
+
+    /// Resolve a `Str` or `String` runtime `Value` into its UTF-8 text using `.rodata` + arena.
+    pub fn read_str_value(&self, val: &Value) -> Result<String, EvalError> {
+        crate::utf8_str::resolve_str_bytes(val, &self.module.rodata_strings, &self.str_arena)
+            .map(|s| s.to_string())
+    }
+
+    /// Access the zero-GC `StringArena` for allocation/drop inspection.
+    pub fn string_arena(&self) -> &crate::utf8_str::StringArena {
+        &self.str_arena
+    }
 
     pub fn call(&mut self, fn_name: &str, args: Vec<Value>) -> Result<EvalResult, EvalError> {
         self.steps = 0;
@@ -318,6 +329,14 @@ impl<'a> RefEval<'a> {
                 if *is_extern { return Err(EvalError::UnknownFunction(format!("extern `{}`", callee))); }
                 let mut eval_args = Vec::with_capacity(args.len());
                 for a in args { eval_args.push(self.eval_expr(a, frame)?); }
+                if let Some(res) = crate::utf8_str::eval_str_intrinsic(
+                    callee,
+                    &eval_args,
+                    &self.module.rodata_strings,
+                    &mut self.str_arena,
+                ) {
+                    return res;
+                }
                 let func = self.module.find_fn(callee).ok_or_else(|| EvalError::UnknownFunction(callee.clone()))?;
                 let inout_vars: Vec<Option<String>> = func.params.iter().zip(args.iter())
                     .filter(|(p, _)| p.is_inout)

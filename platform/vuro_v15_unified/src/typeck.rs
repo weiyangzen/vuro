@@ -137,7 +137,22 @@ struct LiftedClosureBinding {
 struct LocalBinding { ty: InferTy, is_mut: bool }
 
 pub fn check_and_lower(module: &Module) -> Result<HirModule, Vec<Diagnostic>> {
-    let mut tc = TypeChecker::new(module);
+    let needs_desugar = module.items.iter().any(|it| match it {
+        Item::Const(_) | Item::Trait(_) | Item::Impl(_) => true,
+        Item::Fn(f) => !f.const_params.is_empty() || !f.trait_bounds.is_empty(),
+        _ => false,
+    });
+    let owned_mod;
+    let (effective_mod, const_values) = if needs_desugar {
+        let mut m = module.clone();
+        let summary = crate::mod_effect::desugar_traits_and_consts(&mut m)?;
+        owned_mod = m;
+        (&owned_mod, summary.const_values)
+    } else {
+        (module, BTreeMap::new())
+    };
+    let mut tc = TypeChecker::new(effective_mod);
+    tc.const_values = const_values;
     tc.run()?;
     let hir = tc.into_hir_module();
     verify_hir_module(&hir)?;
@@ -163,6 +178,10 @@ struct TypeChecker<'a> {
     closure_counter: usize,
     diags: Vec<Diagnostic>,
     warnings: Vec<Diagnostic>,
+    rodata_strings: crate::utf8_str::RodataStringTable,
+    fn_effect_masks: BTreeMap<String, u32>,
+    extern_effect_masks: BTreeMap<String, u32>,
+    const_values: BTreeMap<String, i64>,
 }
 
 impl<'a> TypeChecker<'a> {
@@ -175,6 +194,7 @@ impl<'a> TypeChecker<'a> {
                 Item::Enum(e) => { enum_defs.insert(e.name.clone(), e); }
                 Item::Fn(f) => { fn_defs.insert(f.name.clone(), f); }
                 Item::ExternFn(e) => { extern_defs.insert(e.name.clone(), e); }
+                _ => {}
             }
         }
         Self {
@@ -183,6 +203,10 @@ impl<'a> TypeChecker<'a> {
             hir_fns: Vec::new(), soa_layouts: BTreeMap::new(), fn_sigs: HashMap::new(),
             instantiating_structs: HashSet::new(), instantiating_enums: HashSet::new(),
             mono_fns: HashMap::new(), mono_depth: 0, closure_counter: 0, diags: Vec::new(), warnings: Vec::new(),
+            rodata_strings: crate::utf8_str::RodataStringTable::new(),
+            fn_effect_masks: BTreeMap::new(),
+            extern_effect_masks: BTreeMap::new(),
+            const_values: BTreeMap::new(),
         }
     }
 
@@ -211,6 +235,12 @@ impl<'a> TypeChecker<'a> {
                     }).collect();
                     let ret = self.resolve_type(&ex.ret, &empty).unwrap_or(HirType::Prim(PrimType::Void));
                     let effect = ex.effect.unwrap_or(EffectKind::Io);
+                    let eff_mask = match ex.effect_mask {
+                        Some(0) if effect == EffectKind::Io => crate::mod_effect::CAP_IO,
+                        Some(m) => m,
+                        None => crate::mod_effect::ZCapRow::from_effect_kind(effect).bits(),
+                    };
+                    self.extern_effect_masks.insert(ex.name.clone(), eff_mask);
                     self.fn_sigs.insert(ex.name.clone(), (params.clone(), ret.clone(), effect));
                     self.hir_externs.push(HirExternFn { abi: ex.abi.clone(), name: ex.name.clone(), params, ret, effect, span: ex.span });
                 }
@@ -251,6 +281,29 @@ impl<'a> TypeChecker<'a> {
             structs: self.hir_structs.into_values().collect(), enums: self.hir_enums.into_values().collect(),
             externs: self.hir_externs, functions: self.hir_fns, soa_layouts: self.soa_layouts,
             warnings: self.warnings,
+            rodata_strings: self.rodata_strings,
+            fn_effect_masks: self.fn_effect_masks,
+            extern_effect_masks: self.extern_effect_masks,
+            const_values: self.const_values,
+            imports: self.ast_mod.imports.iter().map(|i| i.path.join("::")).collect(),
+        }
+    }
+
+    fn ensure_str_struct(&mut self) {
+        if !self.hir_structs.contains_key(crate::utf8_str::STR_STRUCT_NAME) {
+            let st = crate::utf8_str::str_hir_struct();
+            if let Some(ref lay) = st.soa_layout {
+                self.soa_layouts.insert(st.name.clone(), lay.clone());
+            }
+            self.hir_structs.insert(st.name.clone(), st);
+        }
+    }
+
+    fn ensure_string_struct(&mut self) {
+        self.ensure_str_struct();
+        if !self.hir_structs.contains_key(crate::utf8_str::STRING_STRUCT_NAME) {
+            let st = crate::utf8_str::string_hir_struct();
+            self.hir_structs.insert(st.name.clone(), st);
         }
     }
 
@@ -269,6 +322,8 @@ impl<'a> TypeChecker<'a> {
                     "Handle" => Some(HirType::Handle(Box::new(self.resolve_type(args.first()?, subst)?))),
                     "Slice" => Some(HirType::Slice(Box::new(self.resolve_type(args.first()?, subst)?))),
                     "SharedSlice" => Some(HirType::SharedSlice(Box::new(self.resolve_type(args.first()?, subst)?))),
+                    "Str" => { self.ensure_str_struct(); Some(HirType::Struct(crate::utf8_str::STR_STRUCT_NAME.into())) }
+                    "String" => { self.ensure_string_struct(); Some(HirType::Struct(crate::utf8_str::STRING_STRUCT_NAME.into())) }
                     "Buffer" => {
                         if let Some(first) = args.first() {
                             if let Some(t) = self.resolve_type(first, subst) {
@@ -463,6 +518,12 @@ impl<'a> TypeChecker<'a> {
         for p in &mut preconditions { infer.patch_expr(p); }
         infer.patch_stmts(&mut body);
         self.mono_depth -= 1;
+        let eff_mask = match def.effect_mask {
+            Some(0) if effect == EffectKind::Io => crate::mod_effect::CAP_IO,
+            Some(m) => m,
+            None => crate::mod_effect::ZCapRow::from_effect_kind(effect).bits(),
+        };
+        self.fn_effect_masks.insert(mangled.clone(), eff_mask);
         self.hir_fns.push(HirFn { name: mangled.clone(), params: hir_params, ret: ret_ty, effect, attrs, preconditions, body, span: def.span });
         Some(mangled)
     }
@@ -800,6 +861,21 @@ impl<'a> TypeChecker<'a> {
                 let ty = HirType::Prim(PrimType::Bool);
                 Some((HirExpr::new(HirExprKind::BoolLit(*b), ty.clone(), expr.span), InferTy::Concrete(ty)))
             }
+            ExprKind::StrLit(s) => {
+                self.ensure_str_struct();
+                let entry = self.rodata_strings.intern(s);
+                let u32_ty = HirType::Prim(PrimType::U32);
+                let str_ty = HirType::Struct(crate::utf8_str::STR_STRUCT_NAME.into());
+                let fields = vec![
+                    ("id".into(), HirExpr::new(HirExprKind::UIntLit(entry.id as u64), u32_ty.clone(), expr.span)),
+                    ("offset".into(), HirExpr::new(HirExprKind::UIntLit(0), u32_ty.clone(), expr.span)),
+                    ("len".into(), HirExpr::new(HirExprKind::UIntLit(entry.byte_len as u64), u32_ty, expr.span)),
+                ];
+                Some((
+                    HirExpr::new(HirExprKind::StructInit { struct_name: crate::utf8_str::STR_STRUCT_NAME.into(), fields }, str_ty.clone(), expr.span),
+                    InferTy::Concrete(str_ty),
+                ))
+            }
             ExprKind::Ident(name) => {
                 let Some(b) = env.lookup(name).cloned() else { self.err("E_UNBOUND", format!("undefined variable `{}`", name), expr.span, None); return None; };
                 infer.record(expr.span, &b.ty);
@@ -817,6 +893,35 @@ impl<'a> TypeChecker<'a> {
                 let is_logic = matches!(op, BinOp::And | BinOp::Or);
                 let op_exp = if is_logic { Some(InferTy::Concrete(HirType::Prim(PrimType::Bool))) } else if !is_cmp { expected.cloned() } else { None };
                 let (hl, lty) = self.check_expr(lhs, op_exp.as_ref(), env, infer)?;
+                let lt_fin = infer.finalize_ty(&lty);
+                if crate::utf8_str::is_text_type(&lt_fin) {
+                    let (hr, rty) = self.check_expr(rhs, None, env, infer)?;
+                    let rt_fin = infer.finalize_ty(&rty);
+                    if !crate::utf8_str::is_text_type(&rt_fin) {
+                        self.err("E_TYPE", format!("cannot apply `{:?}` between `{}` and `{}`", op, lt_fin.display_name(), rt_fin.display_name()), expr.span, None);
+                        return None;
+                    }
+                    match op {
+                        BinOp::Eq => {
+                            let bty = HirType::Prim(PrimType::Bool);
+                            return Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_str_eq".into(), args: vec![hl, hr], is_extern: false }, bty.clone(), expr.span), InferTy::Concrete(bty)));
+                        }
+                        BinOp::Ne => {
+                            let bty = HirType::Prim(PrimType::Bool);
+                            let eq_call = HirExpr::new(HirExprKind::Call { callee: "__vuro_str_eq".into(), args: vec![hl, hr], is_extern: false }, bty.clone(), expr.span);
+                            return Some((HirExpr::new(HirExprKind::Unary { op: UnaryOp::Not, expr: Box::new(eq_call) }, bty.clone(), expr.span), InferTy::Concrete(bty)));
+                        }
+                        BinOp::Add => {
+                            self.ensure_string_struct();
+                            let sty = HirType::Struct(crate::utf8_str::STRING_STRUCT_NAME.into());
+                            return Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_str_concat".into(), args: vec![hl, hr], is_extern: false }, sty.clone(), expr.span), InferTy::Concrete(sty)));
+                        }
+                        _ => {
+                            self.err("E_TYPE", format!("unsupported binary operator `{:?}` on `{}`", op, lt_fin.display_name()), expr.span, Some("Use `==`, `!=`, or `+` on `Str`/`String`.".into()));
+                            return None;
+                        }
+                    }
+                }
                 let (hr, rty) = self.check_expr(rhs, Some(&lty), env, infer)?;
                 let unified = infer.unify(&lty, &rty, expr.span, &mut self.diags);
                 let res = if is_cmp || is_logic { InferTy::Concrete(HirType::Prim(PrimType::Bool)) } else { unified };
@@ -859,6 +964,7 @@ impl<'a> TypeChecker<'a> {
                     }
                     HirType::Slice(el) => Some((HirExpr::new(HirExprKind::SliceGet { slice: Box::new(hb), index: Box::new(hi) }, (*el).clone(), expr.span), InferTy::Concrete(*el))),
                     HirType::Buffer => Some((HirExpr::new(HirExprKind::BufferGet { buffer: Box::new(hb), index: Box::new(hi) }, HirType::Prim(PrimType::U8), expr.span), InferTy::Concrete(HirType::Prim(PrimType::U8)))),
+                    ref t if crate::utf8_str::is_text_type(t) => Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_str_byte_at".into(), args: vec![hb, hi], is_extern: false }, HirType::Prim(PrimType::U8), expr.span), InferTy::Concrete(HirType::Prim(PrimType::U8)))),
                     HirType::SharedSlice(el) => {
                         let target = match &hb.kind { HirExprKind::Var(v) => v.clone(), _ => String::new() };
                         Some((HirExpr::new(HirExprKind::SharedAtomicLoad { target, index: Box::new(hi) }, (*el).clone(), expr.span), InferTy::Concrete(*el)))
@@ -962,6 +1068,42 @@ impl<'a> TypeChecker<'a> {
 
     fn check_static_call(&mut self, ty: &TypeExpr, method: &str, args: &[Expr], span: Span, env: &mut FnCheckEnv, infer: &mut InferCtx) -> Option<(HirExpr, InferTy)> {
         let resolved = self.resolve_type(ty, &env.subst)?;
+        if crate::utf8_str::is_str_type(&resolved) && method == "empty" {
+            self.ensure_str_struct();
+            let entry = self.rodata_strings.intern("");
+            let u32_ty = HirType::Prim(PrimType::U32);
+            let fields = vec![
+                ("id".into(), HirExpr::new(HirExprKind::UIntLit(entry.id as u64), u32_ty.clone(), span)),
+                ("offset".into(), HirExpr::new(HirExprKind::UIntLit(0), u32_ty.clone(), span)),
+                ("len".into(), HirExpr::new(HirExprKind::UIntLit(0), u32_ty, span)),
+            ];
+            return Some((HirExpr::new(HirExprKind::StructInit { struct_name: crate::utf8_str::STR_STRUCT_NAME.into(), fields }, resolved.clone(), span), InferTy::Concrete(resolved)));
+        }
+        if crate::utf8_str::is_string_type(&resolved) {
+            self.ensure_string_struct();
+            match method {
+                "new" => {
+                    return Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_string_new".into(), args: vec![], is_extern: false }, resolved.clone(), span), InferTy::Concrete(resolved)));
+                }
+                "with_capacity" => {
+                    let cap = if let Some(a) = args.first() { self.check_index_expr(a, env, infer)?.0 } else { HirExpr::new(HirExprKind::UIntLit(0), HirType::Prim(PrimType::U32), span) };
+                    return Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_string_with_capacity".into(), args: vec![cap], is_extern: false }, resolved.clone(), span), InferTy::Concrete(resolved)));
+                }
+                "from_str" | "from" => {
+                    let Some(a0) = args.first() else { self.err("E_ARITY", "String::from_str expects 1 argument", span, None); return None; };
+                    let (hs, st) = self.check_expr(a0, None, env, infer)?;
+                    if !crate::utf8_str::is_text_type(&infer.finalize_ty(&st)) {
+                        self.err("E_TYPE", format!("String::from_str expects `Str` or `String`, found `{}`", infer.finalize_ty(&st).display_name()), a0.span, None);
+                        return None;
+                    }
+                    return Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_string_from_str".into(), args: vec![hs], is_extern: false }, resolved.clone(), span), InferTy::Concrete(resolved)));
+                }
+                _ => {
+                    self.err("E_UNBOUND", format!("unknown static method `String::{}`", method), span, None);
+                    return None;
+                }
+            }
+        }
         let cap = if let Some(a) = args.first() { self.check_index_expr(a, env, infer)?.0 }
         else { HirExpr::new(HirExprKind::UIntLit(0), HirType::Prim(PrimType::U32), span) };
         let kind = match (&resolved, method) {
@@ -1057,6 +1199,100 @@ impl<'a> TypeChecker<'a> {
                 let (hv, vt) = self.check_expr(args.get(1)?, Some(&exp), env, infer)?; infer.unify(&exp, &vt, span, &mut self.diags);
                 (HirExprKind::SharedAtomicStore { target: rec_var?, index: Box::new(hi), value: Box::new(hv) }, void_ty)
             }
+            (ref t, m) if crate::utf8_str::is_text_type(t) => {
+                let is_owned = crate::utf8_str::is_string_type(t);
+                let str_ty = HirType::Struct(crate::utf8_str::STR_STRUCT_NAME.into());
+                let string_ty = HirType::Struct(crate::utf8_str::STRING_STRUCT_NAME.into());
+                let bool_ty = HirType::Prim(PrimType::Bool);
+                let u8_ty = HirType::Prim(PrimType::U8);
+                let i32_ty = HirType::Prim(PrimType::I32);
+                let (callee, call_args, ret_t) = match m {
+                    "len" | "len_bytes" => (if is_owned { "__vuro_string_len" } else { "__vuro_str_len" }, vec![hrec], u32_ty),
+                    "len_chars" | "char_len" => (if is_owned { "__vuro_string_char_len" } else { "__vuro_str_char_len" }, vec![hrec], u32_ty),
+                    "is_empty" => ("__vuro_str_is_empty", vec![hrec], bool_ty),
+                    "is_ascii" => ("__vuro_str_is_ascii", vec![hrec], bool_ty),
+                    "byte_at" => {
+                        let (hi, _) = self.check_index_expr(args.first()?, env, infer)?;
+                        ("__vuro_str_byte_at", vec![hrec, hi], u8_ty)
+                    }
+                    "char_at" => {
+                        let (hi, _) = self.check_index_expr(args.first()?, env, infer)?;
+                        ("__vuro_str_char_at", vec![hrec, hi], u32_ty)
+                    }
+                    "slice_bytes" => {
+                        self.ensure_str_struct();
+                        let (ha, _) = self.check_index_expr(args.first()?, env, infer)?;
+                        let (hb, _) = self.check_index_expr(args.get(1)?, env, infer)?;
+                        ("__vuro_str_slice_bytes", vec![hrec, ha, hb], str_ty)
+                    }
+                    "slice_chars" => {
+                        self.ensure_str_struct();
+                        let (ha, _) = self.check_index_expr(args.first()?, env, infer)?;
+                        let (hb, _) = self.check_index_expr(args.get(1)?, env, infer)?;
+                        ("__vuro_str_slice_chars", vec![hrec, ha, hb], str_ty)
+                    }
+                    "eq" | "starts_with" | "ends_with" | "contains" => {
+                        let (ho, ot) = self.check_expr(args.first()?, None, env, infer)?;
+                        if !crate::utf8_str::is_text_type(&infer.finalize_ty(&ot)) {
+                            self.err("E_TYPE", format!(".{}() expects `Str` or `String`", m), span, None);
+                            return None;
+                        }
+                        let sym = match m {
+                            "eq" => "__vuro_str_eq",
+                            "starts_with" => "__vuro_str_starts_with",
+                            "ends_with" => "__vuro_str_ends_with",
+                            _ => "__vuro_str_contains",
+                        };
+                        (sym, vec![hrec, ho], bool_ty)
+                    }
+                    "find_byte" => {
+                        let exp = InferTy::Concrete(u8_ty.clone());
+                        let (hb, bt) = self.check_expr(args.first()?, Some(&exp), env, infer)?;
+                        infer.unify(&exp, &bt, span, &mut self.diags);
+                        ("__vuro_str_find_byte", vec![hrec, hb], i32_ty)
+                    }
+                    "concat" => {
+                        self.ensure_string_struct();
+                        let (ho, ot) = self.check_expr(args.first()?, None, env, infer)?;
+                        if !crate::utf8_str::is_text_type(&infer.finalize_ty(&ot)) {
+                            self.err("E_TYPE", ".concat() expects `Str` or `String`", span, None);
+                            return None;
+                        }
+                        ("__vuro_str_concat", vec![hrec, ho], string_ty)
+                    }
+                    "to_string" => {
+                        self.ensure_string_struct();
+                        ("__vuro_string_from_str", vec![hrec], string_ty)
+                    }
+                    "as_str" if is_owned => {
+                        self.ensure_str_struct();
+                        ("__vuro_string_as_str", vec![hrec], str_ty)
+                    }
+                    "clone" if is_owned => ("__vuro_string_clone", vec![hrec], string_ty),
+                    "push_str" if is_owned => {
+                        if let Some(ref vn) = rec_var { self.require_mut_var(vn, span, env); }
+                        let (ho, ot) = self.check_expr(args.first()?, None, env, infer)?;
+                        if !crate::utf8_str::is_text_type(&infer.finalize_ty(&ot)) {
+                            self.err("E_TYPE", ".push_str() expects `Str` or `String`", span, None);
+                            return None;
+                        }
+                        ("__vuro_string_push_str", vec![hrec, ho], void_ty)
+                    }
+                    "push_byte" if is_owned => {
+                        if let Some(ref vn) = rec_var { self.require_mut_var(vn, span, env); }
+                        let exp = InferTy::Concrete(u8_ty.clone());
+                        let (hb, bt) = self.check_expr(args.first()?, Some(&exp), env, infer)?;
+                        infer.unify(&exp, &bt, span, &mut self.diags);
+                        ("__vuro_string_push_byte", vec![hrec, hb], void_ty)
+                    }
+                    "drop" if is_owned => ("__vuro_string_drop", vec![hrec], void_ty),
+                    _ => {
+                        self.err("E_UNBOUND", format!("unknown method `.{}()` on `{}`", m, t.display_name()), span, None);
+                        return None;
+                    }
+                };
+                (HirExprKind::Call { callee: callee.into(), args: call_args, is_extern: false }, ret_t)
+            }
             _ => { self.err("E_UNBOUND", format!("unknown method `.{}()` on `{}`", method, rec_ty.display_name()), span, None); return None; }
         };
         Some((HirExpr::new(kind, out_ty.clone(), span), InferTy::Concrete(out_ty)))
@@ -1074,6 +1310,31 @@ impl<'a> TypeChecker<'a> {
             let (ha, _) = self.check_expr(&args[0], None, env, infer)?;
             let ty = HirType::Prim(prim);
             return Some((HirExpr::new(HirExprKind::Cast { expr: Box::new(ha), to: prim }, ty.clone(), span), InferTy::Concrete(ty)));
+        }
+        if callee == "format" || callee == "fmt" {
+            let Some(first) = args.first() else {
+                self.err("E_FMT_ARITY", format!("`{}` requires at least a format template string literal", callee), span, Some("Example: format(\"x = {}\", x)".into()));
+                return None;
+            };
+            let ExprKind::StrLit(ref tmpl) = first.kind else {
+                self.err("E_FMT_CONST_TEMPLATE", format!("`{}` first argument must be a compile-time string literal", callee), first.span, Some("Pass a literal template like `format(\"val: {}\", v)`.".into()));
+                return None;
+            };
+            self.ensure_string_struct();
+            let (htmpl, _) = self.check_expr(first, None, env, infer)?;
+            let mut hargs = vec![htmpl];
+            let mut arg_tys = Vec::with_capacity(args.len().saturating_sub(1));
+            for a in &args[1..] {
+                let (ha, at) = self.check_expr(a, None, env, infer)?;
+                arg_tys.push(infer.finalize_ty(&at));
+                hargs.push(ha);
+            }
+            if let Err(d) = crate::utf8_str::validate_format_call(tmpl, &arg_tys, span) {
+                self.diags.push(d);
+                return None;
+            }
+            let sty = HirType::Struct(crate::utf8_str::STRING_STRUCT_NAME.into());
+            return Some((HirExpr::new(HirExprKind::Call { callee: "__vuro_str_fmt".into(), args: hargs, is_extern: false }, sty.clone(), span), InferTy::Concrete(sty)));
         }
         if callee == "reduce_sum" || callee == "reduce_max" {
             if args.len() != 1 { self.err("E_ARITY", format!("`{}` expects 1 arg", callee), span, None); return None; }
@@ -1219,6 +1480,7 @@ impl<'a> TypeChecker<'a> {
         let lifted_name = format!("__closure_{}", self.closure_counter);
         self.closure_counter += 1;
         let attrs = FnAttrs { is_lifted_closure: true, shader_workgroup: if env.is_shader { Some(1) } else { None }, ..FnAttrs::default() };
+        self.fn_effect_masks.insert(lifted_name.clone(), crate::mod_effect::ZCapRow::from_effect_kind(env.effect).bits());
         self.fn_sigs.insert(lifted_name.clone(), (lifted_params.clone(), final_ret.clone(), env.effect));
         self.hir_fns.push(HirFn {
             name: lifted_name.clone(), params: lifted_params, ret: final_ret.clone(), effect: env.effect,
@@ -1323,7 +1585,7 @@ fn collect_free_vars(expr: &Expr, bound: &HashSet<String>, env: &FnCheckEnv, out
         }
         ExprKind::BlockExpr { stmts, tail } => { let mut nb = bound.clone(); collect_stmt_free_vars(stmts, &mut nb, env, out); if let Some(t) = tail { collect_free_vars(t, &nb, env, out); } }
         ExprKind::Closure { params, body, .. } => { let mut nb = bound.clone(); for (p, _) in params { nb.insert(p.clone()); } collect_free_vars(body, &nb, env, out); }
-        ExprKind::IntLit { .. } | ExprKind::FloatLit { .. } | ExprKind::BoolLit(_) => {}
+        ExprKind::IntLit { .. } | ExprKind::FloatLit { .. } | ExprKind::BoolLit(_) | ExprKind::StrLit(_) => {}
     }
 }
 

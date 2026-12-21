@@ -68,17 +68,22 @@ impl<'a> Parser<'a> {
             }
             self.expect(&TokenKind::Semi, "`;` after module declaration");
         }
+        let mut imports = Vec::new();
         let mut items = Vec::new();
         while !self.at(&TokenKind::Eof) {
             let before = self.pos;
-            if let Some(item) = self.parse_item() { items.push(item); }
+            if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "import") {
+                if let Some(imp) = self.parse_import() { imports.push(imp); }
+            } else if let Some(item) = self.parse_item() {
+                items.push(item);
+            }
             if self.pos == before {
                 let sp = self.cur().span;
                 self.err(format!("unexpected token `{:?}` at top level", self.cur().kind), sp, None);
                 self.bump();
             }
         }
-        Module { name, items, span: start.merge(self.cur().span) }
+        Module { name, imports, items, span: start.merge(self.cur().span) }
     }
 
     fn parse_attrs(&mut self) -> Vec<Attr> {
@@ -129,14 +134,150 @@ impl<'a> Parser<'a> {
         attrs
     }
 
+    fn parse_import(&mut self) -> Option<ImportDecl> {
+        let start = self.bump().span; // contextual `import`
+        let mut path = Vec::new();
+        let (first, _) = self.expect_ident("import module path")?;
+        path.push(first);
+        let mut symbols = ImportSymbols::All;
+        while self.eat(&TokenKind::ColonColon) {
+            if self.eat(&TokenKind::LBrace) {
+                let mut names = Vec::new();
+                while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
+                    let (sym, _) = self.expect_ident("imported symbol")?;
+                    names.push(sym);
+                    if !self.eat(&TokenKind::Comma) { break; }
+                }
+                self.expect(&TokenKind::RBrace, "`}`");
+                symbols = ImportSymbols::Named(names);
+                break;
+            }
+            let (seg, _) = self.expect_ident("import path segment")?;
+            path.push(seg);
+        }
+        let alias = if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "as") {
+            self.bump();
+            self.expect_ident("import alias").map(|(a, _)| a)
+        } else {
+            None
+        };
+        let end = self.expect(&TokenKind::Semi, "`;` after import").unwrap_or(self.cur().span);
+        Some(ImportDecl { path, symbols, alias, span: start.merge(end) })
+    }
+
     fn parse_item(&mut self) -> Option<Item> {
         let attrs = self.parse_attrs();
         if self.at_kw(Keyword::Struct) { return self.parse_struct().map(Item::Struct); }
         if self.at_kw(Keyword::Enum) { return self.parse_enum().map(Item::Enum); }
         if self.at_kw(Keyword::Extern) { return self.parse_extern_fn().map(Item::ExternFn); }
         if self.at_kw(Keyword::Fn) { return self.parse_fn(attrs).map(Item::Fn); }
+        if attrs.is_empty() {
+            if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "const") {
+                return self.parse_const_def().map(Item::Const);
+            }
+            if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "trait") {
+                return self.parse_trait_def().map(Item::Trait);
+            }
+            if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "impl") {
+                return self.parse_impl_def().map(Item::Impl);
+            }
+        }
         if !attrs.is_empty() { self.err("attributes must precede a `fn`", self.cur().span, None); }
         None
+    }
+
+    fn parse_const_def(&mut self) -> Option<ConstDef> {
+        let start = self.bump().span; // contextual `const`
+        let (name, _) = self.expect_ident("const name")?;
+        self.expect(&TokenKind::Colon, "`:`")?;
+        let ty = self.parse_type()?;
+        self.expect(&TokenKind::Eq, "`=`")?;
+        let value = self.parse_expr(true)?;
+        let end = self.expect(&TokenKind::Semi, "`;`").unwrap_or(value.span);
+        Some(ConstDef { name, ty, value, span: start.merge(end) })
+    }
+
+    fn parse_trait_def(&mut self) -> Option<TraitDef> {
+        let start = self.bump().span; // contextual `trait`
+        let (name, _) = self.expect_ident("trait name")?;
+        let type_params = self.parse_type_params();
+        self.expect(&TokenKind::LBrace, "`{`")?;
+        let mut methods = Vec::new();
+        while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
+            if !self.eat_kw(Keyword::Fn) {
+                self.err("expected `fn` in trait body", self.cur().span, None);
+                self.bump();
+                continue;
+            }
+            let mstart = self.cur().span;
+            let (mname, _) = self.expect_ident("trait method name")?;
+            let params = self.parse_params()?;
+            let ret = self.parse_opt_ret()?;
+            let (effect, effect_mask) = if self.at_kw(Keyword::Effect) {
+                match self.parse_effect_clause() {
+                    Some((ek, mask)) => (Some(ek), Some(mask)),
+                    None => (None, None),
+                }
+            } else {
+                (None, None)
+            };
+            let mend = self.expect(&TokenKind::Semi, "`;` after trait method").unwrap_or(self.cur().span);
+            methods.push(TraitMethodSig { name: mname, params, ret, effect, effect_mask, span: mstart.merge(mend) });
+        }
+        let end = self.expect(&TokenKind::RBrace, "`}`").unwrap_or(self.cur().span);
+        Some(TraitDef { name, type_params, methods, span: start.merge(end) })
+    }
+
+    fn parse_impl_def(&mut self) -> Option<ImplDef> {
+        let start = self.bump().span; // contextual `impl`
+        let (trait_name, _) = self.expect_ident("trait name")?;
+        if !self.eat_kw(Keyword::For) {
+            self.err("expected `for` in `impl Trait for Type`", self.cur().span, None);
+            return None;
+        }
+        let target_type = self.parse_type()?;
+        self.expect(&TokenKind::LBrace, "`{`")?;
+        let mut methods = Vec::new();
+        while !self.at(&TokenKind::RBrace) && !self.at(&TokenKind::Eof) {
+            let mattrs = self.parse_attrs();
+            if self.at_kw(Keyword::Fn) {
+                if let Some(m) = self.parse_fn(mattrs) { methods.push(m); }
+            } else {
+                self.err("expected `fn` inside `impl` block", self.cur().span, None);
+                self.bump();
+            }
+        }
+        let end = self.expect(&TokenKind::RBrace, "`}`").unwrap_or(self.cur().span);
+        Some(ImplDef { trait_name, target_type, methods, span: start.merge(end) })
+    }
+
+    fn parse_fn_generic_params(&mut self) -> (Vec<String>, Vec<ConstParam>, Vec<(String, String)>) {
+        let (mut tparams, mut cparams, mut bounds) = (Vec::new(), Vec::new(), Vec::new());
+        if self.eat(&TokenKind::Lt) {
+            while !self.at(&TokenKind::Gt) && !self.at(&TokenKind::Eof) {
+                if matches!(&self.cur().kind, TokenKind::Ident(s) if s == "const") {
+                    let cstart = self.bump().span;
+                    if let Some((cname, _)) = self.expect_ident("const generic parameter name") {
+                        self.expect(&TokenKind::Colon, "`:`");
+                        if let Some(cty) = self.parse_type() {
+                            cparams.push(ConstParam { name: cname, span: cstart.merge(cty.span()), ty: cty });
+                        }
+                    }
+                } else if let Some((tp, _)) = self.expect_ident("type parameter") {
+                    if self.eat(&TokenKind::Colon) {
+                        if let Some((tr, _)) = self.expect_ident("trait bound") {
+                            bounds.push((tp.clone(), tr));
+                        }
+                    }
+                    tparams.push(tp);
+                } else {
+                    break;
+                }
+                if !self.eat(&TokenKind::Comma) { break; }
+            }
+            self.expect(&TokenKind::Gt, "`>`");
+        }
+        (tparams, cparams, bounds)
     }
 
     fn parse_type_params(&mut self) -> Vec<String> {
@@ -201,9 +342,16 @@ impl<'a> Parser<'a> {
         let (name, _) = self.expect_ident("extern function name")?;
         let params = self.parse_params()?;
         let ret = self.parse_opt_ret()?;
-        let effect = if self.at_kw(Keyword::Effect) { self.parse_effect_clause() } else { None };
+        let (effect, effect_mask) = if self.at_kw(Keyword::Effect) {
+            match self.parse_effect_clause() {
+                Some((ek, mask)) => (Some(ek), Some(mask)),
+                None => (None, None),
+            }
+        } else {
+            (None, None)
+        };
         let end = self.expect(&TokenKind::Semi, "`;`").unwrap_or(self.cur().span);
-        Some(ExternFnDef { abi, name, params, ret, effect, span: start.merge(end) })
+        Some(ExternFnDef { abi, name, params, ret, effect, effect_mask, span: start.merge(end) })
     }
 
     fn parse_opt_ret(&mut self) -> Option<TypeExpr> {
@@ -214,32 +362,43 @@ impl<'a> Parser<'a> {
     fn parse_fn(&mut self, attrs: Vec<Attr>) -> Option<FnDef> {
         let start = self.bump().span;
         let (name, _) = self.expect_ident("function name")?;
-        let type_params = self.parse_type_params();
+        let (type_params, const_params, trait_bounds) = self.parse_fn_generic_params();
         let params = self.parse_params()?;
         let ret = self.parse_opt_ret()?;
-        let (mut effect, mut preconditions) = (None, Vec::new());
+        let (mut effect, mut effect_mask, mut preconditions) = (None, None, Vec::new());
         loop {
-            if self.at_kw(Keyword::Effect) { effect = self.parse_effect_clause(); }
-            else if self.eat_kw(Keyword::Pre) {
+            if self.at_kw(Keyword::Effect) {
+                if let Some((ek, mask)) = self.parse_effect_clause() {
+                    effect = Some(ek);
+                    effect_mask = Some(mask);
+                }
+            } else if self.eat_kw(Keyword::Pre) {
                 self.expect(&TokenKind::LParen, "`(`");
                 if let Some(cond) = self.parse_expr(true) { preconditions.push(cond); }
                 self.expect(&TokenKind::RParen, "`)`");
             } else { break; }
         }
         let body = self.parse_block()?;
-        Some(FnDef { attrs, name, type_params, params, ret, effect, preconditions, body, span: start.merge(self.cur().span) })
+        Some(FnDef { attrs, name, type_params, const_params, trait_bounds, params, ret, effect, effect_mask, preconditions, body, span: start.merge(self.cur().span) })
     }
 
-    fn parse_effect_clause(&mut self) -> Option<EffectKind> {
-        self.bump();
+    fn parse_effect_clause(&mut self) -> Option<(EffectKind, u32)> {
+        let estart = self.bump().span;
         self.expect(&TokenKind::LParen, "`(`");
-        let (eff_name, esp) = self.expect_ident("effect (`pure` or `io`)")?;
-        let eff = match eff_name.as_str() {
-            "pure" => EffectKind::Pure, "io" => EffectKind::Io,
-            _ => { self.err(format!("unknown effect `{}`", eff_name), esp, Some("Use `pure` or `io`".into())); EffectKind::Pure }
-        };
-        self.expect(&TokenKind::RParen, "`)`");
-        Some(eff)
+        let mut names = Vec::new();
+        while !self.at(&TokenKind::RParen) && !self.at(&TokenKind::Eof) {
+            let (eff_name, _) = self.expect_ident("mobile capability effect (e.g. `pure`, `io`, `net`, `camera`, `ipc`)")?;
+            names.push(eff_name);
+            if !self.eat(&TokenKind::Comma) { break; }
+        }
+        let eend = self.expect(&TokenKind::RParen, "`)`").unwrap_or(self.cur().span);
+        match crate::mod_effect::parse_effect_row(&names, estart.merge(eend)) {
+            Ok(row) => Some((row.to_effect_kind(), row.bits())),
+            Err(d) => {
+                self.diags.push(d);
+                Some((EffectKind::Pure, 0))
+            }
+        }
     }
 
     fn parse_params(&mut self) -> Option<Vec<Param>> {
@@ -511,6 +670,7 @@ impl<'a> Parser<'a> {
             TokenKind::IntLit { value, suffix } => { self.bump(); Some(Expr { kind: ExprKind::IntLit { value, suffix }, span: tok.span }) }
             TokenKind::FloatLit { value, suffix } => { self.bump(); Some(Expr { kind: ExprKind::FloatLit { value, suffix }, span: tok.span }) }
             TokenKind::BoolLit(b) => { self.bump(); Some(Expr { kind: ExprKind::BoolLit(b), span: tok.span }) }
+            TokenKind::StrLit(s) => { self.bump(); Some(Expr { kind: ExprKind::StrLit(s), span: tok.span }) }
             TokenKind::LParen => {
                 self.bump(); let inner = self.parse_expr(true)?;
                 self.expect(&TokenKind::RParen, "`)`"); Some(inner)
@@ -544,14 +704,19 @@ impl<'a> Parser<'a> {
             if self.at(&TokenKind::ColonColon) { self.bump(); }
             self.bump(); // `<`
             while !self.at(&TokenKind::Gt) && !self.at(&TokenKind::Eof) {
-                type_args.push(self.parse_type()?);
+                if let TokenKind::IntLit { value, .. } = self.cur().kind.clone() {
+                    let sp = self.bump().span;
+                    type_args.push(TypeExpr::Named { name: value.to_string(), args: vec![], span: sp });
+                } else {
+                    type_args.push(self.parse_type()?);
+                }
                 if !self.eat(&TokenKind::Comma) { break; }
             }
             self.expect(&TokenKind::Gt, "`>`");
         }
         if self.eat(&TokenKind::ColonColon) {
             let (member, msp) = self.expect_ident("associated item or variant")?;
-            if matches!(name.as_str(), "Table" | "Pool" | "Slice" | "Buffer" | "SharedSlice") {
+            if matches!(name.as_str(), "Table" | "Pool" | "Slice" | "Buffer" | "SharedSlice" | "Str" | "String") {
                 self.expect(&TokenKind::LParen, "`(`")?;
                 let args = self.parse_arg_list()?;
                 let ty = TypeExpr::Named { name, args: type_args, span: start };
@@ -593,7 +758,7 @@ impl<'a> Parser<'a> {
                             || (allow_struct && matches!(next, Some(TokenKind::LBrace)));
                     }
                 }
-                TokenKind::Ident(_) | TokenKind::Comma => {}
+                TokenKind::Ident(_) | TokenKind::IntLit { .. } | TokenKind::Comma => {}
                 _ => return false,
             }
             idx += 1;
