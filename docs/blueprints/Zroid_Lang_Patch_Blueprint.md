@@ -40,7 +40,7 @@ budget_enforcement: empirical
   - est_loc: 2400
   - estimate_basis: acyclic module graph + trait monomorphization + 32-bit ZCap effect row verification extending platform/vuro_v15_unified/src/ast.rs:7,21,36
 
-- [ ] [VUR-Z-003] Zero-Heap Stackless `async`/`await` Coroutine State-Machine Lowering & `E_LEASE_ACROSS_AWAIT` Static Check (Closes Zroid Blocker `V3`, triggered by `plt#PLT-009`)
+- [x] [VUR-Z-003] Zero-Heap Stackless `async`/`await` Coroutine State-Machine Lowering & `E_LEASE_ACROSS_AWAIT` Static Check (Closes Zroid Blocker `V3`, triggered by `plt#PLT-009`)
   - layer: L2
   - depends_on: [VUR-Z-002]
   - owned_paths: platform/vuro_v15_unified/src/stackless_async/, verify/gates/VUR-Z-003.sh
@@ -50,7 +50,7 @@ budget_enforcement: empirical
   - est_loc: 3400
   - estimate_basis: replaces trapping AwaitSlot in platform/vuro_v15_unified/src/hir.rs:139 with flat resumable frame state machines + lease-across-await verifier
 
-- [ ] [VUR-Z-004] Deterministic Perceus Reuse/Region Drop Lowering (`0` Leaked Buffers, `0` UAF/Double-Free) (Closes Zroid Blocker `V4`, triggered by `plt#PLT-010`)
+- [x] [VUR-Z-004] Deterministic Perceus Reuse/Region Drop Lowering (`0` Leaked Buffers, `0` UAF/Double-Free) (Closes Zroid Blocker `V4`, triggered by `plt#PLT-010`)
   - layer: L2
   - depends_on: [VUR-Z-002]
   - owned_paths: platform/vuro_v15_codegen/src/perceus_drop/, verify/gates/VUR-Z-004.sh
@@ -70,7 +70,7 @@ budget_enforcement: empirical
   - est_loc: 3600
   - estimate_basis: direct VuroHIR->RaisinMIR emitter preserving exact effect rows, bounds traps & non-alias invariants across 3 ISAs
 
-- [ ] [VUR-Z-006] Sub-Page Coalescing `VirtualCage` (`<= 12 KiB`/App Marginal Footprint) with Generation-Tag Spatial/Temporal Isolation (Closes Zroid Blocker `V6`, triggered by `plt#PLT-012`)
+- [x] [VUR-Z-006] Sub-Page Coalescing `VirtualCage` (`<= 12 KiB`/App Marginal Footprint) with Generation-Tag Spatial/Temporal Isolation (Closes Zroid Blocker `V6`, triggered by `plt#PLT-012`)
   - layer: L2
   - depends_on: [VUR-Z-004]
   - owned_paths: platform/hardening/src/subpage_cage/, verify/gates/VUR-Z-006.sh
@@ -80,7 +80,7 @@ budget_enforcement: empirical
   - est_loc: 2200
   - estimate_basis: replaces 16KiB page-rounded allocation in platform/hardening/src/cage.rs:113 with coalesced sub-page <=12KiB slab + gen-tag checks
 
-- [ ] [VUR-Z-007] Reconciled Multi-ISA `VRB2` (`112B` Header + `148B` 32-Cap `VEAT`) Binary Packer & Pooled `zbus` Hostcall ABI (Closes Zroid Blocker `V7`, triggered by `plt#PLT-012`)
+- [x] [VUR-Z-007] Reconciled Multi-ISA `VRB2` (`112B` Header + `148B` 32-Cap `VEAT`) Binary Packer & Pooled `zbus` Hostcall ABI (Closes Zroid Blocker `V7`, triggered by `plt#PLT-012`)
   - layer: L2
   - depends_on: [VUR-Z-006]
   - owned_paths: platform/vuro_v15_codegen/src/vrb2_veat/, verify/gates/VUR-Z-007.sh
@@ -100,7 +100,7 @@ budget_enforcement: empirical
   - est_loc: 3700
   - estimate_basis: direct binary SPIR-V 1.6 emitter alongside platform/wgsl_backend validated by unmodified spirv-val + Vulkan Validation Layers
 
-- [ ] [VUR-Z-009] Wasm32 `SIMD128` Backend & Freelist Linear-Memory Engine for Tier-S2 `wasmtime` AOT Sandboxes (Closes Zroid Blocker `V9`, triggered by `plt#PLT-010`)
+- [x] [VUR-Z-009] Wasm32 `SIMD128` Backend & Freelist Linear-Memory Engine for Tier-S2 `wasmtime` AOT Sandboxes (Closes Zroid Blocker `V9`, triggered by `plt#PLT-010`)
   - layer: L2
   - depends_on: [VUR-Z-004]
   - owned_paths: platform/vuro_v15_codegen/src/wasm32_simd128/, verify/gates/VUR-Z-009.sh
