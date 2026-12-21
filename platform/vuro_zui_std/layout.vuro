@@ -1,0 +1,787 @@
+// SPDX-License-Identifier: Apache-2.0
+// Pure-Vuro Column/Row Flex & Grid Layout Solver, Safe-Area Insets (44px status bar /
+// 48px bottom navigation pill on 540x1170), Scroll Physics & VUROSOA2 Touch Hit-Tester (VUR-Z-014).
+
+module vuro_zui_std::layout;
+
+const LAYOUT_PHONE_W: i32 = 540i32;
+const LAYOUT_PHONE_H: i32 = 1170i32;
+const LAYOUT_STATUS_BAR_H: i32 = 44i32;
+const LAYOUT_NAV_PILL_H: i32 = 48i32;
+const LAYOUT_TOP_BAR_H: i32 = 56i32;
+const LAYOUT_SCREEN_PAD: i32 = 16i32;
+const LAYOUT_CARD_GAP: i32 = 12i32;
+
+const FLEX_DIR_COLUMN: u32 = 0u32;
+const FLEX_DIR_ROW: u32 = 1u32;
+
+const FLEX_JUSTIFY_START: u32 = 0u32;
+const FLEX_JUSTIFY_CENTER: u32 = 1u32;
+const FLEX_JUSTIFY_END: u32 = 2u32;
+const FLEX_JUSTIFY_SPACE_BETWEEN: u32 = 3u32;
+const FLEX_JUSTIFY_SPACE_EVENLY: u32 = 4u32;
+
+const FLEX_ALIGN_START: u32 = 0u32;
+const FLEX_ALIGN_CENTER: u32 = 1u32;
+const FLEX_ALIGN_END: u32 = 2u32;
+const FLEX_ALIGN_STRETCH: u32 = 3u32;
+
+const HIT_SOA2_MAGIC: u32 = 0x32414F53u32;
+const HIT_SOA2_HEADER_BYTES: u32 = 64u32;
+const HIT_SOA2_OFF_NODE_COUNT: u32 = 8u32;
+const HIT_SOA2_OFF_COL_BASE: u32 = 24u32;
+const HIT_SOA2_OFF_COL_STRIDE: u32 = 28u32;
+const HIT_SOA2_COL_NODE_ID: u32 = 0u32;
+const HIT_SOA2_COL_X: u32 = 3u32;
+const HIT_SOA2_COL_Y: u32 = 4u32;
+const HIT_SOA2_COL_W: u32 = 5u32;
+const HIT_SOA2_COL_H: u32 = 6u32;
+const HIT_SOA2_COL_FLAGS: u32 = 11u32;
+const HIT_SOA2_COL_Z_ORDER: u32 = 14u32;
+const HIT_SOA2_COL_ACTION_ID: u32 = 15u32;
+
+const HIT_FLAG_VISIBLE: u32 = 1u32;
+const HIT_FLAG_INTERACTIVE: u32 = 2u32;
+const HIT_FLAG_DISABLED: u32 = 8u32;
+
+struct UiRect {
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+}
+
+struct UiInsets {
+    top: i32,
+    bottom: i32,
+    left: i32,
+    right: i32,
+}
+
+struct SafeAreaLayout {
+    screen: UiRect,
+    status_bar: UiRect,
+    content: UiRect,
+    nav_bar: UiRect,
+    insets: UiInsets,
+}
+
+struct FlexSpec {
+    bounds: UiRect,
+    dir: u32,
+    justify: u32,
+    align: u32,
+    gap: i32,
+    pad_x: i32,
+    pad_y: i32,
+}
+
+struct FlexCursor {
+    bounds: UiRect,
+    dir: u32,
+    align: u32,
+    gap: i32,
+    cursor_main: i32,
+    count: u32,
+    overflow_px: i32,
+}
+
+struct WrapFlowCursor {
+    bounds: UiRect,
+    cur_x: i32,
+    cur_y: i32,
+    row_h: i32,
+    gap_x: i32,
+    gap_y: i32,
+    line_count: u32,
+}
+
+struct GridSpec {
+    bounds: UiRect,
+    cols: u32,
+    rows: u32,
+    gap_x: i32,
+    gap_y: i32,
+    pad_x: i32,
+    pad_y: i32,
+}
+
+struct ScrollViewState {
+    viewport: UiRect,
+    content_h: i32,
+    scroll_y: i32,
+    velocity_y: i32,
+    max_scroll_y: i32,
+}
+
+struct HitResult {
+    hit: bool,
+    node_idx: i32,
+    node_id: u32,
+    action_id: u32,
+    z_order: i32,
+    local_x: i32,
+    local_y: i32,
+}
+
+fn layout_min_i32(a: i32, b: i32) -> i32 effect(pure) {
+    if a < b { return a; }
+    return b;
+}
+
+fn layout_max_i32(a: i32, b: i32) -> i32 effect(pure) {
+    if a > b { return a; }
+    return b;
+}
+
+fn layout_clamp_i32(v: i32, lo: i32, hi: i32) -> i32 effect(pure) {
+    if v < lo { return lo; }
+    if v > hi { return hi; }
+    return v;
+}
+
+fn layout_abs_i32(v: i32) -> i32 effect(pure) {
+    if v < 0i32 { return 0i32 - v; }
+    return v;
+}
+
+fn rect_new(x: i32, y: i32, w: i32, h: i32) -> UiRect effect(pure) {
+    return UiRect {
+        x: x,
+        y: y,
+        w: layout_max_i32(0i32, w),
+        h: layout_max_i32(0i32, h),
+    };
+}
+
+fn rect_right(r: UiRect) -> i32 effect(pure) { return r.x + r.w; }
+fn rect_bottom(r: UiRect) -> i32 effect(pure) { return r.y + r.h; }
+fn rect_center_x(r: UiRect) -> i32 effect(pure) { return r.x + (r.w / 2i32); }
+fn rect_center_y(r: UiRect) -> i32 effect(pure) { return r.y + (r.h / 2i32); }
+fn rect_area(r: UiRect) -> i64 effect(pure) { return i64(layout_max_i32(0i32, r.w)) * i64(layout_max_i32(0i32, r.h)); }
+
+fn rect_is_empty(r: UiRect) -> bool effect(pure) {
+    return r.w <= 0i32 || r.h <= 0i32;
+}
+
+fn rect_inset(r: UiRect, ins: UiInsets) -> UiRect effect(pure) {
+    let nw: i32 = layout_max_i32(0i32, r.w - ins.left - ins.right);
+    let nh: i32 = layout_max_i32(0i32, r.h - ins.top - ins.bottom);
+    return UiRect {
+        x: r.x + ins.left,
+        y: r.y + ins.top,
+        w: nw,
+        h: nh,
+    };
+}
+
+fn rect_inset_xy(r: UiRect, pad_x: i32, pad_y: i32) -> UiRect effect(pure) {
+    return rect_inset(r, UiInsets { top: pad_y, bottom: pad_y, left: pad_x, right: pad_x });
+}
+
+fn rect_inset_all(r: UiRect, pad: i32) -> UiRect effect(pure) {
+    return rect_inset_xy(r, pad, pad);
+}
+
+fn rect_translate(r: UiRect, dx: i32, dy: i32) -> UiRect effect(pure) {
+    return UiRect { x: r.x + dx, y: r.y + dy, w: r.w, h: r.h };
+}
+
+fn rect_contains_pt(r: UiRect, px: i32, py: i32) -> bool effect(pure) {
+    if r.w <= 0i32 || r.h <= 0i32 {
+        return false;
+    }
+    return px >= r.x && px < (r.x + r.w) && py >= r.y && py < (r.y + r.h);
+}
+
+fn rect_contains_pt_slop(r: UiRect, px: i32, py: i32, slop: i32) -> bool effect(pure) {
+    if r.w <= 0i32 || r.h <= 0i32 {
+        return false;
+    }
+    let s: i32 = layout_max_i32(0i32, slop);
+    return px >= (r.x - s) && px < (r.x + r.w + s) && py >= (r.y - s) && py < (r.y + r.h + s);
+}
+
+fn rect_intersects(a: UiRect, b: UiRect) -> bool effect(pure) {
+    if a.w <= 0i32 || a.h <= 0i32 || b.w <= 0i32 || b.h <= 0i32 {
+        return false;
+    }
+    return a.x < (b.x + b.w) && (a.x + a.w) > b.x && a.y < (b.y + b.h) && (a.y + a.h) > b.y;
+}
+
+fn rect_intersect(a: UiRect, b: UiRect) -> UiRect effect(pure) {
+    let x0: i32 = layout_max_i32(a.x, b.x);
+    let y0: i32 = layout_max_i32(a.y, b.y);
+    let x1: i32 = layout_min_i32(a.x + a.w, b.x + b.w);
+    let y1: i32 = layout_min_i32(a.y + a.h, b.y + b.h);
+    return rect_new(x0, y0, x1 - x0, y1 - y0);
+}
+
+fn rect_union(a: UiRect, b: UiRect) -> UiRect effect(pure) {
+    if rect_is_empty(a) { return b; }
+    if rect_is_empty(b) { return a; }
+    let x0: i32 = layout_min_i32(a.x, b.x);
+    let y0: i32 = layout_min_i32(a.y, b.y);
+    let x1: i32 = layout_max_i32(a.x + a.w, b.x + b.w);
+    let y1: i32 = layout_max_i32(a.y + a.h, b.y + b.h);
+    return rect_new(x0, y0, x1 - x0, y1 - y0);
+}
+
+fn rect_split_top(r: UiRect, top_h: i32) -> UiRect effect(pure) {
+    let h: i32 = layout_clamp_i32(top_h, 0i32, r.h);
+    return UiRect { x: r.x, y: r.y, w: r.w, h: h };
+}
+
+fn rect_split_below(r: UiRect, top_h: i32, gap: i32) -> UiRect effect(pure) {
+    let cut: i32 = layout_clamp_i32(top_h + gap, 0i32, r.h);
+    return UiRect { x: r.x, y: r.y + cut, w: r.w, h: r.h - cut };
+}
+
+fn rect_split_bottom(r: UiRect, bot_h: i32) -> UiRect effect(pure) {
+    let h: i32 = layout_clamp_i32(bot_h, 0i32, r.h);
+    return UiRect { x: r.x, y: r.y + r.h - h, w: r.w, h: h };
+}
+
+fn rect_split_left(r: UiRect, left_w: i32) -> UiRect effect(pure) {
+    let w: i32 = layout_clamp_i32(left_w, 0i32, r.w);
+    return UiRect { x: r.x, y: r.y, w: w, h: r.h };
+}
+
+fn rect_split_right_of(r: UiRect, left_w: i32, gap: i32) -> UiRect effect(pure) {
+    let cut: i32 = layout_clamp_i32(left_w + gap, 0i32, r.w);
+    return UiRect { x: r.x + cut, y: r.y, w: r.w - cut, h: r.h };
+}
+
+fn rect_center_in(outer: UiRect, inner_w: i32, inner_h: i32) -> UiRect effect(pure) {
+    let cw: i32 = layout_clamp_i32(inner_w, 0i32, outer.w);
+    let ch: i32 = layout_clamp_i32(inner_h, 0i32, outer.h);
+    return UiRect {
+        x: outer.x + ((outer.w - cw) / 2i32),
+        y: outer.y + ((outer.h - ch) / 2i32),
+        w: cw,
+        h: ch,
+    };
+}
+
+fn layout_safe_area_custom(
+    vw: i32,
+    vh: i32,
+    top_inset: i32,
+    bottom_inset: i32,
+    side_pad: i32,
+) -> SafeAreaLayout effect(pure) {
+    let w: i32 = layout_max_i32(1i32, vw);
+    let h: i32 = layout_max_i32(1i32, vh);
+    let top_h: i32 = layout_clamp_i32(top_inset, 0i32, h);
+    let bot_h: i32 = layout_clamp_i32(bottom_inset, 0i32, h - top_h);
+    let sp: i32 = layout_clamp_i32(side_pad, 0i32, w / 2i32);
+    let screen: UiRect = UiRect { x: 0i32, y: 0i32, w: w, h: h };
+    let status: UiRect = UiRect { x: 0i32, y: 0i32, w: w, h: top_h };
+    let nav: UiRect = UiRect { x: 0i32, y: h - bot_h, w: w, h: bot_h };
+    let content: UiRect = UiRect {
+        x: sp,
+        y: top_h,
+        w: layout_max_i32(0i32, w - (sp * 2i32)),
+        h: layout_max_i32(0i32, h - top_h - bot_h),
+    };
+    let ins: UiInsets = UiInsets { top: top_h, bottom: bot_h, left: sp, right: sp };
+    return SafeAreaLayout {
+        screen: screen,
+        status_bar: status,
+        content: content,
+        nav_bar: nav,
+        insets: ins,
+    };
+}
+
+fn layout_safe_area(vw: i32, vh: i32) -> SafeAreaLayout effect(pure) {
+    return layout_safe_area_custom(vw, vh, LAYOUT_STATUS_BAR_H, LAYOUT_NAV_PILL_H, 0i32);
+}
+
+fn layout_phone_safe_area() -> SafeAreaLayout effect(pure) {
+    return layout_safe_area(LAYOUT_PHONE_W, LAYOUT_PHONE_H);
+}
+
+fn layout_app_body_rect(vw: i32, vh: i32, has_top_bar: bool, pad_x: i32, pad_y: i32) -> UiRect effect(pure) {
+    let sa: SafeAreaLayout = layout_safe_area(vw, vh);
+    let mut body: UiRect = sa.content;
+    if has_top_bar {
+        body = rect_split_below(sa.content, LAYOUT_TOP_BAR_H, 0i32);
+    }
+    return rect_inset_xy(body, pad_x, pad_y);
+}
+
+fn flex_spec_column(bounds: UiRect, gap: i32, pad_x: i32, pad_y: i32) -> FlexSpec effect(pure) {
+    return FlexSpec {
+        bounds: bounds,
+        dir: FLEX_DIR_COLUMN,
+        justify: FLEX_JUSTIFY_START,
+        align: FLEX_ALIGN_STRETCH,
+        gap: layout_max_i32(0i32, gap),
+        pad_x: layout_max_i32(0i32, pad_x),
+        pad_y: layout_max_i32(0i32, pad_y),
+    };
+}
+
+fn flex_spec_row(bounds: UiRect, gap: i32, pad_x: i32, pad_y: i32) -> FlexSpec effect(pure) {
+    return FlexSpec {
+        bounds: bounds,
+        dir: FLEX_DIR_ROW,
+        justify: FLEX_JUSTIFY_START,
+        align: FLEX_ALIGN_CENTER,
+        gap: layout_max_i32(0i32, gap),
+        pad_x: layout_max_i32(0i32, pad_x),
+        pad_y: layout_max_i32(0i32, pad_y),
+    };
+}
+
+fn flex_begin(spec: FlexSpec) -> FlexCursor effect(pure) {
+    let inner: UiRect = rect_inset_xy(spec.bounds, spec.pad_x, spec.pad_y);
+    let mut start: i32 = inner.y;
+    if spec.dir == FLEX_DIR_ROW { start = inner.x; }
+    return FlexCursor {
+        bounds: inner,
+        dir: spec.dir,
+        align: spec.align,
+        gap: layout_max_i32(0i32, spec.gap),
+        cursor_main: start,
+        count: 0u32,
+        overflow_px: 0i32,
+    };
+}
+
+fn flex_align_cross(origin: i32, avail: i32, size: i32, align: u32) -> UiRect effect(pure) {
+    let mut eff: i32 = layout_min_i32(size, avail);
+    if align == FLEX_ALIGN_STRETCH || size <= 0i32 { eff = avail; }
+    let mut pos: i32 = origin;
+    if align == FLEX_ALIGN_CENTER {
+        pos = origin + ((avail - eff) / 2i32);
+    } else if align == FLEX_ALIGN_END {
+        pos = origin + avail - eff;
+    }
+    return UiRect { x: pos, y: 0i32, w: eff, h: 0i32 };
+}
+
+fn flex_next_item(inout cur: FlexCursor, main_px: i32, cross_px: i32) -> UiRect effect(pure) {
+    let m: i32 = layout_max_i32(0i32, main_px);
+    if cur.count > 0u32 {
+        cur.cursor_main += cur.gap;
+    }
+    let pos_main: i32 = cur.cursor_main;
+    cur.cursor_main += m;
+    cur.count += 1u32;
+
+    if cur.dir == FLEX_DIR_ROW {
+        let limit: i32 = cur.bounds.x + cur.bounds.w;
+        if cur.cursor_main > limit {
+            cur.overflow_px = cur.cursor_main - limit;
+        }
+        let cross: UiRect = flex_align_cross(cur.bounds.y, cur.bounds.h, cross_px, cur.align);
+        return UiRect { x: pos_main, y: cross.x, w: m, h: cross.w };
+    }
+    let limit: i32 = cur.bounds.y + cur.bounds.h;
+    if cur.cursor_main > limit {
+        cur.overflow_px = cur.cursor_main - limit;
+    }
+    let cross: UiRect = flex_align_cross(cur.bounds.x, cur.bounds.w, cross_px, cur.align);
+    return UiRect { x: cross.x, y: pos_main, w: cross.w, h: m };
+}
+
+fn flex_next_row_fixed(inout cur: FlexCursor, height_px: i32) -> UiRect effect(pure) {
+    return flex_next_item(cur, height_px, cur.bounds.w);
+}
+
+fn flex_next_col_fixed(inout cur: FlexCursor, width_px: i32) -> UiRect effect(pure) {
+    return flex_next_item(cur, width_px, cur.bounds.h);
+}
+
+fn flex_remaining_main(cur: FlexCursor) -> i32 effect(pure) {
+    let mut end_main: i32 = cur.bounds.y + cur.bounds.h;
+    if cur.dir == FLEX_DIR_ROW { end_main = cur.bounds.x + cur.bounds.w; }
+    return layout_max_i32(0i32, end_main - cur.cursor_main);
+}
+
+fn flex_distribute_slot(
+    spec: FlexSpec,
+    item_count: u32,
+    item_idx: u32,
+    fixed_main: i32,
+    cross_px: i32,
+) -> UiRect effect(pure) {
+    if item_count == 0u32 || item_idx >= item_count {
+        return rect_new(spec.bounds.x, spec.bounds.y, 0i32, 0i32);
+    }
+    let inner: UiRect = rect_inset_xy(spec.bounds, spec.pad_x, spec.pad_y);
+    let mut avail_main: i32 = inner.h;
+    let mut origin_main: i32 = inner.y;
+    if spec.dir == FLEX_DIR_ROW { avail_main = inner.w; origin_main = inner.x; }
+    let n: i32 = i32(item_count);
+    let idx: i32 = i32(item_idx);
+    let gap: i32 = layout_max_i32(0i32, spec.gap);
+    let mut item_m: i32 = layout_max_i32(0i32, (avail_main - gap * (n - 1i32)) / n);
+    if fixed_main > 0i32 { item_m = fixed_main; }
+    let total_items: i32 = item_m * n;
+    let total_with_gaps: i32 = total_items + gap * (n - 1i32);
+    let slack: i32 = layout_max_i32(0i32, avail_main - total_with_gaps);
+
+    let mut pos_main: i32 = origin_main + idx * (item_m + gap);
+    if spec.justify == FLEX_JUSTIFY_CENTER {
+        pos_main = origin_main + (slack / 2i32) + idx * (item_m + gap);
+    } else if spec.justify == FLEX_JUSTIFY_END {
+        pos_main = origin_main + slack + idx * (item_m + gap);
+    } else if spec.justify == FLEX_JUSTIFY_SPACE_BETWEEN {
+        if n > 1i32 {
+            let free_sp: i32 = layout_max_i32(0i32, avail_main - total_items);
+            let step_gap: i32 = free_sp / (n - 1i32);
+            pos_main = origin_main + idx * (item_m + step_gap);
+        } else {
+            pos_main = origin_main;
+        }
+    } else if spec.justify == FLEX_JUSTIFY_SPACE_EVENLY {
+        let free_sp: i32 = layout_max_i32(0i32, avail_main - total_items);
+        let step_gap: i32 = free_sp / (n + 1i32);
+        pos_main = origin_main + step_gap + idx * (item_m + step_gap);
+    }
+
+    if spec.dir == FLEX_DIR_ROW {
+        let cross: UiRect = flex_align_cross(inner.y, inner.h, cross_px, spec.align);
+        return UiRect { x: pos_main, y: cross.x, w: item_m, h: cross.w };
+    }
+    let cross: UiRect = flex_align_cross(inner.x, inner.w, cross_px, spec.align);
+    return UiRect { x: cross.x, y: pos_main, w: cross.w, h: item_m };
+}
+
+fn flex_weighted_slot(
+    spec: FlexSpec,
+    weight: i32,
+    weight_before: i32,
+    total_weight: i32,
+    item_count: u32,
+    item_idx: u32,
+    cross_px: i32,
+) -> UiRect effect(pure) {
+    if total_weight <= 0i32 || item_count == 0u32 || item_idx >= item_count {
+        return rect_new(spec.bounds.x, spec.bounds.y, 0i32, 0i32);
+    }
+    let inner: UiRect = rect_inset_xy(spec.bounds, spec.pad_x, spec.pad_y);
+    let gap: i32 = layout_max_i32(0i32, spec.gap);
+    let total_gaps: i32 = gap * (i32(item_count) - 1i32);
+    let mut raw_main: i32 = inner.h;
+    let mut origin_main: i32 = inner.y;
+    if spec.dir == FLEX_DIR_ROW { raw_main = inner.w; origin_main = inner.x; }
+    let avail_main: i32 = layout_max_i32(0i32, raw_main - total_gaps);
+    let off_before: i32 = (avail_main * weight_before) / total_weight;
+    let end_after: i32 = (avail_main * (weight_before + weight)) / total_weight;
+    let size_m: i32 = layout_max_i32(0i32, end_after - off_before);
+    let pos_main: i32 = origin_main + off_before + (i32(item_idx) * gap);
+
+    if spec.dir == FLEX_DIR_ROW {
+        let cross: UiRect = flex_align_cross(inner.y, inner.h, cross_px, spec.align);
+        return UiRect { x: pos_main, y: cross.x, w: size_m, h: cross.w };
+    }
+    let cross: UiRect = flex_align_cross(inner.x, inner.w, cross_px, spec.align);
+    return UiRect { x: cross.x, y: pos_main, w: cross.w, h: size_m };
+}
+
+fn wrap_flow_begin(bounds: UiRect, gap_x: i32, gap_y: i32) -> WrapFlowCursor effect(pure) {
+    return WrapFlowCursor {
+        bounds: bounds,
+        cur_x: bounds.x,
+        cur_y: bounds.y,
+        row_h: 0i32,
+        gap_x: layout_max_i32(0i32, gap_x),
+        gap_y: layout_max_i32(0i32, gap_y),
+        line_count: 1u32,
+    };
+}
+
+fn wrap_flow_next(inout flow: WrapFlowCursor, item_w: i32, item_h: i32) -> UiRect effect(pure) {
+    let w: i32 = layout_min_i32(layout_max_i32(0i32, item_w), flow.bounds.w);
+    let h: i32 = layout_max_i32(0i32, item_h);
+    if flow.cur_x > flow.bounds.x && (flow.cur_x + w) > (flow.bounds.x + flow.bounds.w) {
+        flow.cur_x = flow.bounds.x;
+        flow.cur_y += flow.row_h + flow.gap_y;
+        flow.row_h = 0i32;
+        flow.line_count += 1u32;
+    }
+    let placed: UiRect = UiRect { x: flow.cur_x, y: flow.cur_y, w: w, h: h };
+    flow.cur_x += w + flow.gap_x;
+    if h > flow.row_h {
+        flow.row_h = h;
+    }
+    return placed;
+}
+
+fn grid_make(
+    bounds: UiRect,
+    cols: u32,
+    rows: u32,
+    gap_x: i32,
+    gap_y: i32,
+    pad_x: i32,
+    pad_y: i32,
+) -> GridSpec effect(pure) {
+    let mut c: u32 = cols;
+    if c == 0u32 { c = 1u32; }
+    let mut r: u32 = rows;
+    if r == 0u32 { r = 1u32; }
+    return GridSpec {
+        bounds: bounds,
+        cols: c,
+        rows: r,
+        gap_x: layout_max_i32(0i32, gap_x),
+        gap_y: layout_max_i32(0i32, gap_y),
+        pad_x: layout_max_i32(0i32, pad_x),
+        pad_y: layout_max_i32(0i32, pad_y),
+    };
+}
+
+fn grid_cell_width(g: GridSpec) -> i32 effect(pure) {
+    let inner_w: i32 = layout_max_i32(0i32, g.bounds.w - (g.pad_x * 2i32));
+    let gaps: i32 = g.gap_x * (i32(g.cols) - 1i32);
+    return layout_max_i32(0i32, (inner_w - gaps) / i32(g.cols));
+}
+
+fn grid_cell_height(g: GridSpec) -> i32 effect(pure) {
+    let inner_h: i32 = layout_max_i32(0i32, g.bounds.h - (g.pad_y * 2i32));
+    let gaps: i32 = g.gap_y * (i32(g.rows) - 1i32);
+    return layout_max_i32(0i32, (inner_h - gaps) / i32(g.rows));
+}
+
+fn grid_cell_rect(g: GridSpec, col: u32, row: u32) -> UiRect effect(pure) {
+    let cw: i32 = grid_cell_width(g);
+    let ch: i32 = grid_cell_height(g);
+    let x: i32 = g.bounds.x + g.pad_x + i32(col) * (cw + g.gap_x);
+    let y: i32 = g.bounds.y + g.pad_y + i32(row) * (ch + g.gap_y);
+    return UiRect { x: x, y: y, w: cw, h: ch };
+}
+
+fn grid_cell_span_rect(g: GridSpec, col: u32, row: u32, col_span: u32, row_span: u32) -> UiRect effect(pure) {
+    let mut cs: u32 = col_span;
+    if cs == 0u32 { cs = 1u32; }
+    let mut rs: u32 = row_span;
+    if rs == 0u32 { rs = 1u32; }
+    let cw: i32 = grid_cell_width(g);
+    let ch: i32 = grid_cell_height(g);
+    let x: i32 = g.bounds.x + g.pad_x + i32(col) * (cw + g.gap_x);
+    let y: i32 = g.bounds.y + g.pad_y + i32(row) * (ch + g.gap_y);
+    let w: i32 = cw * i32(cs) + g.gap_x * (i32(cs) - 1i32);
+    let h: i32 = ch * i32(rs) + g.gap_y * (i32(rs) - 1i32);
+    return UiRect { x: x, y: y, w: w, h: h };
+}
+
+fn grid_index_rect(g: GridSpec, index: u32) -> UiRect effect(pure) {
+    let col: u32 = index % g.cols;
+    let row: u32 = index / g.cols;
+    return grid_cell_rect(g, col, row);
+}
+
+fn grid_hit_cell(g: GridSpec, px: i32, py: i32) -> i32 effect(pure) {
+    let total: u32 = g.cols * g.rows;
+    for i in 0u32..total {
+        let r: UiRect = grid_index_rect(g, i);
+        if rect_contains_pt(r, px, py) {
+            return i32(i);
+        }
+    }
+    return -1i32;
+}
+
+fn scroll_init(viewport: UiRect, content_h: i32) -> ScrollViewState effect(pure) {
+    let ch: i32 = layout_max_i32(viewport.h, content_h);
+    return ScrollViewState {
+        viewport: viewport,
+        content_h: ch,
+        scroll_y: 0i32,
+        velocity_y: 0i32,
+        max_scroll_y: layout_max_i32(0i32, ch - viewport.h),
+    };
+}
+
+fn scroll_apply_delta(inout st: ScrollViewState, dy: i32) -> i32 effect(pure) {
+    st.scroll_y = layout_clamp_i32(st.scroll_y + dy, 0i32, st.max_scroll_y);
+    st.velocity_y = dy;
+    return st.scroll_y;
+}
+
+fn scroll_step_inertia(inout st: ScrollViewState) -> i32 effect(pure) {
+    if st.velocity_y == 0i32 {
+        return st.scroll_y;
+    }
+    st.scroll_y = layout_clamp_i32(st.scroll_y + st.velocity_y, 0i32, st.max_scroll_y);
+    st.velocity_y = (st.velocity_y * 85i32) / 100i32;
+    if layout_abs_i32(st.velocity_y) < 1i32 {
+        st.velocity_y = 0i32;
+    }
+    return st.scroll_y;
+}
+
+fn scroll_item_visible(st: ScrollViewState, item_y: i32, item_h: i32) -> bool effect(pure) {
+    let rel_top: i32 = item_y - st.scroll_y;
+    let rel_bot: i32 = rel_top + item_h;
+    return rel_bot > 0i32 && rel_top < st.viewport.h;
+}
+
+fn scroll_thumb_rect(st: ScrollViewState, bar_w: i32) -> UiRect effect(pure) {
+    if st.content_h <= st.viewport.h || st.viewport.h <= 0i32 {
+        return rect_new(0i32, 0i32, 0i32, 0i32);
+    }
+    let track_h: i32 = layout_max_i32(1i32, st.viewport.h - 16i32);
+    let raw_thumb: i32 = (track_h * st.viewport.h) / st.content_h;
+    let thumb_h: i32 = layout_clamp_i32(raw_thumb, 32i32, track_h);
+    let travel: i32 = layout_max_i32(0i32, track_h - thumb_h);
+    let mut thumb_off: i32 = 0i32;
+    if st.max_scroll_y > 0i32 { thumb_off = (travel * st.scroll_y) / st.max_scroll_y; }
+    let thumb_y: i32 = st.viewport.y + 8i32 + thumb_off;
+    return UiRect {
+        x: st.viewport.x + st.viewport.w - bar_w - 3i32,
+        y: thumb_y,
+        w: bar_w,
+        h: thumb_h,
+    };
+}
+
+fn hit_read_u32_ro(buf: Slice<u8>, off: u32) -> u32 effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if off + 4u32 > cap {
+        return 0u32;
+    }
+    let b0: u32 = u32(buf[off]);
+    let b1: u32 = u32(buf[off + 1u32]) << 8u32;
+    let b2: u32 = u32(buf[off + 2u32]) << 16u32;
+    let b3: u32 = u32(buf[off + 3u32]) << 24u32;
+    return b0 | b1 | b2 | b3;
+}
+
+fn hit_read_i32_ro(buf: Slice<u8>, off: u32) -> i32 effect(pure) {
+    return i32(hit_read_u32_ro(buf, off));
+}
+
+fn hit_empty() -> HitResult effect(pure) {
+    return HitResult {
+        hit: false,
+        node_idx: -1i32,
+        node_id: 0u32,
+        action_id: 0u32,
+        z_order: -2147483647i32,
+        local_x: 0i32,
+        local_y: 0i32,
+    };
+}
+
+fn hit_test_node_with_slop(buf: Slice<u8>, touch_x: i32, touch_y: i32, slop_px: i32) -> HitResult effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if cap < HIT_SOA2_HEADER_BYTES {
+        return hit_empty();
+    }
+    if hit_read_u32_ro(buf, 0u32) != HIT_SOA2_MAGIC {
+        return hit_empty();
+    }
+    let count: u32 = hit_read_u32_ro(buf, HIT_SOA2_OFF_NODE_COUNT);
+    let col_base: u32 = hit_read_u32_ro(buf, HIT_SOA2_OFF_COL_BASE);
+    let col_stride: u32 = hit_read_u32_ro(buf, HIT_SOA2_OFF_COL_STRIDE);
+    let mut best: HitResult = hit_empty();
+
+    for i in 0u32..count {
+        let fl: u32 = hit_read_u32_ro(buf, col_base + HIT_SOA2_COL_FLAGS * col_stride + i * 4u32);
+        if (fl & HIT_FLAG_VISIBLE) == 0u32 || (fl & HIT_FLAG_INTERACTIVE) == 0u32 || (fl & HIT_FLAG_DISABLED) != 0u32 {
+            // Skip hidden, passive, or disabled nodes.
+        } else {
+            let x: i32 = hit_read_i32_ro(buf, col_base + HIT_SOA2_COL_X * col_stride + i * 4u32);
+            let y: i32 = hit_read_i32_ro(buf, col_base + HIT_SOA2_COL_Y * col_stride + i * 4u32);
+            let w: i32 = hit_read_i32_ro(buf, col_base + HIT_SOA2_COL_W * col_stride + i * 4u32);
+            let h: i32 = hit_read_i32_ro(buf, col_base + HIT_SOA2_COL_H * col_stride + i * 4u32);
+            let r: UiRect = UiRect { x: x, y: y, w: w, h: h };
+            if rect_contains_pt_slop(r, touch_x, touch_y, slop_px) {
+                let z: i32 = hit_read_i32_ro(buf, col_base + HIT_SOA2_COL_Z_ORDER * col_stride + i * 4u32);
+                let act: u32 = hit_read_u32_ro(buf, col_base + HIT_SOA2_COL_ACTION_ID * col_stride + i * 4u32);
+                if act != 0u32 && (!best.hit || z >= best.z_order) {
+                    let nid: u32 = hit_read_u32_ro(buf, col_base + HIT_SOA2_COL_NODE_ID * col_stride + i * 4u32);
+                    best = HitResult {
+                        hit: true,
+                        node_idx: i32(i),
+                        node_id: nid,
+                        action_id: act,
+                        z_order: z,
+                        local_x: touch_x - x,
+                        local_y: touch_y - y,
+                    };
+                }
+            }
+        }
+    }
+    return best;
+}
+
+fn hit_test_node(buf: Slice<u8>, touch_x: i32, touch_y: i32) -> HitResult effect(pure) {
+    return hit_test_node_with_slop(buf, touch_x, touch_y, 0i32);
+}
+
+fn hit_test_action_id(buf: Slice<u8>, touch_x: i32, touch_y: i32) -> u32 effect(pure) {
+    let hr: HitResult = hit_test_node(buf, touch_x, touch_y);
+    if hr.hit {
+        return hr.action_id;
+    }
+    return 0u32;
+}
+
+fn layout_write_u32(inout buf: Slice<u8>, off: u32, val: u32) -> void effect(pure) {
+    buf[off] = u8(val & 255u32);
+    buf[off + 1u32] = u8((val >> 8u32) & 255u32);
+    buf[off + 2u32] = u8((val >> 16u32) & 255u32);
+    buf[off + 3u32] = u8((val >> 24u32) & 255u32);
+}
+
+fn layout_selftest() -> i64 effect(pure) {
+    let sa: SafeAreaLayout = layout_phone_safe_area();
+    if sa.status_bar.h != 44i32 || sa.nav_bar.h != 48i32 || sa.content.y != 44i32 || sa.content.h != 1078i32 {
+        return -1i64;
+    }
+    let col_spec: FlexSpec = flex_spec_column(sa.content, 12i32, 16i32, 16i32);
+    let mut cur: FlexCursor = flex_begin(col_spec);
+    let r0: UiRect = flex_next_row_fixed(cur, 80i32);
+    let r1: UiRect = flex_next_row_fixed(cur, 64i32);
+    if r0.x != 16i32 || r0.y != 60i32 || r0.w != 508i32 || r1.y != 152i32 {
+        return -2i64;
+    }
+    let keypad_bounds: UiRect = rect_new(16i32, 600i32, 508i32, 400i32);
+    let grid: GridSpec = grid_make(keypad_bounds, 4u32, 4u32, 8i32, 8i32, 0i32, 0i32);
+    let c5: UiRect = grid_cell_rect(grid, 1u32, 1u32);
+    let hit_idx: i32 = grid_hit_cell(grid, c5.x + 10i32, c5.y + 10i32);
+    if hit_idx != 5i32 {
+        return -3i64;
+    }
+    // Build minimal 2-node overlapping VUROSOA2 scene and verify z-ordered touch hit-test.
+    let stride: u32 = 64u32;
+    let mut buf: Slice<u8> = Slice::<u8>::new(64u32 + 16u32 * stride);
+    layout_write_u32(buf, 0u32, HIT_SOA2_MAGIC);
+    layout_write_u32(buf, HIT_SOA2_OFF_NODE_COUNT, 2u32);
+    layout_write_u32(buf, HIT_SOA2_OFF_COL_BASE, 64u32);
+    layout_write_u32(buf, HIT_SOA2_OFF_COL_STRIDE, stride);
+    // Node 0: z=10, action=50, rect=[10, 100, 200, 100]
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_NODE_ID * stride, 1u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_X * stride, 10u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_Y * stride, 100u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_W * stride, 200u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_H * stride, 100u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_FLAGS * stride, HIT_FLAG_VISIBLE | HIT_FLAG_INTERACTIVE);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_Z_ORDER * stride, 10u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_ACTION_ID * stride, 50u32);
+    // Node 1: z=30, action=77, rect=[50, 120, 80, 60] (overlaps Node 0 with higher z!)
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_NODE_ID * stride + 4u32, 2u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_X * stride + 4u32, 50u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_Y * stride + 4u32, 120u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_W * stride + 4u32, 80u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_H * stride + 4u32, 60u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_FLAGS * stride + 4u32, HIT_FLAG_VISIBLE | HIT_FLAG_INTERACTIVE);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_Z_ORDER * stride + 4u32, 30u32);
+    layout_write_u32(buf, 64u32 + HIT_SOA2_COL_ACTION_ID * stride + 4u32, 77u32);
+
+    let hr_top: HitResult = hit_test_node(buf, 70i32, 140i32);
+    let hr_bg: HitResult = hit_test_node(buf, 20i32, 110i32);
+    let mut out: i64 = i64(hr_top.action_id) + i64(hr_bg.action_id);
+    if !hr_top.hit || hr_top.action_id != 77u32 || !hr_bg.hit || hr_bg.action_id != 50u32 {
+        out = 99i64;
+    }
+    return out;
+}

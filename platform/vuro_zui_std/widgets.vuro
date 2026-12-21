@@ -1,0 +1,1305 @@
+// SPDX-License-Identifier: Apache-2.0
+// Pure-Vuro Reusable Mobile UI Widget Builders & Crisp 8x16 Bitmap Glyph Metrics (VUR-Z-014).
+// Emits byte-exact 16-column VUROSOA2 (magic 0x32414F53 "SOA2") scene nodes for 540x1170 Zroid displays.
+
+module vuro_zui_std::widgets;
+
+const GLYPH_BASE_W: i32 = 8i32;
+const GLYPH_BASE_H: i32 = 16i32;
+const GLYPH_LINE_GAP: i32 = 4i32;
+
+const BTN_STYLE_PRIMARY: u32 = 0u32;
+const BTN_STYLE_SECONDARY: u32 = 1u32;
+const BTN_STYLE_OUTLINE: u32 = 2u32;
+const BTN_STYLE_DANGER: u32 = 3u32;
+
+const TOAST_INFO: u32 = 0u32;
+const TOAST_SUCCESS: u32 = 1u32;
+const TOAST_WARNING: u32 = 2u32;
+const TOAST_ERROR: u32 = 3u32;
+
+const WBUF_MAGIC: u32 = 0x32414F53u32;
+const WBUF_VERSION: u32 = 2u32;
+const WBUF_COLS: u32 = 16u32;
+const WBUF_HDR_BYTES: u32 = 64u32;
+const WBUF_ROOT_PARENT: u32 = 0xFFFFFFFFu32;
+
+const WBUF_OFF_MAGIC: u32 = 0u32;
+const WBUF_OFF_VER_COLS: u32 = 4u32;
+const WBUF_OFF_NODE_COUNT: u32 = 8u32;
+const WBUF_OFF_MAX_NODES: u32 = 12u32;
+const WBUF_OFF_VW: u32 = 16u32;
+const WBUF_OFF_VH: u32 = 20u32;
+const WBUF_OFF_COL_BASE: u32 = 24u32;
+const WBUF_OFF_COL_STRIDE: u32 = 28u32;
+const WBUF_OFF_TEXT_OFF: u32 = 32u32;
+const WBUF_OFF_TEXT_LEN: u32 = 36u32;
+const WBUF_OFF_TEXT_CAP: u32 = 40u32;
+const WBUF_OFF_FRAME_SEQ: u32 = 44u32;
+const WBUF_OFF_SCENE_FLAGS: u32 = 48u32;
+const WBUF_OFF_TOTAL_BYTES: u32 = 52u32;
+const WBUF_OFF_CRC32: u32 = 56u32;
+const WBUF_OFF_BG_CLEAR: u32 = 60u32;
+
+const WKIND_RECT: u32 = 0u32;
+const WKIND_ROUNDED_RECT: u32 = 1u32;
+const WKIND_TEXT: u32 = 2u32;
+const WKIND_BUTTON: u32 = 3u32;
+const WKIND_TOGGLE: u32 = 4u32;
+const WKIND_CARD: u32 = 5u32;
+const WKIND_LIST_ITEM: u32 = 6u32;
+const WKIND_TEXT_FIELD: u32 = 7u32;
+const WKIND_KEY: u32 = 8u32;
+const WKIND_STATUS_BAR: u32 = 9u32;
+const WKIND_TOP_BAR: u32 = 10u32;
+const WKIND_NAV_BAR: u32 = 11u32;
+const WKIND_TOAST: u32 = 12u32;
+const WKIND_DIVIDER: u32 = 13u32;
+const WKIND_BADGE: u32 = 14u32;
+const WKIND_ICON: u32 = 15u32;
+
+const WFLAG_VISIBLE: u32 = 1u32;
+const WFLAG_INTERACTIVE: u32 = 2u32;
+const WFLAG_FOCUSED: u32 = 4u32;
+const WFLAG_DISABLED: u32 = 8u32;
+const WFLAG_CHECKED: u32 = 16u32;
+const WFLAG_PRESSED: u32 = 32u32;
+const WFLAG_CLIP: u32 = 64u32;
+const WFLAG_SHADOW: u32 = 128u32;
+const WFLAG_CENTER_X: u32 = 256u32;
+const WFLAG_CENTER_Y: u32 = 512u32;
+const WFLAG_RIGHT: u32 = 1024u32;
+const WFLAG_BOLD: u32 = 2048u32;
+const WFLAG_SCALE_2X: u32 = 4096u32;
+const WFLAG_BORDER_2PX: u32 = 8192u32;
+
+struct UiTheme {
+    bg_screen: u32,
+    bg_surface: u32,
+    bg_card: u32,
+    bg_elevated: u32,
+    bg_input: u32,
+    accent: u32,
+    accent_pressed: u32,
+    danger: u32,
+    success: u32,
+    warning: u32,
+    fg_primary: u32,
+    fg_secondary: u32,
+    fg_on_accent: u32,
+    border: u32,
+    divider: u32,
+    overlay: u32,
+}
+
+struct TextSpan {
+    off: u32,
+    len: u32,
+}
+
+struct GlyphMetrics {
+    width_px: i32,
+    height_px: i32,
+    lines: u32,
+    codepoints: u32,
+}
+
+fn w_min_i32(a: i32, b: i32) -> i32 effect(pure) {
+    if a < b { return a; }
+    return b;
+}
+
+fn w_max_i32(a: i32, b: i32) -> i32 effect(pure) {
+    if a > b { return a; }
+    return b;
+}
+
+fn w_clamp_i32(v: i32, lo: i32, hi: i32) -> i32 effect(pure) {
+    if v < lo { return lo; }
+    if v > hi { return hi; }
+    return v;
+}
+
+fn theme_zroid_dark() -> UiTheme effect(pure) {
+    return UiTheme {
+        bg_screen: 0xFF0B1120u32,
+        bg_surface: 0xFF111827u32,
+        bg_card: 0xFF1E293Bu32,
+        bg_elevated: 0xFF273449u32,
+        bg_input: 0xFF0F172Au32,
+        accent: 0xFF3B82F6u32,
+        accent_pressed: 0xFF2563EBu32,
+        danger: 0xFFEF4444u32,
+        success: 0xFF22C55Eu32,
+        warning: 0xFFF59E0Bu32,
+        fg_primary: 0xFFF8FAFCu32,
+        fg_secondary: 0xFF94A3B8u32,
+        fg_on_accent: 0xFFFFFFFFu32,
+        border: 0xFF334155u32,
+        divider: 0xFF1F2937u32,
+        overlay: 0xE6111827u32,
+    };
+}
+
+fn theme_zroid_light() -> UiTheme effect(pure) {
+    return UiTheme {
+        bg_screen: 0xFFF8FAFCu32,
+        bg_surface: 0xFFFFFFFFu32,
+        bg_card: 0xFFFFFFFFu32,
+        bg_elevated: 0xFFF1F5F9u32,
+        bg_input: 0xFFF1F5F9u32,
+        accent: 0xFF2563EBu32,
+        accent_pressed: 0xFF1D4ED8u32,
+        danger: 0xFFDC2626u32,
+        success: 0xFF16A34Au32,
+        warning: 0xFFD97706u32,
+        fg_primary: 0xFF0F172Au32,
+        fg_secondary: 0xFF475569u32,
+        fg_on_accent: 0xFFFFFFFFu32,
+        border: 0xFFCBD5E1u32,
+        divider: 0xFFE2E8F0u32,
+        overlay: 0xEB0F172Au32,
+    };
+}
+
+// ============================================================================
+// Crisp 8x16 Bitmap Glyph Width & Text Layout Measurement
+// ============================================================================
+
+fn glyph_effective_scale(scale: i32) -> i32 effect(pure) {
+    if scale <= 1i32 { return 1i32; }
+    if scale >= 4i32 { return 4i32; }
+    return scale;
+}
+
+fn glyph_mono_advance(scale: i32) -> i32 effect(pure) {
+    return GLYPH_BASE_W * glyph_effective_scale(scale);
+}
+
+fn glyph_line_height(scale: i32) -> i32 effect(pure) {
+    let sc: i32 = glyph_effective_scale(scale);
+    return (GLYPH_BASE_H * sc) + (GLYPH_LINE_GAP * sc);
+}
+
+fn glyph_char_advance(b: u8, scale: i32) -> i32 effect(pure) {
+    let sc: i32 = glyph_effective_scale(scale);
+    // UTF-8 continuation bytes contribute 0 width (advance counted on lead byte).
+    if (b & 0xC0u8) == 0x80u8 {
+        return 0i32;
+    }
+    // Control / newline bytes have 0 horizontal advance.
+    if b < 32u8 {
+        return 0i32;
+    }
+    // Multibyte CJK / wide UTF-8 lead bytes occupy 2x 8px cells (16px).
+    if b >= 0xE0u8 {
+        return 16i32 * sc;
+    }
+    // Narrow punctuation & slender glyphs (space, !, ', ., :, ;, |, i, l, I).
+    if b == 32u8 { return 6i32 * sc; }
+    if b == 33u8 || b == 39u8 || b == 44u8 || b == 46u8 || b == 58u8 || b == 59u8 || b == 124u8 {
+        return 6i32 * sc;
+    }
+    if b == 73u8 || b == 105u8 || b == 108u8 || b == 116u8 {
+        return 7i32 * sc;
+    }
+    // Wide glyphs (M, W, @, %, m, w).
+    if b == 37u8 || b == 64u8 || b == 77u8 || b == 87u8 || b == 109u8 || b == 119u8 {
+        return 9i32 * sc;
+    }
+    return GLYPH_BASE_W * sc;
+}
+
+fn measure_utf8_codepoints(text: Slice<u8>, off: u32, len: u32) -> u32 effect(pure) {
+    let cap: u32 = u32(text.len());
+    if off >= cap || len == 0u32 {
+        return 0u32;
+    }
+    let mut end: u32 = off + len;
+    if end > cap { end = cap; }
+    let mut count: u32 = 0u32;
+    for i in off..end {
+        if (text[i] & 0xC0u8) != 0x80u8 {
+            count += 1u32;
+        }
+    }
+    return count;
+}
+
+fn measure_text_mono_px(char_count: u32, scale: i32) -> i32 effect(pure) {
+    return i32(char_count) * glyph_mono_advance(scale);
+}
+
+fn measure_text_px(text: Slice<u8>, off: u32, len: u32, scale: i32) -> i32 effect(pure) {
+    let cap: u32 = u32(text.len());
+    if off >= cap || len == 0u32 {
+        return 0i32;
+    }
+    let mut end: u32 = off + len;
+    if end > cap { end = cap; }
+    let mut line_w: i32 = 0i32;
+    let mut max_w: i32 = 0i32;
+    for i in off..end {
+        let b: u8 = text[i];
+        if b == 10u8 {
+            if line_w > max_w { max_w = line_w; }
+            line_w = 0i32;
+        } else {
+            line_w += glyph_char_advance(b, scale);
+        }
+    }
+    if line_w > max_w { max_w = line_w; }
+    return max_w;
+}
+
+fn measure_text_box(text: Slice<u8>, off: u32, len: u32, max_w: i32, scale: i32) -> GlyphMetrics effect(pure) {
+    let cap: u32 = u32(text.len());
+    let sc: i32 = glyph_effective_scale(scale);
+    let lh: i32 = glyph_line_height(sc);
+    if off >= cap || len == 0u32 {
+        return GlyphMetrics { width_px: 0i32, height_px: GLYPH_BASE_H * sc, lines: 1u32, codepoints: 0u32 };
+    }
+    let mut end: u32 = off + len;
+    if end > cap { end = cap; }
+    let mut cur_w: i32 = 0i32;
+    let mut best_w: i32 = 0i32;
+    let mut lines: u32 = 1u32;
+    let mut cps: u32 = 0u32;
+    for i in off..end {
+        let b: u8 = text[i];
+        if (b & 0xC0u8) != 0x80u8 {
+            cps += 1u32;
+        }
+        if b == 10u8 {
+            if cur_w > best_w { best_w = cur_w; }
+            cur_w = 0i32;
+            lines += 1u32;
+        } else {
+            let adv: i32 = glyph_char_advance(b, sc);
+            if max_w > 0i32 && cur_w > 0i32 && (cur_w + adv) > max_w {
+                if cur_w > best_w { best_w = cur_w; }
+                cur_w = adv;
+                lines += 1u32;
+            } else {
+                cur_w += adv;
+            }
+        }
+    }
+    if cur_w > best_w { best_w = cur_w; }
+    let total_h: i32 = (GLYPH_BASE_H * sc) + (i32(lines) - 1i32) * lh;
+    return GlyphMetrics { width_px: best_w, height_px: total_h, lines: lines, codepoints: cps };
+}
+
+fn fit_text_prefix_bytes(text: Slice<u8>, off: u32, len: u32, max_w: i32, scale: i32) -> u32 effect(pure) {
+    let cap: u32 = u32(text.len());
+    if off >= cap || len == 0u32 || max_w <= 0i32 {
+        return 0u32;
+    }
+    let mut end: u32 = off + len;
+    if end > cap { end = cap; }
+    let mut cur_w: i32 = 0i32;
+    let mut last_safe_end: u32 = off;
+    let mut i: u32 = off;
+    while i < end {
+        let b: u8 = text[i];
+        let mut char_bytes: u32 = 1u32;
+        if b >= 0xF0u8 { char_bytes = 4u32; }
+        else if b >= 0xE0u8 { char_bytes = 3u32; }
+        else if b >= 0xC0u8 { char_bytes = 2u32; }
+        let adv: i32 = glyph_char_advance(b, scale);
+        if cur_w + adv > max_w {
+            return last_safe_end - off;
+        }
+        cur_w += adv;
+        if i + char_bytes <= end {
+            i += char_bytes;
+        } else {
+            i = end;
+        }
+        last_safe_end = i;
+    }
+    return last_safe_end - off;
+}
+
+fn text_center_x(box_x: i32, box_w: i32, text_w: i32) -> i32 effect(pure) {
+    let pad: i32 = w_max_i32(0i32, (box_w - text_w) / 2i32);
+    return box_x + pad;
+}
+
+fn text_center_y(box_y: i32, box_h: i32, scale: i32) -> i32 effect(pure) {
+    let gh: i32 = GLYPH_BASE_H * glyph_effective_scale(scale);
+    let pad: i32 = w_max_i32(0i32, (box_h - gh) / 2i32);
+    return box_y + pad;
+}
+
+// ============================================================================
+// Wire-Exact VUROSOA2 Scene Buffer Primitives (Matches vurosoa2.vuro Byte-for-Byte)
+// ============================================================================
+
+fn wbuf_write_u32(inout buf: Slice<u8>, off: u32, val: u32) -> void effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if off + 4u32 > cap {
+        return;
+    }
+    buf[off] = u8(val & 255u32);
+    buf[off + 1u32] = u8((val >> 8u32) & 255u32);
+    buf[off + 2u32] = u8((val >> 16u32) & 255u32);
+    buf[off + 3u32] = u8((val >> 24u32) & 255u32);
+}
+
+fn wbuf_read_u32(buf: Slice<u8>, off: u32) -> u32 effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if off + 4u32 > cap {
+        return 0u32;
+    }
+    let b0: u32 = u32(buf[off]);
+    let b1: u32 = u32(buf[off + 1u32]) << 8u32;
+    let b2: u32 = u32(buf[off + 2u32]) << 16u32;
+    let b3: u32 = u32(buf[off + 3u32]) << 24u32;
+    return b0 | b1 | b2 | b3;
+}
+
+fn wbuf_init_scene(inout buf: Slice<u8>, max_nodes: u32, text_cap: u32, vw: u32, vh: u32, bg: u32) -> bool effect(pure) {
+    let mut raw_stride: u32 = max_nodes * 4u32;
+    if raw_stride == 0u32 { raw_stride = 64u32; }
+    let rem: u32 = raw_stride & 63u32;
+    let mut stride: u32 = raw_stride;
+    if rem != 0u32 { stride = raw_stride + (64u32 - rem); }
+    let text_off: u32 = WBUF_HDR_BYTES + WBUF_COLS * stride;
+    if text_off + text_cap > u32(buf.len()) {
+        return false;
+    }
+    for i in 0u32..WBUF_HDR_BYTES {
+        buf[i] = 0u8;
+    }
+    wbuf_write_u32(buf, WBUF_OFF_MAGIC, WBUF_MAGIC);
+    wbuf_write_u32(buf, WBUF_OFF_VER_COLS, WBUF_VERSION | (WBUF_COLS << 16u32));
+    wbuf_write_u32(buf, WBUF_OFF_NODE_COUNT, 0u32);
+    wbuf_write_u32(buf, WBUF_OFF_MAX_NODES, max_nodes);
+    wbuf_write_u32(buf, WBUF_OFF_VW, vw);
+    wbuf_write_u32(buf, WBUF_OFF_VH, vh);
+    wbuf_write_u32(buf, WBUF_OFF_COL_BASE, WBUF_HDR_BYTES);
+    wbuf_write_u32(buf, WBUF_OFF_COL_STRIDE, stride);
+    wbuf_write_u32(buf, WBUF_OFF_TEXT_OFF, text_off);
+    wbuf_write_u32(buf, WBUF_OFF_TEXT_LEN, 0u32);
+    wbuf_write_u32(buf, WBUF_OFF_TEXT_CAP, text_cap);
+    wbuf_write_u32(buf, WBUF_OFF_FRAME_SEQ, 1u32);
+    wbuf_write_u32(buf, WBUF_OFF_SCENE_FLAGS, 8u32);
+    wbuf_write_u32(buf, WBUF_OFF_TOTAL_BYTES, text_off);
+    wbuf_write_u32(buf, WBUF_OFF_CRC32, 0u32);
+    wbuf_write_u32(buf, WBUF_OFF_BG_CLEAR, bg);
+    return true;
+}
+
+fn wbuf_append_byte(inout buf: Slice<u8>, b: u8) -> bool effect(pure) {
+    let base: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_OFF);
+    let used: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+    let cap: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_CAP);
+    if used >= cap || base + used >= u32(buf.len()) {
+        return false;
+    }
+    buf[base + used] = b;
+    let next: u32 = used + 1u32;
+    wbuf_write_u32(buf, WBUF_OFF_TEXT_LEN, next);
+    wbuf_write_u32(buf, WBUF_OFF_TOTAL_BYTES, base + next);
+    let fl: u32 = wbuf_read_u32(buf, WBUF_OFF_SCENE_FLAGS);
+    wbuf_write_u32(buf, WBUF_OFF_SCENE_FLAGS, fl | 4u32);
+    return true;
+}
+
+fn wbuf_append_slice(inout buf: Slice<u8>, src: Slice<u8>, src_off: u32, src_len: u32) -> TextSpan effect(pure) {
+    let start: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+    let src_cap: u32 = u32(src.len());
+    if src_len == 0u32 || src_off >= src_cap {
+        return TextSpan { off: start, len: 0u32 };
+    }
+    let mut end: u32 = src_off + src_len;
+    if end > src_cap { end = src_cap; }
+    let mut written: u32 = 0u32;
+    for i in src_off..end {
+        if wbuf_append_byte(buf, src[i]) {
+            written += 1u32;
+        }
+    }
+    return TextSpan { off: start, len: written };
+}
+
+fn wbuf_append_uint(inout buf: Slice<u8>, val: u32) -> TextSpan effect(pure) {
+    let start: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+    if val == 0u32 {
+        let mut n: u32 = 0u32;
+        if wbuf_append_byte(buf, 48u8) { n = 1u32; }
+        return TextSpan { off: start, len: n };
+    }
+    let mut div: u32 = 1000000000u32;
+    let mut started: bool = false;
+    let mut written: u32 = 0u32;
+    while div > 0u32 {
+        let d: u32 = (val / div) % 10u32;
+        if d > 0u32 || started || div == 1u32 {
+            started = true;
+            if wbuf_append_byte(buf, u8(48u32 + d)) {
+                written += 1u32;
+            }
+        }
+        div = div / 10u32;
+    }
+    return TextSpan { off: start, len: written };
+}
+
+fn wbuf_append_hhmm(inout buf: Slice<u8>, hour: u32, minute: u32) -> TextSpan effect(pure) {
+    let start: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+    let hh: u32 = hour % 24u32;
+    let mm: u32 = minute % 60u32;
+    let mut n: u32 = 0u32;
+    if wbuf_append_byte(buf, u8(48u32 + (hh / 10u32))) { n += 1u32; }
+    if wbuf_append_byte(buf, u8(48u32 + (hh % 10u32))) { n += 1u32; }
+    if wbuf_append_byte(buf, 58u8) { n += 1u32; }
+    if wbuf_append_byte(buf, u8(48u32 + (mm / 10u32))) { n += 1u32; }
+    if wbuf_append_byte(buf, u8(48u32 + (mm % 10u32))) { n += 1u32; }
+    return TextSpan { off: start, len: n };
+}
+
+fn wbuf_push(
+    inout buf: Slice<u8>,
+    parent_id: u32,
+    kind: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    radius: u32,
+    bg: u32,
+    fg: u32,
+    border: u32,
+    flags: u32,
+    text_off: u32,
+    text_len: u32,
+    z_order: i32,
+    action_id: u32,
+) -> u32 effect(pure) {
+    let count: u32 = wbuf_read_u32(buf, WBUF_OFF_NODE_COUNT);
+    let max_n: u32 = wbuf_read_u32(buf, WBUF_OFF_MAX_NODES);
+    if count >= max_n {
+        return 0u32;
+    }
+    let base: u32 = wbuf_read_u32(buf, WBUF_OFF_COL_BASE);
+    let stride: u32 = wbuf_read_u32(buf, WBUF_OFF_COL_STRIDE);
+    let nid: u32 = count + 1u32;
+    let cw: i32 = w_max_i32(0i32, w);
+    let ch: i32 = w_max_i32(0i32, h);
+
+    wbuf_write_u32(buf, base + 0u32 * stride + count * 4u32, nid);
+    wbuf_write_u32(buf, base + 1u32 * stride + count * 4u32, parent_id);
+    wbuf_write_u32(buf, base + 2u32 * stride + count * 4u32, kind);
+    wbuf_write_u32(buf, base + 3u32 * stride + count * 4u32, u32(x));
+    wbuf_write_u32(buf, base + 4u32 * stride + count * 4u32, u32(y));
+    wbuf_write_u32(buf, base + 5u32 * stride + count * 4u32, u32(cw));
+    wbuf_write_u32(buf, base + 6u32 * stride + count * 4u32, u32(ch));
+    wbuf_write_u32(buf, base + 7u32 * stride + count * 4u32, radius);
+    wbuf_write_u32(buf, base + 8u32 * stride + count * 4u32, bg);
+    wbuf_write_u32(buf, base + 9u32 * stride + count * 4u32, fg);
+    wbuf_write_u32(buf, base + 10u32 * stride + count * 4u32, border);
+    wbuf_write_u32(buf, base + 11u32 * stride + count * 4u32, flags);
+    wbuf_write_u32(buf, base + 12u32 * stride + count * 4u32, text_off);
+    wbuf_write_u32(buf, base + 13u32 * stride + count * 4u32, text_len);
+    wbuf_write_u32(buf, base + 14u32 * stride + count * 4u32, u32(z_order));
+    wbuf_write_u32(buf, base + 15u32 * stride + count * 4u32, action_id);
+    wbuf_write_u32(buf, WBUF_OFF_NODE_COUNT, nid);
+    return nid;
+}
+
+// ============================================================================
+// Helper Primitives: Divider, Badge, Progress Bar
+// ============================================================================
+
+fn draw_divider(inout buf: Slice<u8>, theme: UiTheme, parent_id: u32, x: i32, y: i32, w: i32, z: i32) -> u32 effect(pure) {
+    return wbuf_push(
+        buf, parent_id, WKIND_DIVIDER, x, y, w, 1i32, 0u32,
+        theme.divider, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, z, 0u32
+    );
+}
+
+fn draw_badge(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    val: u32,
+    bg_argb: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let sp: TextSpan = wbuf_append_uint(buf, val);
+    let tw: i32 = measure_text_mono_px(sp.len, 1i32);
+    let bw: i32 = w_max_i32(24i32, tw + 14i32);
+    return wbuf_push(
+        buf, parent_id, WKIND_BADGE, x, y, bw, 22i32, 11u32,
+        bg_argb, theme.fg_on_accent, 0u32,
+        WFLAG_VISIBLE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD,
+        sp.off, sp.len, z, 0u32
+    );
+}
+
+fn draw_progress_bar(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    pct: u32,
+    fill_argb: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let track_id: u32 = wbuf_push(
+        buf, parent_id, WKIND_ROUNDED_RECT, x, y, w, h, u32(h / 2i32),
+        theme.bg_elevated, 0u32, theme.border, WFLAG_VISIBLE, 0u32, 0u32, z, 0u32
+    );
+    let mut clamped: u32 = pct;
+    if clamped > 100u32 { clamped = 100u32; }
+    let fill_w: i32 = (w * i32(clamped)) / 100i32;
+    if fill_w > 0i32 {
+        let _f: u32 = wbuf_push(
+            buf, track_id, WKIND_ROUNDED_RECT, x, y, fill_w, h, u32(h / 2i32),
+            fill_argb, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, z + 1i32, 0u32
+        );
+    }
+    return track_id;
+}
+
+// ============================================================================
+// 1. draw_status_bar (44px Safe-Area Top Bar)
+// ============================================================================
+
+fn draw_status_bar(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    vw: i32,
+    hour: u32,
+    minute: u32,
+    battery_pct: u32,
+    signal_bars: u32,
+    wifi_on: bool,
+) -> u32 effect(pure) {
+    let bar_h: i32 = 44i32;
+    let bar_id: u32 = wbuf_push(
+        buf, WBUF_ROOT_PARENT, WKIND_STATUS_BAR, 0i32, 0i32, vw, bar_h, 0u32,
+        theme.bg_surface, theme.fg_primary, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 800i32, 0u32
+    );
+
+    // Left clock HH:MM
+    let sp_time: TextSpan = wbuf_append_hhmm(buf, hour, minute);
+    let _clk: u32 = wbuf_push(
+        buf, bar_id, WKIND_TEXT, 18i32, text_center_y(0i32, bar_h, 1i32), 56i32, 16i32, 0u32,
+        0u32, theme.fg_primary, 0u32, WFLAG_VISIBLE | WFLAG_BOLD,
+        sp_time.off, sp_time.len, 802i32, 0u32
+    );
+
+    // Battery percentage + battery icon shell on the far right
+    let mut bpct: u32 = battery_pct;
+    if bpct > 100u32 { bpct = 100u32; }
+    let batt_x: i32 = vw - 46i32;
+    let batt_y: i32 = 15i32;
+    let _batt_box: u32 = wbuf_push(
+        buf, bar_id, WKIND_ROUNDED_RECT, batt_x, batt_y, 26i32, 14i32, 3u32,
+        0u32, 0u32, theme.fg_primary, WFLAG_VISIBLE, 0u32, 0u32, 802i32, 0u32
+    );
+    let _batt_nub: u32 = wbuf_push(
+        buf, bar_id, WKIND_RECT, batt_x + 27i32, batt_y + 4i32, 3i32, 6i32, 0u32,
+        theme.fg_primary, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 802i32, 0u32
+    );
+    let mut batt_color: u32 = theme.success;
+    if bpct <= 20u32 {
+        batt_color = theme.danger;
+    } else if bpct <= 45u32 {
+        batt_color = theme.warning;
+    }
+    let fill_w: i32 = w_max_i32(2i32, (22i32 * i32(bpct)) / 100i32);
+    let _batt_fill: u32 = wbuf_push(
+        buf, bar_id, WKIND_RECT, batt_x + 2i32, batt_y + 2i32, fill_w, 10i32, 1u32,
+        batt_color, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 803i32, 0u32
+    );
+    let sp_pct_num: TextSpan = wbuf_append_uint(buf, bpct);
+    let mut pct_len: u32 = sp_pct_num.len;
+    if wbuf_append_byte(buf, 37u8) { pct_len += 1u32; }
+    let _pct_lbl: u32 = wbuf_push(
+        buf, bar_id, WKIND_TEXT, batt_x - 42i32, text_center_y(0i32, bar_h, 1i32), 36i32, 16i32, 0u32,
+        0u32, theme.fg_secondary, 0u32, WFLAG_VISIBLE | WFLAG_RIGHT,
+        sp_pct_num.off, pct_len, 802i32, 0u32
+    );
+
+    // Wi-Fi status dot/badge
+    if wifi_on {
+        let sp_wf_start: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+        let mut wf_len: u32 = 0u32;
+        if wbuf_append_byte(buf, 87u8) { wf_len += 1u32; }
+        if wbuf_append_byte(buf, 70u8) { wf_len += 1u32; }
+        let _wf: u32 = wbuf_push(
+            buf, bar_id, WKIND_BADGE, batt_x - 74i32, 13i32, 24i32, 18i32, 6u32,
+            theme.bg_elevated, theme.accent, 0u32, WFLAG_VISIBLE | WFLAG_CENTER_X | WFLAG_CENTER_Y,
+            sp_wf_start, wf_len, 802i32, 0u32
+        );
+    }
+
+    // 4-bar cellular signal indicator
+    let sig_base_x: i32 = batt_x - 106i32;
+    let mut bars: u32 = signal_bars;
+    if bars > 4u32 { bars = 4u32; }
+    for s in 0u32..4u32 {
+        let bh: i32 = 4i32 + i32(s) * 3i32;
+        let bar_y: i32 = 28i32 - bh;
+        let bx: i32 = sig_base_x + i32(s) * 6i32;
+        let mut col: u32 = theme.border;
+        if s < bars { col = theme.fg_primary; }
+        let _bar: u32 = wbuf_push(
+            buf, bar_id, WKIND_ICON, bx, bar_y, 4i32, bh, 1u32,
+            col, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 802i32, 0u32
+        );
+    }
+    let _div: u32 = draw_divider(buf, theme, bar_id, 0i32, bar_h - 1i32, vw, 804i32);
+    return bar_id;
+}
+
+// ============================================================================
+// 2. draw_top_bar (56px App Header with Back, Title, Right Action)
+// ============================================================================
+
+fn draw_top_bar(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    vw: i32,
+    y: i32,
+    title: Slice<u8>,
+    title_len: u32,
+    show_back: bool,
+    back_action: u32,
+    right_action: u32,
+    right_icon_byte: u8,
+) -> u32 effect(pure) {
+    let bar_h: i32 = 56i32;
+    let bar_id: u32 = wbuf_push(
+        buf, WBUF_ROOT_PARENT, WKIND_TOP_BAR, 0i32, y, vw, bar_h, 0u32,
+        theme.bg_surface, theme.fg_primary, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 400i32, 0u32
+    );
+
+    let mut title_left: i32 = 20i32;
+    if show_back {
+        let sp_off: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+        let mut blen: u32 = 0u32;
+        if wbuf_append_byte(buf, 60u8) { blen = 1u32; }
+        let _bk: u32 = wbuf_push(
+            buf, bar_id, WKIND_BUTTON, 12i32, y + 10i32, 36i32, 36i32, 18u32,
+            theme.bg_elevated, theme.fg_primary, theme.border,
+            WFLAG_VISIBLE | WFLAG_INTERACTIVE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD,
+            sp_off, blen, 405i32, back_action
+        );
+        title_left = 60i32;
+    }
+
+    let mut title_right_pad: i32 = 20i32;
+    if right_action != 0u32 {
+        let sp_off: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+        let mut rlen: u32 = 0u32;
+        if right_icon_byte >= 32u8 {
+            if wbuf_append_byte(buf, right_icon_byte) { rlen = 1u32; }
+        }
+        let _ra: u32 = wbuf_push(
+            buf, bar_id, WKIND_BUTTON, vw - 48i32, y + 10i32, 36i32, 36i32, 18u32,
+            theme.bg_elevated, theme.accent, theme.border,
+            WFLAG_VISIBLE | WFLAG_INTERACTIVE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD,
+            sp_off, rlen, 405i32, right_action
+        );
+        title_right_pad = 60i32;
+    }
+
+    let avail_w: i32 = w_max_i32(40i32, vw - title_left - title_right_pad);
+    let fit_len: u32 = fit_text_prefix_bytes(title, 0u32, title_len, avail_w, 1i32);
+    let sp_title: TextSpan = wbuf_append_slice(buf, title, 0u32, fit_len);
+    let _tl: u32 = wbuf_push(
+        buf, bar_id, WKIND_TEXT, title_left, text_center_y(y, bar_h, 1i32), avail_w, 20i32, 0u32,
+        0u32, theme.fg_primary, 0u32, WFLAG_VISIBLE | WFLAG_BOLD,
+        sp_title.off, sp_title.len, 405i32, 0u32
+    );
+    let _div: u32 = draw_divider(buf, theme, bar_id, 0i32, y + bar_h - 1i32, vw, 406i32);
+    return bar_id;
+}
+
+// ============================================================================
+// 3. draw_card (Elevated Rounded Card Container)
+// ============================================================================
+
+fn draw_card(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    title: Slice<u8>,
+    title_len: u32,
+    subtitle: Slice<u8>,
+    subtitle_len: u32,
+    elevated: bool,
+    action_id: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let mut bg: u32 = theme.bg_card;
+    let mut flags: u32 = WFLAG_VISIBLE | WFLAG_CLIP;
+    if elevated {
+        bg = theme.bg_elevated;
+        flags = flags | WFLAG_SHADOW;
+    }
+    if action_id != 0u32 {
+        flags = flags | WFLAG_INTERACTIVE;
+    }
+    let card_id: u32 = wbuf_push(
+        buf, parent_id, WKIND_CARD, x, y, w, h, 16u32,
+        bg, theme.fg_primary, theme.border, flags, 0u32, 0u32, z, action_id
+    );
+
+    let inner_w: i32 = w_max_i32(16i32, w - 32i32);
+    if title_len > 0u32 {
+        let fit_t: u32 = fit_text_prefix_bytes(title, 0u32, title_len, inner_w, 1i32);
+        let sp_t: TextSpan = wbuf_append_slice(buf, title, 0u32, fit_t);
+        let _tn: u32 = wbuf_push(
+            buf, card_id, WKIND_TEXT, x + 16i32, y + 14i32, inner_w, 20i32, 0u32,
+            0u32, theme.fg_primary, 0u32, WFLAG_VISIBLE | WFLAG_BOLD,
+            sp_t.off, sp_t.len, z + 1i32, 0u32
+        );
+    }
+    if subtitle_len > 0u32 {
+        let fit_s: u32 = fit_text_prefix_bytes(subtitle, 0u32, subtitle_len, inner_w, 1i32);
+        let sp_s: TextSpan = wbuf_append_slice(buf, subtitle, 0u32, fit_s);
+        let _sn: u32 = wbuf_push(
+            buf, card_id, WKIND_TEXT, x + 16i32, y + 38i32, inner_w, 18i32, 0u32,
+            0u32, theme.fg_secondary, 0u32, WFLAG_VISIBLE,
+            sp_s.off, sp_s.len, z + 1i32, 0u32
+        );
+    }
+    return card_id;
+}
+
+// ============================================================================
+// 4. draw_button (Multi-Style Mobile Button with Centered 8x16 Label)
+// ============================================================================
+
+fn draw_button(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    label: Slice<u8>,
+    label_len: u32,
+    style: u32,
+    pressed: bool,
+    disabled: bool,
+    action_id: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let mut bg: u32 = theme.accent;
+    let mut fg: u32 = theme.fg_on_accent;
+    let mut border: u32 = theme.accent;
+
+    if style == BTN_STYLE_SECONDARY {
+        bg = theme.bg_elevated;
+        fg = theme.fg_primary;
+        border = theme.border;
+    } else if style == BTN_STYLE_OUTLINE {
+        bg = 0u32;
+        fg = theme.accent;
+        border = theme.accent;
+    } else if style == BTN_STYLE_DANGER {
+        bg = theme.danger;
+        fg = theme.fg_on_accent;
+        border = theme.danger;
+    }
+
+    if pressed && style == BTN_STYLE_PRIMARY {
+        bg = theme.accent_pressed;
+    }
+    let mut flags: u32 = WFLAG_VISIBLE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD;
+    if disabled {
+        bg = theme.bg_surface;
+        fg = theme.fg_secondary;
+        border = theme.border;
+        flags = flags | WFLAG_DISABLED;
+    } else {
+        flags = flags | WFLAG_INTERACTIVE;
+    }
+    if pressed {
+        flags = flags | WFLAG_PRESSED;
+    }
+
+    let inner_w: i32 = w_max_i32(8i32, w - 16i32);
+    let fit_l: u32 = fit_text_prefix_bytes(label, 0u32, label_len, inner_w, 1i32);
+    let sp_lbl: TextSpan = wbuf_append_slice(buf, label, 0u32, fit_l);
+    let radius: u32 = u32(w_min_i32(14i32, h / 2i32));
+    return wbuf_push(
+        buf, parent_id, WKIND_BUTTON, x, y, w, h, radius,
+        bg, fg, border, flags, sp_lbl.off, sp_lbl.len, z, action_id
+    );
+}
+
+// ============================================================================
+// 5. draw_toggle_row (Settings Row + Animated Pill Switch Track & Thumb)
+// ============================================================================
+
+fn draw_toggle_row(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    label: Slice<u8>,
+    label_len: u32,
+    checked: bool,
+    disabled: bool,
+    action_id: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let mut row_flags: u32 = WFLAG_VISIBLE;
+    if disabled {
+        row_flags = row_flags | WFLAG_DISABLED;
+    } else {
+        row_flags = row_flags | WFLAG_INTERACTIVE;
+    }
+    if checked {
+        row_flags = row_flags | WFLAG_CHECKED;
+    }
+    let row_id: u32 = wbuf_push(
+        buf, parent_id, WKIND_TOGGLE, x, y, w, h, 8u32,
+        theme.bg_card, theme.fg_primary, 0u32, row_flags, 0u32, 0u32, z, action_id
+    );
+
+    let track_w: i32 = 52i32;
+    let track_h: i32 = 30i32;
+    let track_x: i32 = x + w - track_w - 16i32;
+    let track_y: i32 = y + ((h - track_h) / 2i32);
+
+    let lbl_max_w: i32 = w_max_i32(40i32, track_x - (x + 16i32) - 12i32);
+    let fit_l: u32 = fit_text_prefix_bytes(label, 0u32, label_len, lbl_max_w, 1i32);
+    let sp_lbl: TextSpan = wbuf_append_slice(buf, label, 0u32, fit_l);
+    let mut lbl_fg: u32 = theme.fg_primary;
+    if disabled { lbl_fg = theme.fg_secondary; }
+    let _ln: u32 = wbuf_push(
+        buf, row_id, WKIND_TEXT, x + 16i32, text_center_y(y, h, 1i32), lbl_max_w, 20i32, 0u32,
+        0u32, lbl_fg, 0u32, WFLAG_VISIBLE, sp_lbl.off, sp_lbl.len, z + 1i32, 0u32
+    );
+
+    let mut track_bg: u32 = theme.bg_elevated;
+    if checked { track_bg = theme.accent; }
+    let _track: u32 = wbuf_push(
+        buf, row_id, WKIND_ROUNDED_RECT, track_x, track_y, track_w, track_h, 15u32,
+        track_bg, 0u32, theme.border, WFLAG_VISIBLE, 0u32, 0u32, z + 1i32, 0u32
+    );
+
+    let mut thumb_x: i32 = track_x + 3i32;
+    if checked {
+        thumb_x = track_x + track_w - 27i32;
+    }
+    let _thumb: u32 = wbuf_push(
+        buf, row_id, WKIND_ROUNDED_RECT, thumb_x, track_y + 3i32, 24i32, 24i32, 12u32,
+        theme.fg_on_accent, 0u32, 0u32, WFLAG_VISIBLE | WFLAG_SHADOW, 0u32, 0u32, z + 2i32, 0u32
+    );
+    let _div: u32 = draw_divider(buf, theme, row_id, x + 16i32, y + h - 1i32, w - 32i32, z + 2i32);
+    return row_id;
+}
+
+// ============================================================================
+// 6. draw_list_item (Title + Subtitle + Optional Badge + Chevron)
+// ============================================================================
+
+fn draw_list_item(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    title: Slice<u8>,
+    title_len: u32,
+    sub: Slice<u8>,
+    sub_len: u32,
+    badge_val: i32,
+    selected: bool,
+    show_chevron: bool,
+    action_id: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let mut bg: u32 = theme.bg_surface;
+    let mut flags: u32 = WFLAG_VISIBLE | WFLAG_INTERACTIVE;
+    if selected {
+        bg = theme.bg_elevated;
+        flags = flags | WFLAG_CHECKED;
+    }
+    let row_id: u32 = wbuf_push(
+        buf, parent_id, WKIND_LIST_ITEM, x, y, w, h, 8u32,
+        bg, theme.fg_primary, 0u32, flags, 0u32, 0u32, z, action_id
+    );
+
+    let mut right_reserve: i32 = 16i32;
+    if show_chevron {
+        let sp_off: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+        let mut clen: u32 = 0u32;
+        if wbuf_append_byte(buf, 62u8) { clen = 1u32; }
+        let _ch: u32 = wbuf_push(
+            buf, row_id, WKIND_TEXT, x + w - 24i32, text_center_y(y, h, 1i32), 12i32, 16i32, 0u32,
+            0u32, theme.fg_secondary, 0u32, WFLAG_VISIBLE, sp_off, clen, z + 1i32, 0u32
+        );
+        right_reserve += 24i32;
+    }
+    if badge_val >= 0i32 {
+        let bx: i32 = x + w - right_reserve - 32i32;
+        let badge_y: i32 = y + ((h - 22i32) / 2i32);
+        let _bd: u32 = draw_badge(buf, theme, row_id, bx, badge_y, u32(badge_val), theme.accent, z + 1i32);
+        right_reserve += 40i32;
+    }
+
+    let text_w: i32 = w_max_i32(48i32, w - 16i32 - right_reserve);
+    let mut title_y: i32 = text_center_y(y, h, 1i32);
+    if sub_len > 0u32 {
+        title_y = y + 10i32;
+    }
+    if title_len > 0u32 {
+        let fit_t: u32 = fit_text_prefix_bytes(title, 0u32, title_len, text_w, 1i32);
+        let sp_t: TextSpan = wbuf_append_slice(buf, title, 0u32, fit_t);
+        let _tn: u32 = wbuf_push(
+            buf, row_id, WKIND_TEXT, x + 16i32, title_y, text_w, 18i32, 0u32,
+            0u32, theme.fg_primary, 0u32, WFLAG_VISIBLE | WFLAG_BOLD,
+            sp_t.off, sp_t.len, z + 1i32, 0u32
+        );
+    }
+    if sub_len > 0u32 {
+        let fit_s: u32 = fit_text_prefix_bytes(sub, 0u32, sub_len, text_w, 1i32);
+        let sp_s: TextSpan = wbuf_append_slice(buf, sub, 0u32, fit_s);
+        let _sn: u32 = wbuf_push(
+            buf, row_id, WKIND_TEXT, x + 16i32, y + 32i32, text_w, 16i32, 0u32,
+            0u32, theme.fg_secondary, 0u32, WFLAG_VISIBLE,
+            sp_s.off, sp_s.len, z + 1i32, 0u32
+        );
+    }
+    let _div: u32 = draw_divider(buf, theme, row_id, x + 16i32, y + h - 1i32, w - 32i32, z + 2i32);
+    return row_id;
+}
+
+// ============================================================================
+// 7. draw_text_field (Editable Input Box with Focus Ring & Caret Positioning)
+// ============================================================================
+
+fn draw_text_field(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    text: Slice<u8>,
+    text_len: u32,
+    placeholder: Slice<u8>,
+    placeholder_len: u32,
+    focused: bool,
+    cursor_pos: u32,
+    action_id: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let mut border: u32 = theme.border;
+    let mut flags: u32 = WFLAG_VISIBLE | WFLAG_INTERACTIVE | WFLAG_CLIP;
+    if focused {
+        border = theme.accent;
+        flags = flags | WFLAG_FOCUSED | WFLAG_BORDER_2PX;
+    }
+    let field_id: u32 = wbuf_push(
+        buf, parent_id, WKIND_TEXT_FIELD, x, y, w, h, 10u32,
+        theme.bg_input, theme.fg_primary, border, flags, 0u32, 0u32, z, action_id
+    );
+
+    let inner_x: i32 = x + 12i32;
+    let inner_w: i32 = w_max_i32(16i32, w - 24i32);
+    let ty: i32 = text_center_y(y, h, 1i32);
+
+    if text_len > 0u32 {
+        let fit_v: u32 = fit_text_prefix_bytes(text, 0u32, text_len, inner_w, 1i32);
+        let sp_v: TextSpan = wbuf_append_slice(buf, text, 0u32, fit_v);
+        let _vn: u32 = wbuf_push(
+            buf, field_id, WKIND_TEXT, inner_x, ty, inner_w, 18i32, 0u32,
+            0u32, theme.fg_primary, 0u32, WFLAG_VISIBLE,
+            sp_v.off, sp_v.len, z + 1i32, 0u32
+        );
+    } else if placeholder_len > 0u32 {
+        let fit_p: u32 = fit_text_prefix_bytes(placeholder, 0u32, placeholder_len, inner_w, 1i32);
+        let sp_p: TextSpan = wbuf_append_slice(buf, placeholder, 0u32, fit_p);
+        let _pn: u32 = wbuf_push(
+            buf, field_id, WKIND_TEXT, inner_x, ty, inner_w, 18i32, 0u32,
+            0u32, theme.fg_secondary, 0u32, WFLAG_VISIBLE,
+            sp_p.off, sp_p.len, z + 1i32, 0u32
+        );
+    }
+
+    if focused {
+        let mut cpos: u32 = cursor_pos;
+        if cpos > text_len { cpos = text_len; }
+        let caret_dx: i32 = measure_text_px(text, 0u32, cpos, 1i32);
+        let caret_x: i32 = w_min_i32(inner_x + caret_dx, x + w - 10i32);
+        let caret_h: i32 = w_min_i32(20i32, w_max_i32(12i32, h - 12i32));
+        let caret_y: i32 = y + ((h - caret_h) / 2i32);
+        let _caret: u32 = wbuf_push(
+            buf, field_id, WKIND_RECT, caret_x, caret_y, 2i32, caret_h, 0u32,
+            theme.accent, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, z + 2i32, 0u32
+        );
+    }
+    return field_id;
+}
+
+// ============================================================================
+// 8. draw_keypad_grid (Calculator / Dialer / Soft-IME Key Grid)
+// ============================================================================
+
+fn is_keypad_accent_key(ch: u8) -> bool effect(pure) {
+    if ch == 61u8 { return true; } // '='
+    if ch == 10u8 || ch == 13u8 { return true; }
+    return false;
+}
+
+fn is_keypad_operator_key(ch: u8) -> bool effect(pure) {
+    if ch == 43u8 || ch == 45u8 || ch == 42u8 || ch == 47u8 || ch == 67u8 || ch == 60u8 {
+        return true;
+    }
+    return false;
+}
+
+fn draw_keypad_grid(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    parent_id: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    cols: u32,
+    rows: u32,
+    labels: Slice<u8>,
+    pressed_idx: i32,
+    base_action_id: u32,
+    z: i32,
+) -> u32 effect(pure) {
+    let mut c: u32 = cols;
+    if c == 0u32 { c = 1u32; }
+    let mut r: u32 = rows;
+    if r == 0u32 { r = 1u32; }
+    let gap: i32 = 8i32;
+    let cell_w: i32 = w_max_i32(20i32, (w - gap * (i32(c) - 1i32)) / i32(c));
+    let cell_h: i32 = w_max_i32(24i32, (h - gap * (i32(r) - 1i32)) / i32(r));
+    let lbl_cap: u32 = u32(labels.len());
+
+    let container_id: u32 = wbuf_push(
+        buf, parent_id, WKIND_RECT, x, y, w, h, 0u32,
+        0u32, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, z, 0u32
+    );
+
+    let total: u32 = c * r;
+    for idx in 0u32..total {
+        let col: u32 = idx % c;
+        let row: u32 = idx / c;
+        let kx: i32 = x + i32(col) * (cell_w + gap);
+        let ky: i32 = y + i32(row) * (cell_h + gap);
+        let mut ch: u8 = 48u8;
+        if idx < lbl_cap {
+            ch = labels[idx];
+        }
+        let sp_off: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+        let mut klen: u32 = 0u32;
+        if wbuf_append_byte(buf, ch) { klen = 1u32; }
+
+        let mut bg: u32 = theme.bg_card;
+        let mut fg: u32 = theme.fg_primary;
+        if is_keypad_accent_key(ch) {
+            bg = theme.accent;
+            fg = theme.fg_on_accent;
+        } else if is_keypad_operator_key(ch) {
+            bg = theme.bg_elevated;
+            fg = theme.accent;
+        }
+        let mut fl: u32 = WFLAG_VISIBLE | WFLAG_INTERACTIVE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD;
+        if i32(idx) == pressed_idx {
+            bg = theme.accent_pressed;
+            fg = theme.fg_on_accent;
+            fl = fl | WFLAG_PRESSED;
+        }
+        let rad: u32 = u32(w_min_i32(14i32, cell_h / 2i32));
+        let _key: u32 = wbuf_push(
+            buf, container_id, WKIND_KEY, kx, ky, cell_w, cell_h, rad,
+            bg, fg, theme.border, fl, sp_off, klen, z + 1i32, base_action_id + idx
+        );
+    }
+    return container_id;
+}
+
+// ============================================================================
+// 9. draw_nav_bar (48px Safe-Area Bottom Navigation Pill / Bar)
+// ============================================================================
+
+fn draw_nav_bar(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    vw: i32,
+    vh: i32,
+    active_tab: u32,
+    back_action: u32,
+    home_action: u32,
+    recents_action: u32,
+) -> u32 effect(pure) {
+    let nav_h: i32 = 48i32;
+    let nav_y: i32 = vh - nav_h;
+    let nav_id: u32 = wbuf_push(
+        buf, WBUF_ROOT_PARENT, WKIND_NAV_BAR, 0i32, nav_y, vw, nav_h, 0u32,
+        theme.bg_surface, theme.fg_primary, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 800i32, 0u32
+    );
+    let _top_div: u32 = draw_divider(buf, theme, nav_id, 0i32, nav_y, vw, 801i32);
+
+    let slot_w: i32 = vw / 3i32;
+
+    // Back button '<' (slot 0)
+    let sp_bk: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+    let mut bk_len: u32 = 0u32;
+    if wbuf_append_byte(buf, 60u8) { bk_len = 1u32; }
+    let mut bk_fg: u32 = theme.fg_secondary;
+    if active_tab == 0u32 { bk_fg = theme.accent; }
+    let _bk: u32 = wbuf_push(
+        buf, nav_id, WKIND_BUTTON, 0i32, nav_y + 4i32, slot_w, nav_h - 8i32, 12u32,
+        0u32, bk_fg, 0u32, WFLAG_VISIBLE | WFLAG_INTERACTIVE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD,
+        sp_bk, bk_len, 802i32, back_action
+    );
+
+    // Center Home Gesture Pill (slot 1)
+    let pill_w: i32 = 124i32;
+    let pill_x: i32 = (vw - pill_w) / 2i32;
+    let mut pill_col: u32 = theme.fg_secondary;
+    if active_tab == 1u32 { pill_col = theme.fg_primary; }
+    let _home_hit: u32 = wbuf_push(
+        buf, nav_id, WKIND_BUTTON, slot_w, nav_y + 4i32, slot_w, nav_h - 8i32, 16u32,
+        0u32, 0u32, 0u32, WFLAG_VISIBLE | WFLAG_INTERACTIVE, 0u32, 0u32, 802i32, home_action
+    );
+    let _home_pill: u32 = wbuf_push(
+        buf, nav_id, WKIND_ROUNDED_RECT, pill_x, nav_y + 21i32, pill_w, 6i32, 3u32,
+        pill_col, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 803i32, 0u32
+    );
+
+    // Recents button '[]' (slot 2)
+    let sp_rc: u32 = wbuf_read_u32(buf, WBUF_OFF_TEXT_LEN);
+    let mut rc_len: u32 = 0u32;
+    if wbuf_append_byte(buf, 91u8) { rc_len += 1u32; }
+    if wbuf_append_byte(buf, 93u8) { rc_len += 1u32; }
+    let mut rc_fg: u32 = theme.fg_secondary;
+    if active_tab == 2u32 { rc_fg = theme.accent; }
+    let _rc: u32 = wbuf_push(
+        buf, nav_id, WKIND_BUTTON, slot_w * 2i32, nav_y + 4i32, vw - (slot_w * 2i32), nav_h - 8i32, 12u32,
+        0u32, rc_fg, 0u32, WFLAG_VISIBLE | WFLAG_INTERACTIVE | WFLAG_CENTER_X | WFLAG_CENTER_Y | WFLAG_BOLD,
+        sp_rc, rc_len, 802i32, recents_action
+    );
+    return nav_id;
+}
+
+// ============================================================================
+// 10. draw_toast (Floating High-Z Notification Pill Above Nav Bar)
+// ============================================================================
+
+fn draw_toast(
+    inout buf: Slice<u8>,
+    theme: UiTheme,
+    vw: i32,
+    vh: i32,
+    msg: Slice<u8>,
+    msg_len: u32,
+    severity: u32,
+    visible: bool,
+) -> u32 effect(pure) {
+    if !visible || msg_len == 0u32 {
+        return 0u32;
+    }
+    let max_pill_w: i32 = w_max_i32(120i32, vw - 48i32);
+    let text_avail: i32 = max_pill_w - 48i32;
+    let fit_len: u32 = fit_text_prefix_bytes(msg, 0u32, msg_len, text_avail, 1i32);
+    let text_w: i32 = measure_text_px(msg, 0u32, fit_len, 1i32);
+    let pill_w: i32 = w_clamp_i32(text_w + 48i32, 120i32, max_pill_w);
+    let pill_h: i32 = 40i32;
+    let pill_x: i32 = (vw - pill_w) / 2i32;
+    let pill_y: i32 = vh - 48i32 - pill_h - 16i32;
+
+    let mut dot_col: u32 = theme.accent;
+    if severity == TOAST_SUCCESS { dot_col = theme.success; }
+    else if severity == TOAST_WARNING { dot_col = theme.warning; }
+    else if severity == TOAST_ERROR { dot_col = theme.danger; }
+
+    let toast_id: u32 = wbuf_push(
+        buf, WBUF_ROOT_PARENT, WKIND_TOAST, pill_x, pill_y, pill_w, pill_h, 20u32,
+        theme.overlay, theme.fg_primary, dot_col, WFLAG_VISIBLE | WFLAG_SHADOW,
+        0u32, 0u32, 900i32, 0u32
+    );
+    let _dot: u32 = wbuf_push(
+        buf, toast_id, WKIND_ROUNDED_RECT, pill_x + 14i32, pill_y + 15i32, 10i32, 10i32, 5u32,
+        dot_col, 0u32, 0u32, WFLAG_VISIBLE, 0u32, 0u32, 901i32, 0u32
+    );
+    let sp_msg: TextSpan = wbuf_append_slice(buf, msg, 0u32, fit_len);
+    let _txt: u32 = wbuf_push(
+        buf, toast_id, WKIND_TEXT, pill_x + 32i32, text_center_y(pill_y, pill_h, 1i32), text_w + 4i32, 18i32, 0u32,
+        0u32, theme.fg_primary, 0u32, WFLAG_VISIBLE, sp_msg.off, sp_msg.len, 901i32, 0u32
+    );
+    return toast_id;
+}
+
+// ============================================================================
+// End-to-End Mobile Screen Self-Test (All 10 Widgets + 8x16 Glyph Metrics)
+// ============================================================================
+
+fn widgets_selftest() -> i64 effect(pure) {
+    let mut scene: Slice<u8> = Slice::<u8>::new(12288u32);
+    let mut lbl: Slice<u8> = Slice::<u8>::new(16u32);
+    let mut keys: Slice<u8> = Slice::<u8>::new(16u32);
+    let mut out: i64 = 0i64;
+
+    // Fill "ZroidUI" (7 bytes) into lbl
+    lbl[0] = 90u8; lbl[1] = 114u8; lbl[2] = 111u8; lbl[3] = 105u8; lbl[4] = 100u8; lbl[5] = 85u8; lbl[6] = 73u8;
+    // Fill 4x4 calculator keypad "789/456*123-0.=+"
+    keys[0] = 55u8; keys[1] = 56u8; keys[2] = 57u8; keys[3] = 47u8;
+    keys[4] = 52u8; keys[5] = 53u8; keys[6] = 54u8; keys[7] = 42u8;
+    keys[8] = 49u8; keys[9] = 50u8; keys[10] = 51u8; keys[11] = 45u8;
+    keys[12] = 48u8; keys[13] = 46u8; keys[14] = 61u8; keys[15] = 43u8;
+
+    let theme: UiTheme = theme_zroid_dark();
+    let ok: bool = wbuf_init_scene(scene, 96u32, 1024u32, 540u32, 1170u32, theme.bg_screen);
+    if !ok {
+        out = 1i64;
+    } else {
+        let gw: i32 = measure_text_px(lbl, 0u32, 7u32, 1i32);
+        let _sb: u32 = draw_status_bar(scene, theme, 540i32, 9u32, 41u32, 92u32, 4u32, true);
+        let _tb: u32 = draw_top_bar(scene, theme, 540i32, 44i32, lbl, 7u32, true, 10u32, 11u32, 43u8);
+        let _cd: u32 = draw_card(scene, theme, WBUF_ROOT_PARENT, 16i32, 112i32, 508i32, 84i32, lbl, 7u32, lbl, 5u32, true, 20u32, 10i32);
+        let _bt: u32 = draw_button(scene, theme, WBUF_ROOT_PARENT, 16i32, 208i32, 248i32, 48i32, lbl, 7u32, BTN_STYLE_PRIMARY, false, false, 30u32, 10i32);
+        let _tg: u32 = draw_toggle_row(scene, theme, WBUF_ROOT_PARENT, 16i32, 268i32, 508i32, 56i32, lbl, 7u32, true, false, 40u32, 10i32);
+        let _li: u32 = draw_list_item(scene, theme, WBUF_ROOT_PARENT, 16i32, 336i32, 508i32, 60i32, lbl, 7u32, lbl, 5u32, 3i32, false, true, 50u32, 10i32);
+        let _tf: u32 = draw_text_field(scene, theme, WBUF_ROOT_PARENT, 16i32, 408i32, 508i32, 48i32, lbl, 7u32, lbl, 5u32, true, 4u32, 60u32, 10i32);
+        let _kp: u32 = draw_keypad_grid(scene, theme, WBUF_ROOT_PARENT, 16i32, 470i32, 508i32, 320i32, 4u32, 4u32, keys, 14i32, 100u32, 10i32);
+        let _nb: u32 = draw_nav_bar(scene, theme, 540i32, 1170i32, 1u32, 900u32, 901u32, 902u32);
+        let _ts: u32 = draw_toast(scene, theme, 540i32, 1170i32, lbl, 7u32, TOAST_SUCCESS, true);
+
+        let ncnt: u32 = wbuf_read_u32(scene, WBUF_OFF_NODE_COUNT);
+        let tlen: u32 = wbuf_read_u32(scene, WBUF_OFF_TEXT_LEN);
+        let magic: u32 = wbuf_read_u32(scene, WBUF_OFF_MAGIC);
+        if magic != WBUF_MAGIC || ncnt < 40u32 || tlen < 32u32 || gw != 54i32 {
+            out = 2i64;
+        } else {
+            out = i64(ncnt) + i64(gw);
+        }
+    }
+    return out;
+}

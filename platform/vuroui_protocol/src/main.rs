@@ -210,6 +210,39 @@ fn main() -> ExitCode {
             },
             None => { eprintln!("usage: vuroui-proto-check --verify <file>"); ExitCode::FAILURE }
         },
+        Some("--selftest-soa2") => {
+            let rows = vec![vuro_vuroui_protocol::VuroSoa2Row {
+                node_id: 1,
+                parent_idx: vuro_vuroui_protocol::vurosoa2::VUROSOA2_ROOT_PARENT,
+                pos_x: 0.0,
+                pos_y: 44.0,
+                width: 540.0,
+                height: 1078.0,
+                rgba_color: 0x1014_18FF,
+                opacity: 1.0,
+                ..vuro_vuroui_protocol::VuroSoa2Row::default()
+            }];
+            let oled = vuro_vuroui_protocol::OledDisplayHeader {
+                display_cutout_insets: [44, 48, 0, 0],
+                corner_radii_px: [32, 32, 32, 32],
+                aod_pixel_shift: [0, 0],
+                refresh_hz: 120,
+                oled_flags: 0,
+                viewport_px: [540, 1170],
+            };
+            match vuro_vuroui_protocol::encode_vurosoa2(&rows, oled, 1, 1, b"zroid")
+                .and_then(|wire| vuro_vuroui_protocol::VuroSoa2View::parse(&wire).map(|v| (wire.len(), v.node_count())))
+            {
+                Ok((bytes, nodes)) => {
+                    println!("{{\"status\":\"ok\",\"vurosoa2_bytes\":{bytes},\"nodes\":{nodes}}}");
+                    ExitCode::SUCCESS
+                }
+                Err(e) => {
+                    eprintln!("{{\"status\":\"error\",\"error\":\"{e:?}\"}}");
+                    ExitCode::FAILURE
+                }
+            }
+        }
         Some("--emit-sample") => {
             let Some(path) = args.get(2) else {
                 eprintln!("usage: vuroui-proto-check --emit-sample <file> [node_count]");

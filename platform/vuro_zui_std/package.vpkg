@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0
+name = "vuro_zui_std"
+version = "1.6.0"
+entry = "vuro_zui_std::widgets"
+capabilities = []
+modules = ["vuro_zui_std::vurosoa2", "vuro_zui_std::layout", "vuro_zui_std::widgets"]

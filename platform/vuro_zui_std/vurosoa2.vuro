@@ -1,0 +1,832 @@
+// SPDX-License-Identifier: Apache-2.0
+// Pure-Vuro 16-Column VUROSOA2 Binary Scene-Buffer Writer, Reader & Validator (VUR-Z-014).
+// Emits compact deterministic 64B-aligned little-endian packets (magic = 0x32414F53 "SOA2")
+// consumed directly by Zroid's .rsn zcomp compositor on a 540x1170 framebuffer.
+
+module vuro_zui_std::vurosoa2;
+
+const SOA2_MAGIC: u32 = 0x32414F53u32;
+const SOA2_WIRE_VERSION: u32 = 2u32;
+const SOA2_COL_COUNT: u32 = 16u32;
+const SOA2_HEADER_BYTES: u32 = 64u32;
+const SOA2_CACHE_LINE: u32 = 64u32;
+const SOA2_DEFAULT_VW: u32 = 540u32;
+const SOA2_DEFAULT_VH: u32 = 1170u32;
+const SOA2_ROOT_PARENT: u32 = 0xFFFFFFFFu32;
+
+const SOA2_OFF_MAGIC: u32 = 0u32;
+const SOA2_OFF_VER_COLS: u32 = 4u32;
+const SOA2_OFF_NODE_COUNT: u32 = 8u32;
+const SOA2_OFF_MAX_NODES: u32 = 12u32;
+const SOA2_OFF_VIEWPORT_W: u32 = 16u32;
+const SOA2_OFF_VIEWPORT_H: u32 = 20u32;
+const SOA2_OFF_COL_BASE: u32 = 24u32;
+const SOA2_OFF_COL_STRIDE: u32 = 28u32;
+const SOA2_OFF_TEXT_OFF: u32 = 32u32;
+const SOA2_OFF_TEXT_LEN: u32 = 36u32;
+const SOA2_OFF_TEXT_CAP: u32 = 40u32;
+const SOA2_OFF_FRAME_SEQ: u32 = 44u32;
+const SOA2_OFF_SCENE_FLAGS: u32 = 48u32;
+const SOA2_OFF_TOTAL_BYTES: u32 = 52u32;
+const SOA2_OFF_CRC32: u32 = 56u32;
+const SOA2_OFF_BG_CLEAR: u32 = 60u32;
+
+const SOA2_COL_NODE_ID: u32 = 0u32;
+const SOA2_COL_PARENT_ID: u32 = 1u32;
+const SOA2_COL_KIND: u32 = 2u32;
+const SOA2_COL_X: u32 = 3u32;
+const SOA2_COL_Y: u32 = 4u32;
+const SOA2_COL_W: u32 = 5u32;
+const SOA2_COL_H: u32 = 6u32;
+const SOA2_COL_RADIUS: u32 = 7u32;
+const SOA2_COL_BG_ARGB: u32 = 8u32;
+const SOA2_COL_FG_ARGB: u32 = 9u32;
+const SOA2_COL_BORDER_ARGB: u32 = 10u32;
+const SOA2_COL_FLAGS: u32 = 11u32;
+const SOA2_COL_TEXT_OFF: u32 = 12u32;
+const SOA2_COL_TEXT_LEN: u32 = 13u32;
+const SOA2_COL_Z_ORDER: u32 = 14u32;
+const SOA2_COL_ACTION_ID: u32 = 15u32;
+
+const SOA2_KIND_RECT: u32 = 0u32;
+const SOA2_KIND_ROUNDED_RECT: u32 = 1u32;
+const SOA2_KIND_TEXT: u32 = 2u32;
+const SOA2_KIND_BUTTON: u32 = 3u32;
+const SOA2_KIND_TOGGLE: u32 = 4u32;
+const SOA2_KIND_CARD: u32 = 5u32;
+const SOA2_KIND_LIST_ITEM: u32 = 6u32;
+const SOA2_KIND_TEXT_FIELD: u32 = 7u32;
+const SOA2_KIND_KEY: u32 = 8u32;
+const SOA2_KIND_STATUS_BAR: u32 = 9u32;
+const SOA2_KIND_TOP_BAR: u32 = 10u32;
+const SOA2_KIND_NAV_BAR: u32 = 11u32;
+const SOA2_KIND_TOAST: u32 = 12u32;
+const SOA2_KIND_DIVIDER: u32 = 13u32;
+const SOA2_KIND_BADGE: u32 = 14u32;
+const SOA2_KIND_ICON: u32 = 15u32;
+
+const SOA2_FLAG_VISIBLE: u32 = 1u32;
+const SOA2_FLAG_INTERACTIVE: u32 = 2u32;
+const SOA2_FLAG_FOCUSED: u32 = 4u32;
+const SOA2_FLAG_DISABLED: u32 = 8u32;
+const SOA2_FLAG_CHECKED: u32 = 16u32;
+const SOA2_FLAG_PRESSED: u32 = 32u32;
+const SOA2_FLAG_CLIP_CHILDREN: u32 = 64u32;
+const SOA2_FLAG_SHADOW: u32 = 128u32;
+const SOA2_FLAG_TEXT_CENTER_X: u32 = 256u32;
+const SOA2_FLAG_TEXT_CENTER_Y: u32 = 512u32;
+const SOA2_FLAG_TEXT_RIGHT: u32 = 1024u32;
+const SOA2_FLAG_TEXT_BOLD: u32 = 2048u32;
+const SOA2_FLAG_TEXT_SCALE_2X: u32 = 4096u32;
+const SOA2_FLAG_BORDER_2PX: u32 = 8192u32;
+
+const SOA2_SCENE_FINALIZED: u32 = 1u32;
+const SOA2_SCENE_DIRTY_FULL: u32 = 2u32;
+const SOA2_SCENE_HAS_TEXT: u32 = 4u32;
+const SOA2_SCENE_DARK: u32 = 8u32;
+
+const SOA2_ERR_OK: u32 = 0u32;
+const SOA2_ERR_TRUNCATED: u32 = 1u32;
+const SOA2_ERR_BAD_MAGIC: u32 = 2u32;
+const SOA2_ERR_BAD_VERSION: u32 = 3u32;
+const SOA2_ERR_BAD_COLS: u32 = 4u32;
+const SOA2_ERR_BAD_ALIGN: u32 = 5u32;
+const SOA2_ERR_BOUNDS: u32 = 6u32;
+const SOA2_ERR_BAD_CRC: u32 = 7u32;
+const SOA2_ERR_TEXT_OOB: u32 = 8u32;
+const SOA2_ERR_BAD_PARENT: u32 = 9u32;
+
+struct Soa2HeaderInfo {
+    magic: u32,
+    version: u32,
+    col_count: u32,
+    node_count: u32,
+    max_nodes: u32,
+    viewport_w: u32,
+    viewport_h: u32,
+    col_base_off: u32,
+    col_stride: u32,
+    text_off: u32,
+    text_len: u32,
+    text_cap: u32,
+    frame_seq: u32,
+    scene_flags: u32,
+    total_bytes: u32,
+    crc32: u32,
+    bg_clear_argb: u32,
+}
+
+struct Soa2Node {
+    node_id: u32,
+    parent_id: u32,
+    kind: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    radius: u32,
+    bg_argb: u32,
+    fg_argb: u32,
+    border_argb: u32,
+    flags: u32,
+    text_off: u32,
+    text_len: u32,
+    z_order: i32,
+    action_id: u32,
+}
+
+struct Soa2TextSpan {
+    off: u32,
+    len: u32,
+}
+
+struct Soa2ValidateResult {
+    ok: bool,
+    err_code: u32,
+    node_count: u32,
+    total_bytes: u32,
+    computed_crc: u32,
+}
+
+fn soa2_align_up_64(n: u32) -> u32 effect(pure) {
+    if n == 0u32 {
+        return SOA2_CACHE_LINE;
+    }
+    let rem: u32 = n & 63u32;
+    if rem == 0u32 {
+        return n;
+    }
+    return n + (64u32 - rem);
+}
+
+fn soa2_col_stride_bytes(max_nodes: u32) -> u32 effect(pure) {
+    return soa2_align_up_64(max_nodes * 4u32);
+}
+
+fn soa2_text_pool_offset(max_nodes: u32) -> u32 effect(pure) {
+    let stride: u32 = soa2_col_stride_bytes(max_nodes);
+    return SOA2_HEADER_BYTES + SOA2_COL_COUNT * stride;
+}
+
+fn soa2_required_buf_bytes(max_nodes: u32, text_cap: u32) -> u32 effect(pure) {
+    return soa2_text_pool_offset(max_nodes) + soa2_align_up_64(text_cap);
+}
+
+fn soa2_col_elem_offset(col_base: u32, col_stride: u32, col_idx: u32, node_idx: u32) -> u32 effect(pure) {
+    return col_base + col_idx * col_stride + node_idx * 4u32;
+}
+
+fn soa2_argb(a: u32, r: u32, g: u32, b: u32) -> u32 effect(pure) {
+    return ((a & 255u32) << 24u32)
+        | ((r & 255u32) << 16u32)
+        | ((g & 255u32) << 8u32)
+        | (b & 255u32);
+}
+
+fn soa2_chan_a(argb: u32) -> u32 effect(pure) { return (argb >> 24u32) & 255u32; }
+fn soa2_chan_r(argb: u32) -> u32 effect(pure) { return (argb >> 16u32) & 255u32; }
+fn soa2_chan_g(argb: u32) -> u32 effect(pure) { return (argb >> 8u32) & 255u32; }
+fn soa2_chan_b(argb: u32) -> u32 effect(pure) { return argb & 255u32; }
+
+fn soa2_lerp_u8(c0: u32, c1: u32, t255: u32) -> u32 effect(pure) {
+    let inv: u32 = 255u32 - (t255 & 255u32);
+    let mix: u32 = (c0 * inv + c1 * (t255 & 255u32) + 127u32) / 255u32;
+    if mix > 255u32 {
+        return 255u32;
+    }
+    return mix;
+}
+
+fn soa2_lerp_argb(c0: u32, c1: u32, t255: u32) -> u32 effect(pure) {
+    let a: u32 = soa2_lerp_u8(soa2_chan_a(c0), soa2_chan_a(c1), t255);
+    let r: u32 = soa2_lerp_u8(soa2_chan_r(c0), soa2_chan_r(c1), t255);
+    let g: u32 = soa2_lerp_u8(soa2_chan_g(c0), soa2_chan_g(c1), t255);
+    let b: u32 = soa2_lerp_u8(soa2_chan_b(c0), soa2_chan_b(c1), t255);
+    return soa2_argb(a, r, g, b);
+}
+
+fn soa2_alpha_blend_argb(dst: u32, src: u32) -> u32 effect(pure) {
+    let sa: u32 = soa2_chan_a(src);
+    if sa == 255u32 {
+        return src;
+    }
+    if sa == 0u32 {
+        return dst;
+    }
+    let r: u32 = soa2_lerp_u8(soa2_chan_r(dst), soa2_chan_r(src), sa);
+    let g: u32 = soa2_lerp_u8(soa2_chan_g(dst), soa2_chan_g(src), sa);
+    let b: u32 = soa2_lerp_u8(soa2_chan_b(dst), soa2_chan_b(src), sa);
+    let da: u32 = soa2_chan_a(dst);
+    let out_a: u32 = sa + ((da * (255u32 - sa) + 127u32) / 255u32);
+    return soa2_argb(out_a, r, g, b);
+}
+
+fn soa2_darken_argb(argb: u32, amount255: u32) -> u32 effect(pure) {
+    let black: u32 = soa2_argb(soa2_chan_a(argb), 0u32, 0u32, 0u32);
+    return soa2_lerp_argb(argb, black, amount255);
+}
+
+fn soa2_lighten_argb(argb: u32, amount255: u32) -> u32 effect(pure) {
+    let white: u32 = soa2_argb(soa2_chan_a(argb), 255u32, 255u32, 255u32);
+    return soa2_lerp_argb(argb, white, amount255);
+}
+
+fn soa2_write_u32(inout buf: Slice<u8>, off: u32, val: u32) -> void effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if off + 4u32 > cap {
+        return;
+    }
+    buf[off] = u8(val & 255u32);
+    buf[off + 1u32] = u8((val >> 8u32) & 255u32);
+    buf[off + 2u32] = u8((val >> 16u32) & 255u32);
+    buf[off + 3u32] = u8((val >> 24u32) & 255u32);
+}
+
+fn soa2_write_i32(inout buf: Slice<u8>, off: u32, val: i32) -> void effect(pure) {
+    soa2_write_u32(buf, off, u32(val));
+}
+
+fn soa2_read_u32(buf: Slice<u8>, off: u32) -> u32 effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if off + 4u32 > cap {
+        return 0u32;
+    }
+    let b0: u32 = u32(buf[off]);
+    let b1: u32 = u32(buf[off + 1u32]) << 8u32;
+    let b2: u32 = u32(buf[off + 2u32]) << 16u32;
+    let b3: u32 = u32(buf[off + 3u32]) << 24u32;
+    return b0 | b1 | b2 | b3;
+}
+
+fn soa2_read_i32(buf: Slice<u8>, off: u32) -> i32 effect(pure) {
+    return i32(soa2_read_u32(buf, off));
+}
+
+fn soa2_crc32_step(crc: u32, byte: u8) -> u32 effect(pure) {
+    let mut c: u32 = crc ^ u32(byte);
+    for _bit in 0u32..8u32 {
+        if (c & 1u32) != 0u32 {
+            c = (c >> 1u32) ^ 0xEDB88320u32;
+        } else {
+            c = c >> 1u32;
+        }
+    }
+    return c;
+}
+
+fn soa2_init_scene(
+    inout buf: Slice<u8>,
+    max_nodes: u32,
+    text_cap: u32,
+    viewport_w: u32,
+    viewport_h: u32,
+    frame_seq: u32,
+    bg_clear_argb: u32,
+    scene_flags: u32,
+) -> bool effect(pure) {
+    if max_nodes == 0u32 || viewport_w == 0u32 || viewport_h == 0u32 {
+        return false;
+    }
+    let col_stride: u32 = soa2_col_stride_bytes(max_nodes);
+    let text_off: u32 = SOA2_HEADER_BYTES + SOA2_COL_COUNT * col_stride;
+    let needed: u32 = text_off + text_cap;
+    let cap: u32 = u32(buf.len());
+    if needed > cap {
+        return false;
+    }
+    for i in 0u32..SOA2_HEADER_BYTES {
+        buf[i] = 0u8;
+    }
+    let ver_cols: u32 = (SOA2_WIRE_VERSION & 65535u32) | ((SOA2_COL_COUNT & 65535u32) << 16u32);
+    let clean_flags: u32 = scene_flags & (0xFFFFFFFFu32 ^ SOA2_SCENE_FINALIZED);
+    soa2_write_u32(buf, SOA2_OFF_MAGIC, SOA2_MAGIC);
+    soa2_write_u32(buf, SOA2_OFF_VER_COLS, ver_cols);
+    soa2_write_u32(buf, SOA2_OFF_NODE_COUNT, 0u32);
+    soa2_write_u32(buf, SOA2_OFF_MAX_NODES, max_nodes);
+    soa2_write_u32(buf, SOA2_OFF_VIEWPORT_W, viewport_w);
+    soa2_write_u32(buf, SOA2_OFF_VIEWPORT_H, viewport_h);
+    soa2_write_u32(buf, SOA2_OFF_COL_BASE, SOA2_HEADER_BYTES);
+    soa2_write_u32(buf, SOA2_OFF_COL_STRIDE, col_stride);
+    soa2_write_u32(buf, SOA2_OFF_TEXT_OFF, text_off);
+    soa2_write_u32(buf, SOA2_OFF_TEXT_LEN, 0u32);
+    soa2_write_u32(buf, SOA2_OFF_TEXT_CAP, text_cap);
+    soa2_write_u32(buf, SOA2_OFF_FRAME_SEQ, frame_seq);
+    soa2_write_u32(buf, SOA2_OFF_SCENE_FLAGS, clean_flags);
+    soa2_write_u32(buf, SOA2_OFF_TOTAL_BYTES, text_off);
+    soa2_write_u32(buf, SOA2_OFF_CRC32, 0u32);
+    soa2_write_u32(buf, SOA2_OFF_BG_CLEAR, bg_clear_argb);
+    return true;
+}
+
+fn soa2_reset_frame(inout buf: Slice<u8>, frame_seq: u32, bg_clear_argb: u32) -> bool effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if cap < SOA2_HEADER_BYTES {
+        return false;
+    }
+    if soa2_read_u32(buf, SOA2_OFF_MAGIC) != SOA2_MAGIC {
+        return false;
+    }
+    let text_off: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_OFF);
+    let old_flags: u32 = soa2_read_u32(buf, SOA2_OFF_SCENE_FLAGS);
+    let clear_mask: u32 = 0xFFFFFFFFu32 ^ (SOA2_SCENE_FINALIZED | SOA2_SCENE_HAS_TEXT);
+    soa2_write_u32(buf, SOA2_OFF_NODE_COUNT, 0u32);
+    soa2_write_u32(buf, SOA2_OFF_TEXT_LEN, 0u32);
+    soa2_write_u32(buf, SOA2_OFF_FRAME_SEQ, frame_seq);
+    soa2_write_u32(buf, SOA2_OFF_SCENE_FLAGS, old_flags & clear_mask);
+    soa2_write_u32(buf, SOA2_OFF_TOTAL_BYTES, text_off);
+    soa2_write_u32(buf, SOA2_OFF_CRC32, 0u32);
+    soa2_write_u32(buf, SOA2_OFF_BG_CLEAR, bg_clear_argb);
+    return true;
+}
+
+fn soa2_append_text_slice(
+    inout buf: Slice<u8>,
+    src: Slice<u8>,
+    src_off: u32,
+    src_len: u32,
+) -> Soa2TextSpan effect(pure) {
+    let text_base: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_OFF);
+    let text_used: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let text_cap: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_CAP);
+    let src_cap: u32 = u32(src.len());
+    let buf_cap: u32 = u32(buf.len());
+    if src_len == 0u32 || src_off >= src_cap {
+        return Soa2TextSpan { off: text_used, len: 0u32 };
+    }
+    let mut avail_src: u32 = src_cap - src_off;
+    if src_len < avail_src {
+        avail_src = src_len;
+    }
+    let mut avail_dst: u32 = 0u32;
+    if text_used < text_cap {
+        avail_dst = text_cap - text_used;
+    }
+    let mut n: u32 = avail_src;
+    if avail_dst < n {
+        n = avail_dst;
+    }
+    if text_base + text_used + n > buf_cap {
+        if text_base + text_used >= buf_cap {
+            n = 0u32;
+        } else {
+            n = buf_cap - (text_base + text_used);
+        }
+    }
+    for i in 0u32..n {
+        buf[text_base + text_used + i] = src[src_off + i];
+    }
+    let next_used: u32 = text_used + n;
+    soa2_write_u32(buf, SOA2_OFF_TEXT_LEN, next_used);
+    soa2_write_u32(buf, SOA2_OFF_TOTAL_BYTES, text_base + next_used);
+    if n > 0u32 {
+        let fl: u32 = soa2_read_u32(buf, SOA2_OFF_SCENE_FLAGS);
+        soa2_write_u32(buf, SOA2_OFF_SCENE_FLAGS, fl | SOA2_SCENE_HAS_TEXT);
+    }
+    return Soa2TextSpan { off: text_used, len: n };
+}
+
+fn soa2_append_byte(inout buf: Slice<u8>, b: u8) -> bool effect(pure) {
+    let text_base: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_OFF);
+    let text_used: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let text_cap: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_CAP);
+    let buf_cap: u32 = u32(buf.len());
+    if text_used >= text_cap || text_base + text_used >= buf_cap {
+        return false;
+    }
+    buf[text_base + text_used] = b;
+    let next_used: u32 = text_used + 1u32;
+    soa2_write_u32(buf, SOA2_OFF_TEXT_LEN, next_used);
+    soa2_write_u32(buf, SOA2_OFF_TOTAL_BYTES, text_base + next_used);
+    let fl: u32 = soa2_read_u32(buf, SOA2_OFF_SCENE_FLAGS);
+    soa2_write_u32(buf, SOA2_OFF_SCENE_FLAGS, fl | SOA2_SCENE_HAS_TEXT);
+    return true;
+}
+
+fn soa2_append_ascii4(inout buf: Slice<u8>, b0: u8, b1: u8, b2: u8, b3: u8, count: u32) -> Soa2TextSpan effect(pure) {
+    let start: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let mut written: u32 = 0u32;
+    if count >= 1u32 && soa2_append_byte(buf, b0) { written += 1u32; }
+    if count >= 2u32 && soa2_append_byte(buf, b1) { written += 1u32; }
+    if count >= 3u32 && soa2_append_byte(buf, b2) { written += 1u32; }
+    if count >= 4u32 && soa2_append_byte(buf, b3) { written += 1u32; }
+    return Soa2TextSpan { off: start, len: written };
+}
+
+fn soa2_append_u32_dec(inout buf: Slice<u8>, val: u32) -> Soa2TextSpan effect(pure) {
+    let start: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    if val == 0u32 {
+        let mut nlen: u32 = 0u32;
+        if soa2_append_byte(buf, 48u8) { nlen = 1u32; }
+        return Soa2TextSpan { off: start, len: nlen };
+    }
+    let mut div: u32 = 1000000000u32;
+    let mut started: bool = false;
+    let mut written: u32 = 0u32;
+    while div > 0u32 {
+        let digit: u32 = (val / div) % 10u32;
+        if digit > 0u32 || started || div == 1u32 {
+            started = true;
+            if soa2_append_byte(buf, u8(48u32 + digit)) {
+                written += 1u32;
+            }
+        }
+        div = div / 10u32;
+    }
+    return Soa2TextSpan { off: start, len: written };
+}
+
+fn soa2_append_i32_dec(inout buf: Slice<u8>, val: i32) -> Soa2TextSpan effect(pure) {
+    let start: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let mut written: u32 = 0u32;
+    if val < 0i32 {
+        if soa2_append_byte(buf, 45u8) {
+            written += 1u32;
+        }
+        let mag: u32 = u32(0i32 - val);
+        let sp: Soa2TextSpan = soa2_append_u32_dec(buf, mag);
+        return Soa2TextSpan { off: start, len: written + sp.len };
+    }
+    let sp: Soa2TextSpan = soa2_append_u32_dec(buf, u32(val));
+    return Soa2TextSpan { off: start, len: sp.len };
+}
+
+fn soa2_hex_nibble_ascii(n: u32) -> u8 effect(pure) {
+    let v: u32 = n & 15u32;
+    if v < 10u32 {
+        return u8(48u32 + v);
+    }
+    return u8(87u32 + v);
+}
+
+fn soa2_append_u32_hex(inout buf: Slice<u8>, val: u32) -> Soa2TextSpan effect(pure) {
+    let start: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let mut written: u32 = 0u32;
+    if soa2_append_byte(buf, 48u8) { written += 1u32; }
+    if soa2_append_byte(buf, 120u8) { written += 1u32; }
+    let mut shift: u32 = 28u32;
+    for _i in 0u32..8u32 {
+        if soa2_append_byte(buf, soa2_hex_nibble_ascii((val >> shift) & 15u32)) {
+            written += 1u32;
+        }
+        if shift >= 4u32 {
+            shift -= 4u32;
+        }
+    }
+    return Soa2TextSpan { off: start, len: written };
+}
+
+fn soa2_append_time_hhmm(inout buf: Slice<u8>, hour: u32, minute: u32) -> Soa2TextSpan effect(pure) {
+    let start: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let hh: u32 = hour % 24u32;
+    let mm: u32 = minute % 60u32;
+    let mut written: u32 = 0u32;
+    if soa2_append_byte(buf, u8(48u32 + (hh / 10u32))) { written += 1u32; }
+    if soa2_append_byte(buf, u8(48u32 + (hh % 10u32))) { written += 1u32; }
+    if soa2_append_byte(buf, 58u8) { written += 1u32; }
+    if soa2_append_byte(buf, u8(48u32 + (mm / 10u32))) { written += 1u32; }
+    if soa2_append_byte(buf, u8(48u32 + (mm % 10u32))) { written += 1u32; }
+    return Soa2TextSpan { off: start, len: written };
+}
+
+fn soa2_append_percent(inout buf: Slice<u8>, pct: u32) -> Soa2TextSpan effect(pure) {
+    let start: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let mut clamped: u32 = pct;
+    if clamped > 100u32 {
+        clamped = 100u32;
+    }
+    let sp: Soa2TextSpan = soa2_append_u32_dec(buf, clamped);
+    let mut written: u32 = sp.len;
+    if soa2_append_byte(buf, 37u8) {
+        written += 1u32;
+    }
+    return Soa2TextSpan { off: start, len: written };
+}
+
+fn soa2_push_raw(
+    inout buf: Slice<u8>,
+    parent_id: u32,
+    kind: u32,
+    x: i32,
+    y: i32,
+    w: i32,
+    h: i32,
+    radius: u32,
+    bg_argb: u32,
+    fg_argb: u32,
+    border_argb: u32,
+    flags: u32,
+    text_off: u32,
+    text_len: u32,
+    z_order: i32,
+    action_id: u32,
+) -> u32 effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    let max_nodes: u32 = soa2_read_u32(buf, SOA2_OFF_MAX_NODES);
+    if count >= max_nodes {
+        return 0u32;
+    }
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    let node_id: u32 = count + 1u32;
+    let mut cw: i32 = w;
+    if cw < 0i32 { cw = 0i32; }
+    let mut ch: i32 = h;
+    if ch < 0i32 { ch = 0i32; }
+
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_NODE_ID, count), node_id);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_PARENT_ID, count), parent_id);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_KIND, count), kind);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_X, count), x);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_Y, count), y);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_W, count), cw);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_H, count), ch);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_RADIUS, count), radius);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_BG_ARGB, count), bg_argb);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FG_ARGB, count), fg_argb);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_BORDER_ARGB, count), border_argb);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FLAGS, count), flags);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_TEXT_OFF, count), text_off);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_TEXT_LEN, count), text_len);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_Z_ORDER, count), z_order);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_ACTION_ID, count), action_id);
+
+    soa2_write_u32(buf, SOA2_OFF_NODE_COUNT, node_id);
+    return node_id;
+}
+
+fn soa2_push_node(inout buf: Slice<u8>, node: Soa2Node) -> u32 effect(pure) {
+    return soa2_push_raw(
+        buf,
+        node.parent_id,
+        node.kind,
+        node.x,
+        node.y,
+        node.w,
+        node.h,
+        node.radius,
+        node.bg_argb,
+        node.fg_argb,
+        node.border_argb,
+        node.flags,
+        node.text_off,
+        node.text_len,
+        node.z_order,
+        node.action_id,
+    );
+}
+
+fn soa2_update_rect(inout buf: Slice<u8>, idx: u32, x: i32, y: i32, w: i32, h: i32) -> bool effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    if idx >= count {
+        return false;
+    }
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_X, idx), x);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_Y, idx), y);
+    let mut cw: i32 = w;
+    if cw < 0i32 { cw = 0i32; }
+    let mut ch: i32 = h;
+    if ch < 0i32 { ch = 0i32; }
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_W, idx), cw);
+    soa2_write_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_H, idx), ch);
+    return true;
+}
+
+fn soa2_update_colors(inout buf: Slice<u8>, idx: u32, bg: u32, fg: u32, border: u32) -> bool effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    if idx >= count {
+        return false;
+    }
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_BG_ARGB, idx), bg);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FG_ARGB, idx), fg);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_BORDER_ARGB, idx), border);
+    return true;
+}
+
+fn soa2_update_flags(inout buf: Slice<u8>, idx: u32, flags: u32) -> bool effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    if idx >= count {
+        return false;
+    }
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FLAGS, idx), flags);
+    return true;
+}
+
+fn soa2_update_text(inout buf: Slice<u8>, idx: u32, span: Soa2TextSpan) -> bool effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    if idx >= count {
+        return false;
+    }
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_TEXT_OFF, idx), span.off);
+    soa2_write_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_TEXT_LEN, idx), span.len);
+    return true;
+}
+
+fn soa2_compute_crc32(buf: Slice<u8>) -> u32 effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    let text_off: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_OFF);
+    let text_len: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let mut crc: u32 = 0xFFFFFFFFu32;
+    for i in 0u32..SOA2_OFF_CRC32 {
+        crc = soa2_crc32_step(crc, buf[i]);
+    }
+    for i in SOA2_OFF_BG_CLEAR..SOA2_HEADER_BYTES {
+        crc = soa2_crc32_step(crc, buf[i]);
+    }
+    let active_bytes: u32 = count * 4u32;
+    for c in 0u32..SOA2_COL_COUNT {
+        let base: u32 = col_base + c * col_stride;
+        for b in 0u32..active_bytes {
+            crc = soa2_crc32_step(crc, buf[base + b]);
+        }
+    }
+    for t in 0u32..text_len {
+        crc = soa2_crc32_step(crc, buf[text_off + t]);
+    }
+    return crc ^ 0xFFFFFFFFu32;
+}
+
+fn soa2_finalize(inout buf: Slice<u8>) -> u32 effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if cap < SOA2_HEADER_BYTES {
+        return 0u32;
+    }
+    if soa2_read_u32(buf, SOA2_OFF_MAGIC) != SOA2_MAGIC {
+        return 0u32;
+    }
+    let text_off: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_OFF);
+    let text_len: u32 = soa2_read_u32(buf, SOA2_OFF_TEXT_LEN);
+    let total_bytes: u32 = text_off + text_len;
+    if total_bytes > cap {
+        return 0u32;
+    }
+    let old_flags: u32 = soa2_read_u32(buf, SOA2_OFF_SCENE_FLAGS);
+    soa2_write_u32(buf, SOA2_OFF_SCENE_FLAGS, old_flags | SOA2_SCENE_FINALIZED);
+    soa2_write_u32(buf, SOA2_OFF_TOTAL_BYTES, total_bytes);
+    let crc: u32 = soa2_compute_crc32(buf);
+    soa2_write_u32(buf, SOA2_OFF_CRC32, crc);
+    return total_bytes;
+}
+
+fn soa2_read_header(buf: Slice<u8>) -> Soa2HeaderInfo effect(pure) {
+    let vc: u32 = soa2_read_u32(buf, SOA2_OFF_VER_COLS);
+    return Soa2HeaderInfo {
+        magic: soa2_read_u32(buf, SOA2_OFF_MAGIC),
+        version: vc & 65535u32,
+        col_count: (vc >> 16u32) & 65535u32,
+        node_count: soa2_read_u32(buf, SOA2_OFF_NODE_COUNT),
+        max_nodes: soa2_read_u32(buf, SOA2_OFF_MAX_NODES),
+        viewport_w: soa2_read_u32(buf, SOA2_OFF_VIEWPORT_W),
+        viewport_h: soa2_read_u32(buf, SOA2_OFF_VIEWPORT_H),
+        col_base_off: soa2_read_u32(buf, SOA2_OFF_COL_BASE),
+        col_stride: soa2_read_u32(buf, SOA2_OFF_COL_STRIDE),
+        text_off: soa2_read_u32(buf, SOA2_OFF_TEXT_OFF),
+        text_len: soa2_read_u32(buf, SOA2_OFF_TEXT_LEN),
+        text_cap: soa2_read_u32(buf, SOA2_OFF_TEXT_CAP),
+        frame_seq: soa2_read_u32(buf, SOA2_OFF_FRAME_SEQ),
+        scene_flags: soa2_read_u32(buf, SOA2_OFF_SCENE_FLAGS),
+        total_bytes: soa2_read_u32(buf, SOA2_OFF_TOTAL_BYTES),
+        crc32: soa2_read_u32(buf, SOA2_OFF_CRC32),
+        bg_clear_argb: soa2_read_u32(buf, SOA2_OFF_BG_CLEAR),
+    };
+}
+
+fn soa2_read_node(buf: Slice<u8>, idx: u32) -> Soa2Node effect(pure) {
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    return Soa2Node {
+        node_id: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_NODE_ID, idx)),
+        parent_id: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_PARENT_ID, idx)),
+        kind: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_KIND, idx)),
+        x: soa2_read_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_X, idx)),
+        y: soa2_read_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_Y, idx)),
+        w: soa2_read_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_W, idx)),
+        h: soa2_read_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_H, idx)),
+        radius: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_RADIUS, idx)),
+        bg_argb: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_BG_ARGB, idx)),
+        fg_argb: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FG_ARGB, idx)),
+        border_argb: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_BORDER_ARGB, idx)),
+        flags: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FLAGS, idx)),
+        text_off: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_TEXT_OFF, idx)),
+        text_len: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_TEXT_LEN, idx)),
+        z_order: soa2_read_i32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_Z_ORDER, idx)),
+        action_id: soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_ACTION_ID, idx)),
+    };
+}
+
+fn soa2_validate_packet(buf: Slice<u8>) -> Soa2ValidateResult effect(pure) {
+    let cap: u32 = u32(buf.len());
+    if cap < SOA2_HEADER_BYTES {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_TRUNCATED, node_count: 0u32, total_bytes: 0u32, computed_crc: 0u32 };
+    }
+    let h: Soa2HeaderInfo = soa2_read_header(buf);
+    if h.magic != SOA2_MAGIC {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BAD_MAGIC, node_count: 0u32, total_bytes: 0u32, computed_crc: 0u32 };
+    }
+    if h.version != SOA2_WIRE_VERSION {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BAD_VERSION, node_count: 0u32, total_bytes: 0u32, computed_crc: 0u32 };
+    }
+    if h.col_count != SOA2_COL_COUNT {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BAD_COLS, node_count: 0u32, total_bytes: 0u32, computed_crc: 0u32 };
+    }
+    if h.col_base_off < SOA2_HEADER_BYTES || (h.col_base_off & 63u32) != 0u32 || (h.col_stride & 63u32) != 0u32 {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BAD_ALIGN, node_count: 0u32, total_bytes: 0u32, computed_crc: 0u32 };
+    }
+    if h.node_count > h.max_nodes || h.text_len > h.text_cap {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BOUNDS, node_count: h.node_count, total_bytes: h.total_bytes, computed_crc: 0u32 };
+    }
+    let min_text_off: u32 = h.col_base_off + SOA2_COL_COUNT * h.col_stride;
+    if h.text_off < min_text_off || h.text_off + h.text_len > cap || h.total_bytes > cap {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BOUNDS, node_count: h.node_count, total_bytes: h.total_bytes, computed_crc: 0u32 };
+    }
+    for i in 0u32..h.node_count {
+        let nd: Soa2Node = soa2_read_node(buf, i);
+        if nd.text_len > 0u32 && (nd.text_off + nd.text_len > h.text_len) {
+            return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_TEXT_OOB, node_count: h.node_count, total_bytes: h.total_bytes, computed_crc: 0u32 };
+        }
+        if nd.parent_id != SOA2_ROOT_PARENT && nd.parent_id != 0u32 && nd.parent_id >= nd.node_id {
+            return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BAD_PARENT, node_count: h.node_count, total_bytes: h.total_bytes, computed_crc: 0u32 };
+        }
+    }
+    let crc: u32 = soa2_compute_crc32(buf);
+    if (h.scene_flags & SOA2_SCENE_FINALIZED) != 0u32 && crc != h.crc32 {
+        return Soa2ValidateResult { ok: false, err_code: SOA2_ERR_BAD_CRC, node_count: h.node_count, total_bytes: h.total_bytes, computed_crc: crc };
+    }
+    return Soa2ValidateResult { ok: true, err_code: SOA2_ERR_OK, node_count: h.node_count, total_bytes: h.total_bytes, computed_crc: crc };
+}
+
+fn soa2_find_node_by_id(buf: Slice<u8>, target_id: u32) -> i32 effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    for i in 0u32..count {
+        let nid: u32 = soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_NODE_ID, i));
+        if nid == target_id {
+            return i32(i);
+        }
+    }
+    return -1i32;
+}
+
+fn soa2_count_interactive(buf: Slice<u8>) -> u32 effect(pure) {
+    let count: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+    let col_base: u32 = soa2_read_u32(buf, SOA2_OFF_COL_BASE);
+    let col_stride: u32 = soa2_read_u32(buf, SOA2_OFF_COL_STRIDE);
+    let mut hits: u32 = 0u32;
+    for i in 0u32..count {
+        let fl: u32 = soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_FLAGS, i));
+        let act: u32 = soa2_read_u32(buf, soa2_col_elem_offset(col_base, col_stride, SOA2_COL_ACTION_ID, i));
+        if (fl & SOA2_FLAG_VISIBLE) != 0u32 && (fl & SOA2_FLAG_INTERACTIVE) != 0u32 && act != 0u32 {
+            hits += 1u32;
+        }
+    }
+    return hits;
+}
+
+fn soa2_selftest() -> i64 effect(pure) {
+    let max_n: u32 = 16u32;
+    let tcap: u32 = 256u32;
+    let need: u32 = soa2_required_buf_bytes(max_n, tcap);
+    let mut buf: Slice<u8> = Slice::<u8>::new(need);
+    let mut out: i64 = 0i64;
+    let ok_init: bool = soa2_init_scene(
+        buf, max_n, tcap, SOA2_DEFAULT_VW, SOA2_DEFAULT_VH, 1u32, 0xFF0F172Au32, SOA2_SCENE_DARK
+    );
+    if !ok_init {
+        out = 1i64;
+    } else {
+        let sp_time: Soa2TextSpan = soa2_append_time_hhmm(buf, 9u32, 41u32);
+        let sp_pct: Soa2TextSpan = soa2_append_percent(buf, 98u32);
+        let root_id: u32 = soa2_push_raw(
+            buf, SOA2_ROOT_PARENT, SOA2_KIND_STATUS_BAR, 0i32, 0i32, 540i32, 44i32, 0u32,
+            0xFF0B1120u32, 0xFFF8FAFCu32, 0u32, SOA2_FLAG_VISIBLE, sp_time.off, sp_time.len, 10i32, 0u32
+        );
+        let btn_id: u32 = soa2_push_raw(
+            buf, root_id, SOA2_KIND_BUTTON, 24i32, 120i32, 492i32, 56i32, 14u32,
+            0xFF2563EBu32, 0xFFFFFFFFu32, 0xFF3B82F6u32,
+            SOA2_FLAG_VISIBLE | SOA2_FLAG_INTERACTIVE | SOA2_FLAG_TEXT_CENTER_X | SOA2_FLAG_TEXT_CENTER_Y,
+            sp_pct.off, sp_pct.len, 20i32, 101u32
+        );
+        let total: u32 = soa2_finalize(buf);
+        let magic_check: u32 = soa2_read_u32(buf, SOA2_OFF_MAGIC);
+        let cnt_check: u32 = soa2_read_u32(buf, SOA2_OFF_NODE_COUNT);
+        let crc_check: u32 = soa2_read_u32(buf, SOA2_OFF_CRC32);
+        if total == 0u32 || root_id != 1u32 || btn_id != 2u32 {
+            out = 2i64;
+        } else if magic_check != SOA2_MAGIC || cnt_check != 2u32 || crc_check == 0u32 {
+            out = 3i64;
+        } else {
+            out = i64(cnt_check) * 100i64 + i64(sp_time.len + sp_pct.len);
+        }
+    }
+    return out;
+}

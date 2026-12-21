@@ -9,9 +9,10 @@ use std::fmt;
 use std::ptr;
 
 use crate::cage::{CageError, CageRegion, VirtualCage};
-use buddy::{CoalescingSubpagePool, MAX_MARGINAL_CAGE_BYTES, SUBPAGE_ALIGN};
+use buddy::CoalescingSubpagePool;
 
-pub use buddy::{CoalescingSubpagePool as SubpagePool, FreeSpan};
+pub use buddy::{CoalescingSubpagePool as SubpagePool, FreeSpan, MAX_MARGINAL_CAGE_BYTES, SUBPAGE_ALIGN};
+pub type SubpageCage = SubpageVirtualCage;
 pub use density_opt::{select_size_class, AppCageRequest, BucketDensityReport, SubpageBucketOptimizer, SIZE_CLASS_BUCKETS};
 
 pub const RETIRED_GENERATION: u32 = u32::MAX;

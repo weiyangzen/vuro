@@ -49,3 +49,10 @@ pub use soa_codec::{
     NODE_DISABLED, NODE_FOCUSABLE, NODE_FOCUSED, NODE_INTERACTIVE, NODE_VISIBLE, ROOT_PARENT,
     STYLE_REF_SPAN_TAG, VUROSOA1_MAGIC, VUROSOA1_VERSION,
 };
+pub use vurosoa2::{
+    coalesce_vurosoa2_draw_batches, compute_vurosoa2_crc32, decode_and_apply_vuropat2,
+    encode_vuropat2, encode_vurosoa2, BatchPipelineKey, CoalescedDrawBatch, Col2Id,
+    DrawCoalesceStats, OledDisplayHeader, SignalDirtyTracker2, VuroPat2Delta, VuroPat2Error,
+    VuroPat2Record, VuroSoa2Error, VuroSoa2Header, VuroSoa2Row, VuroSoa2View,
+    VUROSOA2_COLUMN_COUNT, VUROSOA2_HEADER_BYTES, VUROSOA2_MAGIC, VUROSOA2_VERSION,
+};

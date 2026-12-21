@@ -10,10 +10,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "vuro-hardening"
+version = "0.1.0"
+
+[[package]]
 name = "vuro_v15_codegen"
 version = "1.6.0"
 dependencies = [
  "linear_contract_checker",
+ "vuro-hardening",
  "vuro_v15_unified",
 ]
 

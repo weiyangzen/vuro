@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: Apache-2.0
 //! VURO Runtime Hardening Substrate (`vuro-hardening`).
 //!
 //! Zero-dependency hardening layer closing V8-audited security and determinism gaps
@@ -49,6 +50,38 @@ pub use stack_guard::{
     VuroStackGuard, DISALLOW_ALL, DISALLOW_ALLOC, DISALLOW_EVAL, DISALLOW_HOST_CALL,
     INTERRUPT_API, INTERRUPT_TERMINATE, INTERRUPT_WATCHDOG, K_INTERRUPT_LIMIT,
 };
+pub use subpage_cage::{
+    select_size_class, AppCageRequest, BucketDensityReport, CageDensityStats, CageSlotMeta,
+    FreeSpan, SubpageBucketOptimizer, SubpageCage, SubpageError, SubpagePool, SubpageVirtualCage,
+    TaggedCagePtr, MAX_MARGINAL_CAGE_BYTES, RETIRED_GENERATION, SIZE_CLASS_BUCKETS, SUBPAGE_ALIGN,
+};
 pub use tagged_handle::{
     HandleError, SlotState, TagRange, TaggedHandle, TaggedHandleTable, RETIRED_GEN,
 };
+
+/// Provisions a live `SubpageCage` (`VUR-Z-006`) and allocates a single verified tenant slot
+/// enforcing the `<= 12 KiB` marginal footprint ceiling, out-of-band metadata, and pairwise disjointness.
+pub fn provision_zpk_subpage_cage(
+    total_slab_bytes: usize,
+    tenant_bytes: usize,
+) -> Result<(SubpageCage, TaggedCagePtr, CageDensityStats), SubpageError> {
+    if tenant_bytes == 0 || tenant_bytes > MAX_MARGINAL_CAGE_BYTES {
+        return Err(SubpageError::ExceedsMarginalCap {
+            requested: tenant_bytes,
+            cap: MAX_MARGINAL_CAGE_BYTES,
+        });
+    }
+    let mut cage = VirtualCage::new_subpage_cage(total_slab_bytes, 1)?;
+    let ptr = cage.alloc_tenant(tenant_bytes)?;
+    let stats = cage.stats();
+    if !cage.metadata_is_out_of_band() || !cage.verify_pairwise_disjoint() {
+        return Err(SubpageError::InvalidSlot);
+    }
+    if stats.marginal_bytes_per_tenant > MAX_MARGINAL_CAGE_BYTES {
+        return Err(SubpageError::ExceedsMarginalCap {
+            requested: stats.marginal_bytes_per_tenant,
+            cap: MAX_MARGINAL_CAGE_BYTES,
+        });
+    }
+    Ok((cage, ptr, stats))
+}

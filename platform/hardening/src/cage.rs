@@ -107,6 +107,23 @@ impl VirtualCage {
         me <= rs || ms >= re
     }
 
+    /// Creates a `VUR-Z-006` sub-page coalescing cage (`<= 12 KiB`/app marginal footprint)
+    /// backed by a guard-paged `VirtualCage` slab.
+    pub fn new_subpage_cage(
+        total_slab_bytes: usize,
+        guard_pages: usize,
+    ) -> Result<crate::subpage_cage::SubpageCage, crate::subpage_cage::SubpageError> {
+        crate::subpage_cage::SubpageCage::new(total_slab_bytes, guard_pages)
+    }
+
+    /// Creates a `VUR-Z-011` CoW sub-page bucket density optimizer backed by `SubpageCage`.
+    pub fn new_subpage_optimizer(
+        total_slab_bytes: usize,
+        guard_pages: usize,
+    ) -> Result<crate::subpage_cage::SubpageBucketOptimizer, crate::subpage_cage::SubpageError> {
+        crate::subpage_cage::SubpageBucketOptimizer::new(total_slab_bytes, guard_pages)
+    }
+
     /// Commits (`PROT_READ | PROT_WRITE`, non-exec) a zeroed region with out-of-band metadata.
     pub fn alloc_region(&mut self, len: usize) -> Result<CageRegion, CageError> {
         if len == 0 { return Err(CageError::InvalidSize); }
@@ -319,5 +336,16 @@ mod tests {
         assert_eq!(perms(cage.leading_guard_range().0).as_deref(), Some("---p"));
         assert_eq!(perms(cage.region_addr(r).unwrap()).as_deref(), Some("rw-p"));
         assert_eq!(perms(cage.trailing_guard_range().0).as_deref(), Some("---p"));
+    }
+
+    #[test]
+    fn virtual_cage_wires_subpage_cage_under_12kib() {
+        let mut sc = VirtualCage::new_subpage_cage(128 * 1024, 1).expect("subpage cage");
+        let p = sc.alloc_tenant(4096).expect("alloc tenant");
+        sc.write_bytes(p, b"zpk-cage").expect("write");
+        assert_eq!(sc.read_bytes(p, 8).expect("read"), b"zpk-cage");
+        assert!(sc.stats().marginal_bytes_per_tenant <= crate::subpage_cage::MAX_MARGINAL_CAGE_BYTES);
+        let (_c2, _p2, st2) = crate::provision_zpk_subpage_cage(128 * 1024, 4096).expect("provision");
+        assert!(st2.marginal_bytes_per_tenant <= crate::subpage_cage::MAX_MARGINAL_CAGE_BYTES);
     }
 }
