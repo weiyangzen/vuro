@@ -60,7 +60,7 @@ budget_enforcement: empirical
   - est_loc: 2600
   - estimate_basis: closes platform/vuro_v15_codegen/src/c11_emit.rs:111-157 missing free()/drop emission with deterministic Perceus reference-reuse lowering
 
-- [ ] [VUR-Z-005] Zero-LLVM `VuroHIR -> RaisinMIR` Direct Multi-Arch Tier-S1 Native Lowering Bridge (Closes Zroid Blocker `V5`, triggered by `plt#PLT-011`)
+- [x] [VUR-Z-005] Zero-LLVM `VuroHIR -> RaisinMIR` Direct Multi-Arch Tier-S1 Native Lowering Bridge (Closes Zroid Blocker `V5`, triggered by `plt#PLT-011`)
   - layer: L2
   - depends_on: [VUR-Z-003, VUR-Z-004]
   - owned_paths: platform/vuro_raisin_bridge/, verify/gates/VUR-Z-005.sh
