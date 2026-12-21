@@ -41,6 +41,29 @@ impl ModuleSourceMap {
         self.modules.get(module_path).map(|s| s.as_str())
     }
 
+    pub fn keys(&self) -> Vec<&str> {
+        self.modules.keys().map(|s| s.as_str()).collect()
+    }
+
+    /// Resolve a namespace import `prefix` to either an exact module or all child modules `prefix::*`.
+    pub fn resolve_import_targets(&self, target: &str, allow_prefix: bool) -> Vec<String> {
+        if self.modules.contains_key(target) {
+            return vec![target.to_string()];
+        }
+        if allow_prefix {
+            let pfx = format!("{}::", target);
+            let mut hits: Vec<String> = self
+                .modules
+                .keys()
+                .filter(|k| k.starts_with(&pfx))
+                .cloned()
+                .collect();
+            hits.sort();
+            return hits;
+        }
+        Vec::new()
+    }
+
     pub fn len(&self) -> usize {
         self.modules.len()
     }
@@ -161,15 +184,21 @@ pub fn resolve_and_compile_dag(
         };
         for imp in &ast.imports {
             let target = imp.path.join("::");
-            if sources.get(&target).is_none() {
+            let allow_pfx = matches!(imp.symbols, ImportSymbols::All);
+            let resolved = sources.resolve_import_targets(&target, allow_pfx);
+            if resolved.is_empty() {
                 diags.push(Diagnostic::new(
                     "E_IMPORT_NOT_FOUND",
                     format!("cannot resolve `import {}` from module `{}`", target, mod_path),
                     imp.span,
-                    Some(format!("Ensure module `{}` exists and is declared in `.vpkg`.", target)),
+                    Some(format!("Ensure module `{}` exists and is declared in `.vpkg` or `-I` search path.", target)),
                 ));
-            } else if !seen.contains(&target) {
-                worklist.push(target);
+            } else {
+                for r in resolved {
+                    if !seen.contains(&r) {
+                        worklist.push(r);
+                    }
+                }
             }
         }
         parsed.insert(mod_path, ast);
@@ -226,7 +255,16 @@ fn compute_acyclic_topo_order(
         stack.push(node.to_string());
         if let Some(m) = parsed.get(node) {
             for imp in &m.imports {
-                let target = imp.path.join("::");
+                let raw_target = imp.path.join("::");
+                let targets: Vec<String> = if parsed.contains_key(&raw_target) {
+                    vec![raw_target]
+                } else if matches!(imp.symbols, ImportSymbols::All) {
+                    let pfx = format!("{}::", raw_target);
+                    parsed.keys().filter(|k| k.starts_with(&pfx)).cloned().collect()
+                } else {
+                    vec![raw_target]
+                };
+                for target in targets {
                 match color.get(&target).copied().unwrap_or(Color::White) {
                     Color::Gray => {
                         let start_idx = stack.iter().position(|x| x == &target).unwrap_or(0);
@@ -241,6 +279,7 @@ fn compute_acyclic_topo_order(
                     }
                     Color::White => dfs(&target, parsed, color, stack, order, diags),
                     Color::Black => {}
+                }
                 }
             }
         }
@@ -438,8 +477,14 @@ impl IncrementalFrontend {
             };
             for imp in &ast.imports {
                 let target = imp.path.join("::");
-                if !seen.contains(&target) {
-                    worklist.push(target);
+                let allow_pfx = matches!(imp.symbols, ImportSymbols::All);
+                let resolved = self.sources.resolve_import_targets(&target, allow_pfx);
+                if resolved.is_empty() {
+                    if !seen.contains(&target) { worklist.push(target); }
+                } else {
+                    for r in resolved {
+                        if !seen.contains(&r) { worklist.push(r); }
+                    }
                 }
             }
             parsed.insert(mod_path, ast);

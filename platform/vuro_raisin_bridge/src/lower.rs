@@ -138,8 +138,29 @@ impl<'a> FnLowerCtx<'a> {
     }
 
     fn emit_scope_drops(&mut self, from_len: usize) {
-        let to_drop: Vec<_> = self.owned_regions.drain(from_len..).collect();
+        let start = from_len.min(self.owned_regions.len());
+        let to_drop: Vec<_> = self.owned_regions.drain(start..).collect();
         for (rid, arena_v, vname, kind) in to_drop.into_iter().rev() {
+            self.emit(RaisinMirInst::PerceusDrop {
+                region_id: rid,
+                var_name: vname.clone(),
+            });
+            self.emit(RaisinMirInst::ArenaReset {
+                arena: arena_v,
+                region_id: rid,
+            });
+            self.drops.push(PerceusDropPoint {
+                region_id: rid,
+                var_name: vname,
+                block_id: self.cur_bb,
+                kind: kind.into(),
+            });
+        }
+    }
+
+    fn emit_return_drops(&mut self) {
+        let snapshot: Vec<_> = self.owned_regions.clone();
+        for (rid, arena_v, vname, kind) in snapshot.into_iter().rev() {
             self.emit(RaisinMirInst::PerceusDrop {
                 region_id: rid,
                 var_name: vname.clone(),
@@ -380,7 +401,7 @@ impl<'a> FnLowerCtx<'a> {
                     Some(v) => Some(self.lower_expr(v, None)?),
                     None => None,
                 };
-                self.emit_scope_drops(0);
+                self.emit_return_drops();
                 self.set_term(RaisinMirTerm::Return(rv));
             }
             HirStmt::Pre { cond, .. } => {
@@ -747,9 +768,125 @@ impl<'a> FnLowerCtx<'a> {
                     Ok(0)
                 }
             }
-            _ => {
+            HirExprKind::MatchExpr { scrutinee, arms } => {
+                let _sv = self.lower_expr(scrutinee, None)?;
                 let dst = self.vreg();
-                self.emit(RaisinMirInst::ConstInt { dst, ty: pty, val: 0 });
+                let mut last_v = dst;
+                for arm in arms {
+                    self.lower_stmts(&arm.body)?;
+                    if let Some(v) = &arm.value {
+                        last_v = self.lower_expr(v, None)?;
+                    }
+                }
+                Ok(last_v)
+            }
+            HirExprKind::TableColSlice { table, .. } => {
+                Ok(self.vars.get(table).map(|(r, _)| *r).unwrap_or(0))
+            }
+            HirExprKind::SharedSliceNew { elem_ty, len } => {
+                let lv = self.lower_expr(len, None)?;
+                let (rid, arena_v) = self.alloc_region(bind_name.unwrap_or("_shared"), "SharedSlice");
+                let dst = self.vreg();
+                self.emit(RaisinMirInst::ArenaAllocSlice {
+                    dst,
+                    arena: arena_v,
+                    elem: prim_of(elem_ty),
+                    len: lv,
+                    region_id: rid,
+                });
+                Ok(dst)
+            }
+            HirExprKind::SharedAtomicLoad { target, index } => {
+                let iv = self.lower_expr(index, None)?;
+                let bv = self.vars.get(target).map(|(r, _)| *r).unwrap_or(0);
+                let dst = self.vreg();
+                let bp = self.bounds_proof();
+                self.emit(RaisinMirInst::Load {
+                    dst, base: bv, index: iv, elem: pty, col: None,
+                    bounds: bp, align: AlignProof::Aligned64, alias: AliasClass::MayAlias,
+                });
+                Ok(dst)
+            }
+            HirExprKind::SharedAtomicStore { target, index, value } => {
+                let iv = self.lower_expr(index, None)?;
+                let vv = self.lower_expr(value, None)?;
+                let bv = self.vars.get(target).map(|(r, _)| *r).unwrap_or(0);
+                let bp = self.bounds_proof();
+                self.emit(RaisinMirInst::Store {
+                    base: bv, index: iv, val: vv, elem: prim_of(&value.ty), col: None,
+                    bounds: bp, align: AlignProof::Aligned64, alias: AliasClass::MayAlias,
+                });
+                Ok(0)
+            }
+            HirExprKind::SharedAtomicAdd { target, index, value } => {
+                let iv = self.lower_expr(index, None)?;
+                let vv = self.lower_expr(value, None)?;
+                let bv = self.vars.get(target).map(|(r, _)| *r).unwrap_or(0);
+                let old_v = self.vreg();
+                let bp = self.bounds_proof();
+                self.emit(RaisinMirInst::Load {
+                    dst: old_v, base: bv, index: iv, elem: pty, col: None,
+                    bounds: bp, align: AlignProof::Aligned64, alias: AliasClass::MayAlias,
+                });
+                let sum_v = self.vreg();
+                self.emit(RaisinMirInst::Binary {
+                    dst: sum_v, op: vuro_v15_unified::BinOp::Add, lhs: old_v, rhs: vv,
+                    ty: pty, checked_trap: false,
+                });
+                self.emit(RaisinMirInst::Store {
+                    base: bv, index: iv, val: sum_v, elem: pty, col: None,
+                    bounds: bp, align: AlignProof::Aligned64, alias: AliasClass::MayAlias,
+                });
+                Ok(old_v)
+            }
+            HirExprKind::SharedLen { target } => {
+                let bv = self.vars.get(target).map(|(r, _)| *r).unwrap_or(0);
+                let dst = self.vreg();
+                self.emit(RaisinMirInst::SliceLen { dst, slice: bv });
+                Ok(dst)
+            }
+            HirExprKind::Reduce { op, source } => {
+                let sv = self.lower_expr(source, None)?;
+                let dst = self.vreg();
+                let cname = match op {
+                    vuro_v15_unified::ReduceOp::Sum => "__vuro_reduce_sum",
+                    vuro_v15_unified::ReduceOp::Max => "__vuro_reduce_max",
+                };
+                self.emit(RaisinMirInst::Call {
+                    dst: Some(dst), callee: cname.into(), args: vec![sv],
+                    ret_ty: lower_type(&expr.ty, 0),
+                    callee_effect: EffectRow32::from_kind(EffectKind::Pure),
+                });
+                Ok(dst)
+            }
+            HirExprKind::HigherOrderMap { source, lifted_fn, captures }
+            | HirExprKind::HigherOrderFilter { source, lifted_fn, captures } => {
+                let sv = self.lower_expr(source, None)?;
+                let mut av = vec![sv];
+                for c in captures {
+                    av.push(self.lower_expr(c, None)?);
+                }
+                let dst = self.vreg();
+                self.emit(RaisinMirInst::Call {
+                    dst: Some(dst), callee: lifted_fn.clone(), args: av,
+                    ret_ty: lower_type(&expr.ty, 0),
+                    callee_effect: EffectRow32::from_kind(EffectKind::Pure),
+                });
+                Ok(dst)
+            }
+            HirExprKind::HigherOrderReduce { source, init, lifted_fn, captures } => {
+                let sv = self.lower_expr(source, None)?;
+                let iv = self.lower_expr(init, None)?;
+                let mut av = vec![sv, iv];
+                for c in captures {
+                    av.push(self.lower_expr(c, None)?);
+                }
+                let dst = self.vreg();
+                self.emit(RaisinMirInst::Call {
+                    dst: Some(dst), callee: lifted_fn.clone(), args: av,
+                    ret_ty: lower_type(&expr.ty, 0),
+                    callee_effect: EffectRow32::from_kind(EffectKind::Pure),
+                });
                 Ok(dst)
             }
         }
@@ -787,13 +924,24 @@ pub fn lower_hir_to_raisin_mir(
         );
     }
 
-    let mut rodata_utf8 = Vec::with_capacity(utf8_literals.len());
-    for (i, &s) in utf8_literals.iter().enumerate() {
+    let mut rodata_utf8 = Vec::with_capacity(hir.rodata_strings.len() + utf8_literals.len());
+    for entry in hir.rodata_strings.entries() {
         rodata_utf8.push(RodataUtf8Entry {
-            id: i as u32,
-            text: s.to_string(),
-            byte_len: s.len(),
+            id: entry.id,
+            text: hir.rodata_strings.get_str(entry.id).unwrap_or("").to_string(),
+            byte_len: entry.byte_len as usize,
         });
+    }
+    let mut next_id = rodata_utf8.len() as u32;
+    for &s in utf8_literals {
+        if !rodata_utf8.iter().any(|e| e.text == s) {
+            rodata_utf8.push(RodataUtf8Entry {
+                id: next_id,
+                text: s.to_string(),
+                byte_len: s.len(),
+            });
+            next_id += 1;
+        }
     }
 
     let static_elided = report.map(|r| r.is_ok() && r.summary.static_proven > 0).unwrap_or(false);
