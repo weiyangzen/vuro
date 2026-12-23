@@ -1,6 +1,6 @@
 name = "vuro_formal"
 version = "1.0.0"
-defaultTargets = ["Specs", "VuroFormal", "VuroModel", "VuroHirTV"]
+defaultTargets = ["Specs", "VuroFormal", "VuroModel", "VuroHirTV", "V20Specs", "Vuro2Sound"]
 
 [[lean_lib]]
 name = "Specs"
@@ -56,3 +56,12 @@ globs = [
 name = "vuro_hir_tv"
 srcDir = "Proofs"
 root = "VuroHirTV.ValidatorCli"
+
+[[lean_lib]]
+name = "V20Specs"
+roots = ["V20Specs.Vuro2SoundSpec"]
+
+[[lean_lib]]
+name = "Vuro2Sound"
+srcDir = "Proofs"
+roots = ["Vuro2Sound"]

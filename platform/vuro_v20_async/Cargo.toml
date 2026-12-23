@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_v20_async"
+version = "2.0.0"
+edition = "2021"
+description = "Vuro v2.0 Stackless async/await CFG-to-Enum State Machine Lowering, Linear Handle Liveness & Lease-Across-Await Verifier, and Structured Concurrency Executor over NetReactor"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_v20_async"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-v20-async"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+vuro-async-net-tls = { path = "../async_net_tls" }

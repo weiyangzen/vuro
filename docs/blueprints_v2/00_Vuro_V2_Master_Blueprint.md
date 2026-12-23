@@ -48,7 +48,7 @@ budget_enforcement: empirical
 
 ### L0 — Constitutional ABI Freeze & `v2.0` Specification
 
-- [ ] [V2-M-01] Freeze `Vuro v2.0` Language Grammar, ABI Backward-Compatibility Contract (`vuro_rt_v1`/`VRB2`/`HitlSignedReceipt@0.3.0`) & Unified Cargo Workspace: defines `docs/v2_language_spec.md` (generics/traits, stackless `async`/`await`, multi-file `vuro.toml` module graph, native AOT CLI flags `--target native-{macos-arm64,win-x64,linux-x64,linux-arm64}`), consolidates root `Cargo.toml` workspace covering all active `v2.0` crates, and enforces `cargo-deny` SPDX Apache-2.0/MIT/BSD/LLVM-exception cleanliness (`0` GPL/AGPL, `0` proprietary credentials). Gate PASS verifies `cargo metadata --no-deps`, `0` SPDX violations, and 100% pass on existing `v1.6.0` regression suite.
+- [x] [V2-M-01] Freeze `Vuro v2.0` Language Grammar, ABI Backward-Compatibility Contract (`vuro_rt_v1`/`VRB2`/`HitlSignedReceipt@0.3.0`) & Unified Cargo Workspace: defines `docs/v2_language_spec.md` (generics/traits, stackless `async`/`await`, multi-file `vuro.toml` module graph, native AOT CLI flags `--target native-{macos-arm64,win-x64,linux-x64,linux-arm64}`), consolidates root `Cargo.toml` workspace covering all active `v2.0` crates, and enforces `cargo-deny` SPDX Apache-2.0/MIT/BSD/LLVM-exception cleanliness (`0` GPL/AGPL, `0` proprietary credentials). Gate PASS verifies `cargo metadata --no-deps`, `0` SPDX violations, and 100% pass on existing `v1.6.0` regression suite.
   - layer: L0
   - depends_on: []
   - owned_paths: docs/v2_language_spec.md, docs/v2_abi_compat_matrix.json, verify/gates/V2-M-01.sh
@@ -61,7 +61,7 @@ budget_enforcement: empirical
 
 ### L3 — Wave 1 Closure: Verified `v2.0` Language Core & Incremental Multi-File Compiler
 
-- [ ] [V2-M-02] Wave 1 Closure — `Vuro v2.0` Formal Generics, Stackless `async`/`await` & Multi-File Incremental Compiler: certifies Lean 4.34 `Vuro2Sound.vuro2_monomorph_async_sound` (`0 sorry`, `leanchecker` clean), monomorphized generic `Table<T>` + trait bounds executing across Wasm & C11 targets with `0` heap boxing, stackless `async`/`await` passing 500 concurrent structured-cancellation I/O tasks with `0` handle leaks, and `< 20 ms` incremental multi-file rebuilds across a 50-module project.
+- [x] [V2-M-02] Wave 1 Closure — `Vuro v2.0` Formal Generics, Stackless `async`/`await` & Multi-File Incremental Compiler: certifies Lean 4.34 `Vuro2Sound.vuro2_monomorph_async_sound` (`0 sorry`, `leanchecker` clean), monomorphized generic `Table<T>` + trait bounds executing across Wasm & C11 targets with `0` heap boxing, stackless `async`/`await` passing 500 concurrent structured-cancellation I/O tasks with `0` handle leaks, and `< 20 ms` incremental multi-file rebuilds across a 50-module project.
   - layer: L3
   - depends_on: [V2-M-01, PLT_Vuro2_Core#V2-PLT-04]
   - owned_paths: verify/waves_v2/wave1_core_receipt.json, verify/gates/V2-M-02.sh

@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_v20_generics"
+version = "2.0.0"
+edition = "2021"
+description = "Vuro v2.0 Generics, Trait Constraint Solver, Orphan Coherence, Bounded Zero-GC Monomorphization, and Polymorphic Auto-SoA Table<T> Lowering"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_v20_generics"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-v20-generics"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+linear_contract_checker = { path = "../linear_contract_checker" }
+vuro_v15_codegen = { path = "../vuro_v15_codegen" }

@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# Unified Vuro v2.0 Cargo Workspace.
+# Preserves all v1.6.0 standalone crate target layouts via explicit `exclude`
+# while consolidating active v2.0 compiler & ecosystem crates under one workspace.
+
+[workspace]
+resolver = "2"
+members = [
+    "platform/vuro_v20_generics",
+    "platform/vuro_v20_async",
+    "platform/vuro_v20_modules_incr",
+]
+exclude = [
+    "platform/async_net_tls",
+    "platform/c11_backend",
+    "platform/dev_compat_pack",
+    "platform/frontend",
+    "platform/glsl300_backend",
+    "platform/hardening",
+    "platform/hir",
+    "platform/host_abi_v2",
+    "platform/linear_contract_checker",
+    "platform/lsp_lite",
+    "platform/mlir_backend",
+    "platform/open_idls",
+    "platform/os_sandbox",
+    "platform/pal",
+    "platform/ring1_net_wasm_hitl",
+    "platform/runtime_mem",
+    "platform/soa_store",
+    "platform/sovereign_registry",
+    "platform/verify_ir_tv",
+    "platform/vuro_cli_web_compiler",
+    "platform/vuro_pkg_vrb",
+    "platform/vuro_v12",
+    "platform/vuro_v13_bytes",
+    "platform/vuro_v14_core",
+    "platform/vuro_v14_stdlib",
+    "platform/vuro_v15_codegen",
+    "platform/vuro_v15_unified",
+    "platform/vuro_wasm_simd_opt",
+    "platform/vuro_web_cli",
+    "platform/vuro_web_ir",
+    "platform/vuro_webgl2_rt",
+    "platform/vuroui_protocol",
+    "platform/web_abi_v1",
+    "platform/wgsl_backend",
+    "targets/cpu_io/*",
+    "targets/migrate/*",
+    "targets/parallel_gpu/*",
+    "verify/*",
+]
+
+[workspace.package]
+version = "2.0.0"
+edition = "2021"
+license = "Apache-2.0 WITH LLVM-exception"
+repository = "https://github.com/weiyangzen/vuro"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1

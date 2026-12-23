@@ -1,0 +1,108 @@
+{
+  "schema": "vuro.v2_wave1_core_receipt.v1",
+  "blueprint_item": "Vuro_V2_Master#V2-M-02",
+  "stack_id": "vuro-v2_0-open-source-completion",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "environment": {
+    "host": "Darwin arm64",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
+    "node": "v22.14.0"
+  },
+  "gates_verified": {
+    "V2-M-01": {
+      "exit_code": 0,
+      "total_loc": 594,
+      "non_empty_loc": 511,
+      "budget_cap": 2800,
+      "v16_regression_crates_passed": 3,
+      "spdx_violations": 0,
+      "hardcoded_host_paths": 0
+    },
+    "V2-PLT-01": {
+      "exit_code": 0,
+      "total_loc": 1156,
+      "non_empty_loc": 1038,
+      "budget_cap": 3800,
+      "oracle_theorem": "Vuro2Sound.vuro2_monomorph_async_sound",
+      "sorry_count": 0,
+      "warnings_count": 0,
+      "leanchecker_clean": true,
+      "axioms_report": "'Vuro2Sound.vuro2_monomorph_async_sound' depends on axioms: [propext, Classical.choice, Quot.sound]"
+    },
+    "V2-PLT-02": {
+      "exit_code": 0,
+      "total_loc": 3542,
+      "non_empty_loc": 3366,
+      "budget_cap": 4800,
+      "positive_wasm_c11_parity_programs": 41,
+      "negative_static_rejections": 20,
+      "zero_vtable_calls": true,
+      "zero_heap_boxing": true,
+      "selftest": {
+        "status": "ok",
+        "max_mono_depth": 16,
+        "specialized_structs": 1,
+        "specialized_fns": 3,
+        "devirtualized_trait_calls": 1,
+        "soa_columns": 2,
+        "soa_align_bytes": 16,
+        "wasm_bytes": 1339,
+        "c11_bytes": 12931,
+        "eval_result": 21
+      }
+    },
+    "V2-PLT-03": {
+      "exit_code": 0,
+      "total_loc": 2026,
+      "non_empty_loc": 1914,
+      "budget_cap": 4800,
+      "negative_static_rejections": 9,
+      "bench_500": {
+        "status": "ok",
+        "backend": "Kqueue",
+        "fsm_states": 3,
+        "fsm_frame_bytes": 32,
+        "c11_fsm_bytes": 1151,
+        "tasks_spawned": 500,
+        "tasks_completed": 200,
+        "tasks_cancelled": 300,
+        "handles_acquired": 650,
+        "handles_dropped_cancel": 400,
+        "leaked_handles": 0,
+        "double_frees": 0,
+        "reactor_live_sockets_after": 0,
+        "tcp_echo_bytes": 200,
+        "heap_allocs_per_poll": 0
+      }
+    },
+    "V2-PLT-04": {
+      "exit_code": 0,
+      "total_loc": 1574,
+      "non_empty_loc": 1440,
+      "budget_cap": 4600,
+      "bench_50": {
+        "status": "ok",
+        "modules": 50,
+        "cold_ms": 10.914,
+        "warm_ms": 2.282,
+        "incr_p50_ms": 2.214,
+        "incr_p95_ms": 2.745,
+        "incr_recompiled": 1,
+        "incr_cache_hits": 49,
+        "byte_identical_vs_clean": true,
+        "bundle_blake3": "9be73c00bcf237855a8952352f4b2b44b3a4483f103eb776bf4c04372a1cffe9"
+      }
+    }
+  },
+  "wave1_slos": {
+    "lean4_zero_sorry_and_leanchecker_clean": true,
+    "generics_3way_wasm_c11_parity_zero_boxing": true,
+    "async_500_concurrent_cancel_zero_leaks": true,
+    "modules_50_cold_under_150ms": true,
+    "modules_50_incr_p95_under_20ms": true,
+    "modules_50_byte_identical_vs_clean": true,
+    "zero_hardcoded_host_paths": true,
+    "zero_gpl_agpl_deps": true
+  }
+}

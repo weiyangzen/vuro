@@ -1,0 +1,180 @@
+{
+  "schema": "vuro.v2_abi_compat_matrix.v1",
+  "blueprint_item": "Vuro_V2_Master#V2-M-01",
+  "version": "2.0.0",
+  "baseline_version": "1.6.0",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "repository": "https://github.com/weiyangzen/vuro",
+  "formal_soundness_target": {
+    "lean_toolchain": "leanprover/lean4:v4.34.0",
+    "spec_file": "formal/V20Specs/Vuro2SoundSpec.lean",
+    "proof_file": "formal/Proofs/Vuro2Sound.lean",
+    "oracle_theorem": "Vuro2Sound.vuro2_monomorph_async_sound",
+    "allowed_axioms": ["propext", "Classical.choice", "Quot.sound"]
+  },
+  "frozen_v16_abis": {
+    "vuro_rt_v1": {
+      "frozen": true,
+      "soa_column_alignment_bytes": 16,
+      "handle_size_bytes": 8,
+      "handle_layout": {
+        "idx": { "offset": 0, "size": 4, "type": "u32" },
+        "gen": { "offset": 4, "size": 4, "type": "u32" }
+      },
+      "zero_gc_guarantee": true,
+      "max_mono_depth": 16,
+      "anti_cartesian_laws": [
+        "law1_table_excludes_recursive_adt",
+        "law2_lease_excludes_await",
+        "law3_shader_excludes_io_async_heap",
+        "law4_shared_slice_requires_atomic"
+      ]
+    },
+    "vrb2": {
+      "frozen": true,
+      "magic": "VRB2",
+      "magic_hex": "56524232",
+      "version": 2,
+      "endianness": "little",
+      "header_bytes": 112,
+      "flags_known_mask": "0x0007",
+      "effect_mask_known_mask": "0x01ff",
+      "veat_magic": "VEAT",
+      "veat_fixed_bytes": 52,
+      "signing_algorithm": "Ed25519-RFC8032",
+      "signing_domain_ascii": "vuro.vrb2.module.v1\\0",
+      "target_isa_enum": {
+        "1": "wasm32_mvp_simd",
+        "2": "native_aot_arm64",
+        "3": "native_aot_x86_64",
+        "4": "vurohir_bc"
+      }
+    },
+    "hitl_signed_receipt": {
+      "frozen": true,
+      "canonical_version": "0.3.0",
+      "symmetric_mac_allowed": false,
+      "specs": [
+        {
+          "version": "0.3.0",
+          "package": "vuro:hitl-signed-receipt@0.3.0",
+          "path": "platform/open_idls/specs/v0_3/HitlSignedReceipt.wit",
+          "sha256": "61b4f4d5e209b29bf249125c1d102a93c7142761a78016845a3b3a5ed4d748e9",
+          "domain_tag_ascii": "vuro.hitl.receipt.v3\\0"
+        },
+        {
+          "version": "0.2.0",
+          "package": "vuro:hitl-signed-receipt@0.2.0",
+          "path": "verify/open_seam_conformance/specs_v0_2/HitlSignedReceipt.wit",
+          "sha256": "8f8e40ed8e925c152c32b72dc6cc7021f7e8f6a6624655a7f0d3490c6cf1aeb4",
+          "domain_tag_ascii": "vuro.hitl.receipt.v2\\0"
+        },
+        {
+          "version": "0.1.0",
+          "package": "vuro:hitl-signed-receipt@0.1.0",
+          "path": "platform/open_idls/specs/HitlSignedReceipt.wit",
+          "sha256": "af34aaa32d15a66e3a676cf0a7d214abfb2ea6322930797c53b34276cd65a7ba",
+          "domain_tag_ascii": "vuro.hitl.receipt.v1\\0"
+        }
+      ]
+    },
+    "vuro_host_abi_v2": {
+      "frozen": true,
+      "reactor_completion_bytes": 24,
+      "reactor_completion_msg_type": "0x52435031",
+      "supported_os_backends": ["kqueue", "io_uring", "epoll", "iocp"]
+    }
+  },
+  "cli_targets": {
+    "v16_frozen_targets": [
+      "wasm",
+      "vrb",
+      "js",
+      "c",
+      "wgsl",
+      "glsl",
+      "ptx",
+      "node",
+      "check"
+    ],
+    "v20_additive_native_aot_targets": [
+      {
+        "flag": "native-macos-arm64",
+        "triple": "aarch64-apple-darwin",
+        "object_format": "Mach-O",
+        "vrb2_target_isa": 2
+      },
+      {
+        "flag": "native-win-x64",
+        "triple": "x86_64-pc-windows-msvc",
+        "object_format": "PE-COFF",
+        "vrb2_target_isa": 3
+      },
+      {
+        "flag": "native-linux-x64",
+        "triple": "x86_64-unknown-linux-gnu",
+        "object_format": "ELF64",
+        "vrb2_target_isa": 3
+      },
+      {
+        "flag": "native-linux-arm64",
+        "triple": "aarch64-unknown-linux-gnu",
+        "object_format": "ELF64",
+        "vrb2_target_isa": 2
+      }
+    ]
+  },
+  "v20_core_crates": [
+    {
+      "item_id": "V2-PLT-02",
+      "crate_name": "vuro_v20_generics",
+      "path": "platform/vuro_v20_generics",
+      "depends_on_v16": ["vuro_v15_unified", "linear_contract_checker", "vuro_v15_codegen"],
+      "spdx": "Apache-2.0 WITH LLVM-exception"
+    },
+    {
+      "item_id": "V2-PLT-03",
+      "crate_name": "vuro_v20_async",
+      "path": "platform/vuro_v20_async",
+      "depends_on_v16": ["vuro_v15_unified", "linear_contract_checker", "vuro-async-net-tls"],
+      "spdx": "Apache-2.0 WITH LLVM-exception"
+    },
+    {
+      "item_id": "V2-PLT-04",
+      "crate_name": "vuro_v20_modules_incr",
+      "path": "platform/vuro_v20_modules_incr",
+      "depends_on_v16": ["vuro_v15_unified", "vuro_v15_codegen"],
+      "spdx": "Apache-2.0 WITH LLVM-exception"
+    }
+  ],
+  "v16_regression_crates": [
+    "platform/vuro_v15_unified",
+    "platform/linear_contract_checker",
+    "platform/vuro_v15_codegen"
+  ],
+  "license_policy": {
+    "allowed_spdx": [
+      "Apache-2.0",
+      "Apache-2.0 WITH LLVM-exception",
+      "Apache-2.0 OR MIT",
+      "Apache-2.0 OR CC0-1.0",
+      "MIT",
+      "BSD-2-Clause",
+      "BSD-3-Clause",
+      "ISC",
+      "CC0-1.0",
+      "Zlib",
+      "Unicode-3.0"
+    ],
+    "forbidden_spdx_prefixes": [
+      "GPL",
+      "AGPL",
+      "LGPL",
+      "SSPL",
+      "BUSL",
+      "Proprietary"
+    ],
+    "allow_hardcoded_host_paths": false,
+    "allow_proprietary_credentials": false
+  }
+}

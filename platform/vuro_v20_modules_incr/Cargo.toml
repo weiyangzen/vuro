@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_v20_modules_incr"
+version = "2.0.0"
+edition = "2021"
+description = "Vuro v2.0 Multi-File Module Graph, vuro.toml Manifest Resolver, Visibility Enforcement, Cycle Diagnostics, and Content-Addressed BLAKE3 Incremental Compiler Cache"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_v20_modules_incr"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-v20-modules"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../vuro_v15_unified" }
+vuro_v15_codegen = { path = "../vuro_v15_codegen" }
+vuro_v20_generics = { path = "../vuro_v20_generics" }
+vuro_v20_async = { path = "../vuro_v20_async" }
