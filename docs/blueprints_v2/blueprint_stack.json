@@ -1,0 +1,71 @@
+{
+  "schema_version": "b3ehive-blueprint-stack/v1",
+  "stack_id": "vuro-v2_0-open-source-completion",
+  "owned_paths_policy": "dag_ordered",
+  "budget_enforcement": "empirical",
+  "min_loc_per_learn_file": 60,
+  "default_budget_loc_cap": 5000,
+  "layers": [
+    "L0",
+    "L1",
+    "L2",
+    "L3",
+    "L4",
+    "L5"
+  ],
+  "blueprints": [
+    {
+      "blueprint_id": "Vuro_V2_Master",
+      "role": "master",
+      "path": "docs/blueprints_v2/00_Vuro_V2_Master_Blueprint.md",
+      "gantt": "docs/blueprints_v2/00_Vuro_V2_Master_Gantt.md",
+      "stable_id_pattern": "^V2-M-[0-9]{2}$"
+    },
+    {
+      "blueprint_id": "PLT_Vuro2_Core",
+      "role": "platform",
+      "path": "docs/blueprints_v2/01_PLT_Vuro2_Core_Blueprint.md",
+      "gantt": "docs/blueprints_v2/01_PLT_Vuro2_Core_Gantt.md",
+      "stable_id_pattern": "^V2-PLT-[0-9]{2}$"
+    },
+    {
+      "blueprint_id": "LEAF_Native_AOT_Backend",
+      "role": "leaf",
+      "path": "docs/blueprints_v2/11_LEAF_Native_AOT_Backend_Blueprint.md",
+      "gantt": "docs/blueprints_v2/11_LEAF_Native_AOT_Backend_Gantt.md",
+      "stable_id_pattern": "^V2-AOT-[0-9]{2}$"
+    },
+    {
+      "blueprint_id": "LEAF_VuroPM_Registry",
+      "role": "leaf",
+      "path": "docs/blueprints_v2/12_LEAF_VuroPM_Registry_Blueprint.md",
+      "gantt": "docs/blueprints_v2/12_LEAF_VuroPM_Registry_Gantt.md",
+      "stable_id_pattern": "^V2-PM-[0-9]{2}$"
+    },
+    {
+      "blueprint_id": "LEAF_IDE_LSP2_Tooling",
+      "role": "leaf",
+      "path": "docs/blueprints_v2/13_LEAF_IDE_LSP2_Tooling_Blueprint.md",
+      "gantt": "docs/blueprints_v2/13_LEAF_IDE_LSP2_Tooling_Gantt.md",
+      "stable_id_pattern": "^V2-LSP-[0-9]{2}$"
+    }
+  ],
+  "mandatory_leaf_deps": [
+    "Vuro_V2_Master#V2-M-01",
+    "PLT_Vuro2_Core#V2-PLT-01"
+  ],
+  "promoted_capabilities": [
+    "vuro2_lean4_generics_async_formal_soundness",
+    "vuro2_generics_traits_monomorphization_hir",
+    "vuro2_structured_async_await_statemachine",
+    "vuro2_multifile_incremental_package_compiler"
+  ],
+  "boundaries": {
+    "platform_root": "platform",
+    "leaf_roots": {
+      "LEAF_Native_AOT_Backend": "targets/native_aot",
+      "LEAF_VuroPM_Registry": "targets/vuro_pm",
+      "LEAF_IDE_LSP2_Tooling": "targets/ide_lsp2"
+    }
+  }
+}
