@@ -1,0 +1,36 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "vuro-pm-edge-registry",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-23",
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "logs": {
+      "enabled": true,
+      "invocation_logs": true
+    },
+    "traces": {
+      "enabled": true
+    }
+  },
+  "vars": {
+    "REGISTRY_ORIGIN": "vuro.pm",
+    "OIDC_ISSUER": "https://token.actions.githubusercontent.com",
+    "OIDC_AUDIENCE": "vuro.pm"
+  },
+  "r2_buckets": [
+    {
+      "binding": "VPKG_BLOBS",
+      "bucket_name": "vuropm-content-addressed-blobs"
+    }
+  ],
+  "d1_databases": [
+    {
+      "binding": "REGISTRY_DB",
+      "database_name": "vuropm-sparse-index",
+      "database_id": "00000000-0000-4000-8000-000000000001"
+    }
+  ]
+}

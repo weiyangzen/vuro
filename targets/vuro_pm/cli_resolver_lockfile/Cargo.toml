@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_pm_cli"
+version = "2.0.0"
+edition = "2021"
+description = "Deterministic PubGrub dependency resolver, vuro.lock verifier, offline vendor mirror, and zero-postinstall vuro add/publish/install CLI"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_pm_cli"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-pm"
+path = "src/main.rs"
+
+[dependencies]
+blake3 = "1.8"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+vuro_pm_registry = { path = "../registry_server" }

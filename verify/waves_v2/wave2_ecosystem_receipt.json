@@ -1,0 +1,200 @@
+{
+  "schema": "vuro.v2_wave2_ecosystem_receipt.v1",
+  "blueprint_item": "Vuro_V2_Master#V2-M-03",
+  "stack_id": "vuro-v2_0-open-source-completion",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "environment": {
+    "host": "Darwin arm64",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "node": "v22.14.0",
+    "unified_workspace_crates": 11
+  },
+  "wave1_dependency_fresh": true,
+  "gates_verified": {
+    "V2-AOT-01": {
+      "exit_code": 0,
+      "total_loc": 3625,
+      "non_empty_loc": 3426,
+      "budget_cap": 4800,
+      "native_wasm_ref_parity_benchmarks": 64,
+      "targets_verified": 4,
+      "cc_invocations": 0,
+      "bench_50_modules_ms": 28.352,
+      "bench_50_functions": 100,
+      "bench_50_object_bytes": 152400
+    },
+    "V2-AOT-02": {
+      "exit_code": 0,
+      "total_loc": 1761,
+      "non_empty_loc": 1628,
+      "budget_cap": 4600,
+      "simd_1m": {
+        "status": "ok",
+        "rows": 1000000,
+        "iterations": 5,
+        "scalar_ms": 15.859,
+        "simd_ms": 1.664,
+        "speedup": 9.53,
+        "max_abs_diff": 0.0,
+        "i32x4_sum": 3666432,
+        "cc_invocations": 0
+      },
+      "c_abi_staticlib_cdylib_verified": true,
+      "dwarf_v5_dwarfdump_clean": true
+    },
+    "V2-AOT-03": {
+      "exit_code": 0,
+      "total_loc": 1242,
+      "non_empty_loc": 1167,
+      "budget_cap": 4000,
+      "traces_10k": {
+        "total_traces": 10000,
+        "elapsed_s": 10.99,
+        "value_traces": 8500,
+        "async_fsm_traces": 1000,
+        "trap_traces": 500,
+        "asan_ubsan_traces": 1500,
+        "ir_verified_functions": 12406,
+        "divergences": 0,
+        "ub_errors": 0,
+        "native_aot_cc_invocations": 0
+      },
+      "independent_seed_cli": {
+        "status": "ok",
+        "total_traces": 500,
+        "value_traces": 350,
+        "async_fsm_traces": 100,
+        "trap_traces": 50,
+        "asan_ubsan_traces": 450,
+        "divergences": 0,
+        "ub_errors": 0,
+        "ir_verified_functions": 722,
+        "native_aot_cc_invocations": 0,
+        "elapsed_ms": 1679.19
+      }
+    },
+    "V2-PM-01": {
+      "exit_code": 0,
+      "total_loc": 3807,
+      "non_empty_loc": 3518,
+      "budget_cap": 4600,
+      "edge_worker": {
+        "status": "ok",
+        "edge_adapter": "cloudflare-workers-r2-d1",
+        "webcrypto_ed25519_verified": true,
+        "pubkey_len": 64,
+        "rfc6962_proof_verified": true,
+        "typosquat_guard_verified": true
+      },
+      "live_probe": {
+        "blob_verified": true,
+        "bypasses": 0,
+        "merkle_inclusion_verified": true,
+        "merkle_tree_size": 2,
+        "overwrite_status": 409,
+        "published_blake3": "e480738fe0ed710c95fccd890e309b985d2eb7e6408d115679808a2c61173149",
+        "status": "ok",
+        "typosquats_rejected": 3,
+        "yanked": true
+      }
+    },
+    "V2-PM-02": {
+      "exit_code": 0,
+      "total_loc": 2971,
+      "non_empty_loc": 2742,
+      "budget_cap": 4500,
+      "pubgrub_120_pkg": {
+        "status": "ok",
+        "packages": 120,
+        "edges": 340,
+        "solve_ms": 14.444,
+        "deterministic": true,
+        "all_constraints_satisfied": true,
+        "conflict_explanation_verified": true,
+        "conflict_steps": 11
+      },
+      "locked_install": {
+        "status": "ok",
+        "packages_installed": 1,
+        "subprocess_spawns": 0,
+        "merkle_proofs_verified": 1,
+        "lockfile_blake3": "905749c46992cc0ea55d57cecf70e78fccf40e8ccae3120caf745b9e0aafd878",
+        "offline_vendor": false
+      },
+      "zero_postinstall_binary_audit_clean": true
+    },
+    "V2-PM-03": {
+      "exit_code": 0,
+      "total_loc": 2430,
+      "non_empty_loc": 2190,
+      "budget_cap": 4600,
+      "seed_packages_total": 25,
+      "seed_packages_signed": 25,
+      "unsigned_artifacts": 0,
+      "unverified_artifacts": 0,
+      "sbom_formats": [
+        "CycloneDX-1.5",
+        "SPDX-2.3"
+      ],
+      "lockfile_blake3": "5400b4fbc325e77975eb21a862b64e666ed7bff6c85f0da47e8792b9fab9e9ef",
+      "locked_install_25pkg": {
+        "status": "ok",
+        "packages_installed": 25,
+        "subprocess_spawns": 0,
+        "merkle_proofs_verified": 25,
+        "lockfile_blake3": "5400b4fbc325e77975eb21a862b64e666ed7bff6c85f0da47e8792b9fab9e9ef",
+        "offline_vendor": false
+      }
+    },
+    "V2-LSP-01": {
+      "exit_code": 0,
+      "total_loc": 2811,
+      "non_empty_loc": 2563,
+      "budget_cap": 4800,
+      "workspace_files": 50,
+      "rename_files": 17,
+      "fuzz_partial_edits": 1000,
+      "fuzz_crashes": 0,
+      "diag_p99_ms": 0.108,
+      "hover_p99_ms": 0.06,
+      "completion_p99_ms": 0.205
+    },
+    "V2-LSP-02": {
+      "exit_code": 0,
+      "total_loc": 3651,
+      "non_empty_loc": 3376,
+      "budget_cap": 4600,
+      "dap_live_breakpoint_and_soa_verified": true,
+      "fmt_idempotent_files": 69,
+      "doc_checked_links": 12,
+      "doc_broken_links": 0,
+      "editors_validated": [
+        "vscode_vsix",
+        "zed_extension",
+        "neovim_plugin"
+      ]
+    }
+  },
+  "cross_leaf_aot_dap_e2e": {
+    "status": "ok",
+    "dwarf_version": 5,
+    "dwarf_line_entries": 5,
+    "dwarfdump_verify_clean": true,
+    "native_exe_stdout": "40",
+    "dap_breakpoint_and_stepin_verified": true,
+    "cc_invocations": 0
+  },
+  "wave2_slos": {
+    "native_aot_64_parity_zero_cc": true,
+    "native_aot_50mod_under_200ms": true,
+    "simd_1m_speedup_ge_3_5x": true,
+    "diff_fuzz_10k_zero_divergences_zero_ub": true,
+    "vuropm_live_ed25519_merkle_zero_bypasses": true,
+    "pubgrub_120_pkg_under_80ms_zero_postinstall": true,
+    "seed_packages_25_signed_reproducible_sbom": true,
+    "lsp_50_file_p99_under_25ms_zero_fuzz_crashes": true,
+    "dap_fmt_doc_editors_and_cross_leaf_dwarf_e2e": true,
+    "zero_hardcoded_host_paths": true,
+    "zero_gpl_agpl_deps": true
+  }
+}

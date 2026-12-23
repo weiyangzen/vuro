@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_hex::lib;
+
+fn encode_nibble(n: u32) -> u32 effect(pure) {
+    let v: u32 = n & 15u32;
+    if v < 10u32 { return 48u32 + v; }
+    return 87u32 + v;
+}
+
+fn decode_nibble(ch: u32) -> i32 effect(pure) {
+    if ch >= 48u32 && ch <= 57u32 { return i32(ch - 48u32); }
+    if ch >= 97u32 && ch <= 102u32 { return i32(ch - 87u32); }
+    if ch >= 65u32 && ch <= 70u32 { return i32(ch - 55u32); }
+    return -1;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let c: u32 = encode_nibble(15u32);
+    let d: i32 = decode_nibble(c);
+    if c == 102u32 && d == 15 {
+        return 107;
+    }
+    return 0;
+}

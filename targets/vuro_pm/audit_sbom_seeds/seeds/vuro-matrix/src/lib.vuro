@@ -1,0 +1,17 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_matrix::lib;
+
+struct Mat2 { m00: f32, m01: f32, m10: f32, m11: f32 }
+
+fn det2(m: Mat2) -> f32 effect(pure) {
+    return m.m00 * m.m11 - m.m01 * m.m10;
+}
+
+fn trace2(m: Mat2) -> f32 effect(pure) {
+    return m.m00 + m.m11;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let m = Mat2 { m00: 4.0, m01: 2.0, m10: 1.0, m11: 3.0 };
+    return i32(det2(m) + trace2(m));
+}

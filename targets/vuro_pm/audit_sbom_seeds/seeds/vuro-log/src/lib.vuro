@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_log::lib;
+
+enum Level { Trace, Debug, Info, Warn, Error }
+
+fn level_rank(lv: Level) -> i32 effect(pure) {
+    return match lv {
+        Level::Trace => 1,
+        Level::Debug => 2,
+        Level::Info => 3,
+        Level::Warn => 4,
+        Level::Error => 5,
+    };
+}
+
+fn should_emit(lv: Level, min_rank: i32) -> bool effect(pure) {
+    return level_rank(lv) >= min_rank;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let a: i32 = if should_emit(Level::Warn, 3) { 100 } else { 0 };
+    let b: i32 = if should_emit(Level::Debug, 3) { 0 } else { 12 };
+    return a + b;
+}

@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_ed25519::lib;
+
+fn fe_reduce_limb(x: u64) -> u64 effect(pure) {
+    let mask: u64 = (1u64 << 51u64) - 1u64;
+    let carry: u64 = x >> 51u64;
+    return (x & mask) + carry * 19u64;
+}
+
+fn clamp_scalar_head(b0: u32) -> u32 effect(pure) {
+    return b0 & 248u32;
+}
+
+fn clamp_scalar_tail(b31: u32) -> u32 effect(pure) {
+    return (b31 & 127u32) | 64u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let h: u32 = clamp_scalar_head(255u32);
+    let t: u32 = clamp_scalar_tail(1u32);
+    let r: u64 = fe_reduce_limb((1u64 << 51u64) + 7u64);
+    if h == 248u32 && t == 65u32 && r == 26u64 {
+        return 110;
+    }
+    return 0;
+}

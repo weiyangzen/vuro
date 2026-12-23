@@ -9,6 +9,14 @@ members = [
     "platform/vuro_v20_generics",
     "platform/vuro_v20_async",
     "platform/vuro_v20_modules_incr",
+    "targets/native_aot/cranelift_codegen",
+    "targets/native_aot/simd_ffi_debuginfo",
+    "targets/native_aot/diff_fuzz_conformance",
+    "targets/vuro_pm/registry_server",
+    "targets/vuro_pm/cli_resolver_lockfile",
+    "targets/vuro_pm/audit_sbom_seeds",
+    "targets/ide_lsp2/vuro_lsp_v2",
+    "targets/ide_lsp2/dap_fmt_doc_editors",
 ]
 exclude = [
     "platform/async_net_tls",

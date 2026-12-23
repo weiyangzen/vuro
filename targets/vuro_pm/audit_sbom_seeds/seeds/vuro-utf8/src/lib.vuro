@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_utf8::lib;
+
+fn utf8_char_width(lead: u32) -> i32 effect(pure) {
+    if lead < 128u32 { return 1; }
+    if lead >= 194u32 && lead <= 223u32 { return 2; }
+    if lead >= 224u32 && lead <= 239u32 { return 3; }
+    if lead >= 240u32 && lead <= 244u32 { return 4; }
+    return 0;
+}
+
+fn is_continuation(byte: u32) -> bool effect(pure) {
+    return (byte & 192u32) == 128u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let w1: i32 = utf8_char_width(65u32);
+    let w2: i32 = utf8_char_width(195u32);
+    let w3: i32 = utf8_char_width(226u32);
+    let w4: i32 = utf8_char_width(240u32);
+    let bad: i32 = utf8_char_width(192u32);
+    let cont: i32 = if is_continuation(160u32) { 10 } else { 0 };
+    return w1 + w2 + w3 + w4 + bad + cont;
+}

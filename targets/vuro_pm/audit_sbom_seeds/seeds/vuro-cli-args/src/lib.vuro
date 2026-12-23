@@ -1,0 +1,25 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_cli_args::lib;
+
+enum FlagKind { Positional, ShortFlag, LongFlag }
+
+fn classify_arg(b0: u32, b1: u32) -> FlagKind effect(pure) {
+    if b0 == 45u32 && b1 == 45u32 { return FlagKind::LongFlag; }
+    if b0 == 45u32 { return FlagKind::ShortFlag; }
+    return FlagKind::Positional;
+}
+
+fn flag_code(k: FlagKind) -> i32 effect(pure) {
+    return match k {
+        FlagKind::Positional => 1,
+        FlagKind::ShortFlag => 20,
+        FlagKind::LongFlag => 100,
+    };
+}
+
+fn selftest() -> i32 effect(pure) {
+    let a: i32 = flag_code(classify_arg(45u32, 45u32));
+    let b: i32 = flag_code(classify_arg(45u32, 118u32));
+    let c: i32 = flag_code(classify_arg(102u32, 111u32));
+    return a + b + c;
+}

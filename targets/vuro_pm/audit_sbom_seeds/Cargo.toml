@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_pm_audit"
+version = "2.0.0"
+edition = "2021"
+description = "vuro audit supply-chain attestation, reproducible CycloneDX 1.5 & SPDX 2.3 SBOM exporter, transitive effect capability graph, signed advisory checker, and 25 verified official vuro.pm seed packages"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_pm_audit"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-audit"
+path = "src/main.rs"
+
+[dependencies]
+blake3 = "1.8"
+ed25519-dalek = { version = "2.2", default-features = false, features = ["std"] }
+hex = "0.4"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+vuro_pm_cli = { path = "../cli_resolver_lockfile" }
+vuro_pm_registry = { path = "../registry_server" }
+vuro_v15_codegen = { path = "../../../platform/vuro_v15_codegen" }
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }

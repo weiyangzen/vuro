@@ -1,0 +1,23 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_det_rng::lib;
+
+fn mulberry32_step(seed: u32) -> u32 effect(pure) {
+    let mut t: u32 = seed + 1831565813u32;
+    t = (t ^ (t >> 15u32)) * (t | 1u32);
+    t = t ^ (t + ((t ^ (t >> 7u32)) * (t | 61u32)));
+    return t ^ (t >> 14u32);
+}
+
+fn xorshift32(x: u32) -> u32 effect(pure) {
+    let mut s: u32 = x;
+    s = s ^ (s << 13u32);
+    s = s ^ (s >> 17u32);
+    s = s ^ (s << 5u32);
+    return s;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let r1: u32 = mulberry32_step(42u32);
+    let r2: u32 = xorshift32(2463534242u32);
+    return i32(((r1 ^ r2) & 0x7fffu32) + 1u32);
+}

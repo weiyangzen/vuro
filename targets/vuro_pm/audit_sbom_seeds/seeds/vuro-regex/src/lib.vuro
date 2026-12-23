@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_regex::lib;
+
+fn is_word_char(b: u32) -> bool effect(pure) {
+    if b >= 48u32 && b <= 57u32 { return true; }
+    if b >= 65u32 && b <= 90u32 { return true; }
+    if b >= 97u32 && b <= 122u32 { return true; }
+    return b == 95u32;
+}
+
+fn is_meta_char(b: u32) -> bool effect(pure) {
+    return b == 42u32 || b == 43u32 || b == 63u32 || b == 46u32 || b == 94u32 || b == 36u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let w: i32 = if is_word_char(95u32) && !is_word_char(45u32) { 100 } else { 0 };
+    let m: i32 = if is_meta_char(42u32) && !is_meta_char(65u32) { 16 } else { 0 };
+    return w + m;
+}

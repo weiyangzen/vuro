@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_csv::lib;
+
+fn needs_csv_quote(b: u32, delim: u32) -> bool effect(pure) {
+    return b == delim || b == 34u32 || b == 10u32 || b == 13u32;
+}
+
+fn estimate_cells(rows: u32, cols: u32) -> u32 effect(pure) {
+    return rows * cols;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let q: i32 = if needs_csv_quote(44u32, 44u32) && !needs_csv_quote(65u32, 44u32) { 1 } else { 0 };
+    let cells: u32 = estimate_cells(12u32, 9u32);
+    return i32(cells) + q * 9;
+}

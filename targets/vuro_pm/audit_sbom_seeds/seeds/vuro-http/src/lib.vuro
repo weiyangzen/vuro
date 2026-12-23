@@ -1,0 +1,28 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_http::lib;
+
+enum StatusClass { Info, Success, Redirect, ClientErr, ServerErr }
+
+fn classify_status(code: u32) -> StatusClass effect(pure) {
+    if code < 200u32 { return StatusClass::Info; }
+    if code < 300u32 { return StatusClass::Success; }
+    if code < 400u32 { return StatusClass::Redirect; }
+    if code < 500u32 { return StatusClass::ClientErr; }
+    return StatusClass::ServerErr;
+}
+
+fn is_retryable(code: u32) -> bool effect(pure) {
+    return code == 429u32 || code == 502u32 || code == 503u32 || code == 504u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let ok: i32 = match classify_status(201u32) {
+        StatusClass::Success => 100,
+        StatusClass::Info => 0,
+        StatusClass::Redirect => 0,
+        StatusClass::ClientErr => 0,
+        StatusClass::ServerErr => 0,
+    };
+    let retry: i32 = if is_retryable(503u32) && !is_retryable(409u32) { 25 } else { 0 };
+    return ok + retry;
+}

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro-tar"
+version = "2.0.0"
+edition = "2026"
+license = "Apache-2.0 WITH LLVM-exception"
+entry = "src/lib.vuro"
+effects = ["fs_read"]
+
+[dependencies]
+vuro-bytes = "^2.0.0"
+vuro-crc32 = "^2.0.0"

@@ -1,0 +1,73 @@
+{
+  "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+  "name": "VURO",
+  "scopeName": "source.vuro",
+  "fileTypes": ["vuro"],
+  "patterns": [
+    { "include": "#comments" },
+    { "include": "#attributes" },
+    { "include": "#strings" },
+    { "include": "#numbers" },
+    { "include": "#keywords" },
+    { "include": "#types" },
+    { "include": "#builtins" },
+    { "include": "#functions" },
+    { "include": "#operators" }
+  ],
+  "repository": {
+    "comments": {
+      "patterns": [
+        { "name": "comment.line.documentation.vuro", "match": "//[/!].*$" },
+        { "name": "comment.line.double-slash.vuro", "match": "//.*$" },
+        { "name": "comment.block.vuro", "begin": "/\\*", "end": "\\*/", "patterns": [{ "include": "#comments" }] }
+      ]
+    },
+    "attributes": {
+      "patterns": [
+        { "name": "entity.name.tag.decorator.vuro", "match": "@(export|shader|verify|max_depth|fast_math|external|external_trait|external_type)\\b" }
+      ]
+    },
+    "strings": {
+      "patterns": [
+        {
+          "name": "string.quoted.double.vuro",
+          "begin": "\"",
+          "end": "\"",
+          "patterns": [{ "name": "constant.character.escape.vuro", "match": "\\\\." }]
+        }
+      ]
+    },
+    "numbers": {
+      "patterns": [
+        { "name": "constant.numeric.hex.vuro", "match": "\\b0[xX][0-9a-fA-F_]+(?:u8_clamped|u8|i8|u16|i16|u32|i32|u64|i64)?\\b" },
+        { "name": "constant.numeric.binary.vuro", "match": "\\b0[bB][01_]+(?:u8_clamped|u8|i8|u16|i16|u32|i32|u64|i64)?\\b" },
+        { "name": "constant.numeric.float.vuro", "match": "\\b[0-9][0-9_]*\\.[0-9][0-9_]*(?:[eE][+-]?[0-9_]+)?(?:f16|f32|f64)?\\b" },
+        { "name": "constant.numeric.integer.vuro", "match": "\\b[0-9][0-9_]*(?:u8_clamped|u8|i8|u16|i16|u32|i32|u64|i64|f16|f32|f64)?\\b" }
+      ]
+    },
+    "keywords": {
+      "patterns": [
+        { "name": "keyword.control.vuro", "match": "\\b(if|else|while|for|in|match|return|lease|scope|await|pre|post)\\b" },
+        { "name": "keyword.declaration.vuro", "match": "\\b(module|use|pub|mod|struct|enum|trait|impl|where|type|fn|async|let|mut|inout|extern|host|webidl|wit|as|signal|derived|effect|pure|io|noalloc)\\b" },
+        { "name": "constant.language.vuro", "match": "\\b(true|false|some|none|ok|err|self|Self)\\b" }
+      ]
+    },
+    "types": {
+      "patterns": [
+        { "name": "storage.type.primitive.vuro", "match": "\\b(u8_clamped|u8|i8|u16|i16|u32|i32|u64|i64|f16|f32|f64|bool|str|void)\\b" },
+        { "name": "support.type.container.vuro", "match": "\\b(Table|Pool|Handle|Slice|SharedSlice|Buffer|Option|Result|Arena)\\b" }
+      ]
+    },
+    "builtins": {
+      "patterns": [
+        { "name": "support.function.builtin.vuro", "match": "\\b(sqrt|abs|min|max|floor|ceil|clamp|sin|cos|atan2|exp|fract|mix|smoothstep|fast_sin|fast_cos|pack_rgba8|div_checked|rem_checked|shl_masked|shr_masked|reduce_sum|reduce_max|to_u8_clamp|to_u8|to_i32|to_u32|to_u64|to_i64|to_f32|to_f64)\\b" }
+      ]
+    },
+    "functions": {
+      "patterns": [{ "name": "entity.name.function.vuro", "match": "\\b([a-zA-Z_][a-zA-Z0-9_]*)\\s*(?=::\\s*<|\\()" }]
+    },
+    "operators": {
+      "patterns": [{ "name": "keyword.operator.vuro", "match": "(->|::|\\.\\.|==|!=|<=|>=|&&|\\|\\||<<|>>|\\+=|-=|\\*=|/=|[=+\\-*/%<>!&|^~?])" }]
+    }
+  }
+}

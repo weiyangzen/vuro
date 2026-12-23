@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": ["program"],
+  "properties": {
+    "program": { "type": "string", "description": "Path to .vuro source entry file" },
+    "entry": { "type": "string", "description": "Optional entry function name" },
+    "stopOnEntry": { "type": "boolean", "default": false },
+    "debugInfoPath": { "type": "string", "description": "Optional DWARF v5 / PDB / Wasm debug artifact" }
+  }
+}

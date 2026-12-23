@@ -1,0 +1,16 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_sql::lib;
+
+fn needs_sql_escape(b: u32) -> bool effect(pure) {
+    return b == 39u32 || b == 92u32 || b == 0u32;
+}
+
+fn bind_slot_cost(params: u32, rows: u32) -> u32 effect(pure) {
+    return params * 8u32 + rows * 4u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let esc: i32 = if needs_sql_escape(39u32) && !needs_sql_escape(65u32) { 1 } else { 0 };
+    let cost: u32 = bind_slot_cost(3u32, 10u32);
+    return i32(cost) + esc * 50;
+}

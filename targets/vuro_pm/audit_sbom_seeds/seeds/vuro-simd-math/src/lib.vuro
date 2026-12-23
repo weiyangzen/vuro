@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_simd_math::lib;
+
+struct Vec4 { x: f32, y: f32, z: f32, w: f32 }
+
+fn dot4(a: Vec4, b: Vec4) -> f32 effect(pure) {
+    return a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w;
+}
+
+fn lerp(a: f32, b: f32, t: f32) -> f32 effect(pure) {
+    return a + (b - a) * t;
+}
+
+fn clamp_f32(x: f32, lo: f32, hi: f32) -> f32 effect(pure) {
+    if x < lo { return lo; }
+    if x > hi { return hi; }
+    return x;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let a = Vec4 { x: 1.0, y: 2.0, z: 3.0, w: 4.0 };
+    let b = Vec4 { x: 2.0, y: 3.0, z: 4.0, w: 5.0 };
+    let d: f32 = dot4(a, b);
+    let m: f32 = lerp(10.0, 20.0, 0.5);
+    let c: f32 = clamp_f32(25.0, 0.0, 12.0);
+    return i32(d + m + c);
+}

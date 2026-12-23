@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_base64::lib;
+
+fn encode_sextet(v: u32) -> u32 effect(pure) {
+    if v < 26u32 { return 65u32 + v; }
+    if v < 52u32 { return 97u32 + (v - 26u32); }
+    if v < 62u32 { return 48u32 + (v - 52u32); }
+    if v == 62u32 { return 43u32; }
+    return 47u32;
+}
+
+fn encoded_len(raw_len: u32) -> u32 effect(pure) {
+    return ((raw_len + 2u32) / 3u32) * 4u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let a: u32 = encode_sextet(0u32);
+    let z: u32 = encode_sextet(51u32);
+    let n: u32 = encoded_len(5u32);
+    if a == 65u32 && z == 122u32 && n == 8u32 {
+        return 106;
+    }
+    return 0;
+}

@@ -1,0 +1,29 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_bytes::lib;
+
+fn rotl32(x: u32, r: u32) -> u32 effect(pure) {
+    let s: u32 = r & 31u32;
+    return (x << s) | (x >> (32u32 - s));
+}
+
+fn bswap32(x: u32) -> u32 effect(pure) {
+    let b0: u32 = (x & 255u32) << 24u32;
+    let b1: u32 = ((x >> 8u32) & 255u32) << 16u32;
+    let b2: u32 = ((x >> 16u32) & 255u32) << 8u32;
+    let b3: u32 = (x >> 24u32) & 255u32;
+    return b0 | b1 | b2 | b3;
+}
+
+fn pack_u16_be(hi: u32, lo: u32) -> u32 effect(pure) {
+    return ((hi & 255u32) << 8u32) | (lo & 255u32);
+}
+
+fn selftest() -> i32 effect(pure) {
+    let swapped: u32 = bswap32(0x12345678u32);
+    let rot: u32 = rotl32(0x80000001u32, 1u32);
+    let pk: u32 = pack_u16_be(0x12u32, 0x34u32);
+    if swapped == 0x78563412u32 && rot == 3u32 && pk == 0x1234u32 {
+        return 101;
+    }
+    return 0;
+}

@@ -1,0 +1,19 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_toml::lib;
+
+fn is_bare_key_byte(b: u32) -> bool effect(pure) {
+    if b >= 48u32 && b <= 57u32 { return true; }
+    if b >= 65u32 && b <= 90u32 { return true; }
+    if b >= 97u32 && b <= 122u32 { return true; }
+    return b == 45u32 || b == 95u32;
+}
+
+fn is_section_delim(b: u32) -> bool effect(pure) {
+    return b == 91u32 || b == 93u32;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let k: i32 = if is_bare_key_byte(45u32) && !is_bare_key_byte(32u32) { 100 } else { 0 };
+    let s: i32 = if is_section_delim(91u32) && is_section_delim(93u32) { 18 } else { 0 };
+    return k + s;
+}

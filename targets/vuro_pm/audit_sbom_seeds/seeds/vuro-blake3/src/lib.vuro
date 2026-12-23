@@ -1,0 +1,26 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_blake3::lib;
+
+struct Quarter { a: u32, b: u32, c: u32, d: u32 }
+
+fn rotr32(x: u32, r: u32) -> u32 effect(pure) {
+    return (x >> r) | (x << (32u32 - r));
+}
+
+fn blake3_g(q: Quarter, mx: u32, my: u32) -> Quarter effect(pure) {
+    let a1: u32 = q.a + q.b + mx;
+    let d1: u32 = rotr32(q.d ^ a1, 16u32);
+    let c1: u32 = q.c + d1;
+    let b1: u32 = rotr32(q.b ^ c1, 12u32);
+    let a2: u32 = a1 + b1 + my;
+    let d2: u32 = rotr32(d1 ^ a2, 8u32);
+    let c2: u32 = c1 + d2;
+    let b2: u32 = rotr32(b1 ^ c2, 7u32);
+    return Quarter { a: a2, b: b2, c: c2, d: d2 };
+}
+
+fn selftest() -> i32 effect(pure) {
+    let q0 = Quarter { a: 0x6A09E667u32, b: 0xBB67AE85u32, c: 0x3C6EF372u32, d: 0xA54FF53Au32 };
+    let q1 = blake3_g(q0, 1u32, 2u32);
+    return i32(((q1.a ^ q1.d) & 0x7fffu32) + 1u32);
+}

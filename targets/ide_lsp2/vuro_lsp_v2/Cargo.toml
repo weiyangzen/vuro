@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_lsp_v2"
+version = "2.0.0"
+edition = "2021"
+description = "Vuro v2.0 Full Cross-File Semantic LSP 3.17 Language Server (vuro-lsp)"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_lsp_v2"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-lsp"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+vuro_v20_generics = { path = "../../../platform/vuro_v20_generics" }
+vuro_v20_async = { path = "../../../platform/vuro_v20_async" }
+vuro_v20_modules_incr = { path = "../../../platform/vuro_v20_modules_incr" }

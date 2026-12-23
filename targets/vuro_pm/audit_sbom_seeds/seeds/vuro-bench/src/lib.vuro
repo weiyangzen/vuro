@@ -1,0 +1,24 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_bench::lib;
+
+struct Sample { iters: u64, total_ns: u64 }
+
+fn ns_per_iter(s: Sample) -> u64 effect(pure) {
+    if s.iters == 0u64 { return 0u64; }
+    return s.total_ns / s.iters;
+}
+
+fn ops_per_sec(s: Sample) -> u64 effect(pure) {
+    if s.total_ns == 0u64 { return 0u64; }
+    return (s.iters * 1000000000u64) / s.total_ns;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let s = Sample { iters: 1000u64, total_ns: 50000u64 };
+    let npi: u64 = ns_per_iter(s);
+    let ops: u64 = ops_per_sec(s);
+    if npi == 50u64 && ops == 20000000u64 {
+        return 113;
+    }
+    return 0;
+}

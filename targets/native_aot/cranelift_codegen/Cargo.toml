@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_native_aot"
+version = "2.0.0"
+edition = "2021"
+license = "Apache-2.0 WITH LLVM-exception"
+description = "Direct Cranelift native machine-code AOT backend and zero-clang linker driver for Vuro v2.0"
+
+[lib]
+name = "vuro_native_aot"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-aot"
+path = "src/main.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+vuro_v15_codegen = { path = "../../../platform/vuro_v15_codegen" }
+vuro_v20_generics = { path = "../../../platform/vuro_v20_generics" }
+vuro_v20_async = { path = "../../../platform/vuro_v20_async" }
+linear_contract_checker = { path = "../../../platform/linear_contract_checker" }
+cranelift-codegen = { version = "0.116.1", features = ["arm64", "x86"] }
+cranelift-frontend = "0.116.1"
+cranelift-module = "0.116.1"
+cranelift-object = "0.116.1"
+target-lexicon = "0.13.6"
+object = { version = "0.36.7", features = ["read", "write"] }

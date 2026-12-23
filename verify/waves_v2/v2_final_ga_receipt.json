@@ -1,0 +1,83 @@
+{
+  "schema": "vuro.v2_final_ga_receipt.v1",
+  "blueprint_item": "Vuro_V2_Master#V2-M-04",
+  "release_version": "2.0.0",
+  "stack_id": "vuro-v2_0-open-source-completion",
+  "license": "Apache-2.0 WITH LLVM-exception",
+  "environment": {
+    "host": "Darwin arm64",
+    "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "lean": "Lean (version 4.34.0, arm64-apple-darwin24.6.0, commit 293d5d0c0c3f3dded4688b3ccd6a33939ac5102b, Release)",
+    "node": "v22.14.0"
+  },
+  "blueprint_stack": {
+    "manifest": "docs/blueprints_v2/blueprint_stack.json",
+    "blueprints": 5,
+    "total_items": 16,
+    "checked_items_at_gate_run": 16,
+    "edges": 26,
+    "strict_budget_valid": true,
+    "boundaries_valid": true
+  },
+  "formal_certification": {
+    "stack_cert_path": "formal/V20StackCert.lean",
+    "stack_cert_sha256": "e9446d3685cf73d4f8260030068398c32cd7a66059705fd2224eb0074d2ab8e6",
+    "b3elean_summary": "b3elean CERTIFIED: 16 nodes, 26 edges (checkStack_sound). + kernel cert verified (clean axioms).",
+    "sorry_count": 0,
+    "v16_stack_cert_intact": true,
+    "soundness_oracle": "Vuro2Sound.vuro2_monomorph_async_sound",
+    "soundness_axioms": "'Vuro2Sound.vuro2_monomorph_async_sound' depends on axioms: [propext, Classical.choice, Quot.sound]"
+  },
+  "wave_receipts": {
+    "wave1_core_receipt": {
+      "path": "verify/waves_v2/wave1_core_receipt.json",
+      "sha256": "452b7225a129b72827ff18974a4bca78b30ee4ecffe7b7343ee4795603fcfd4d",
+      "all_slos_passed": true
+    },
+    "wave2_ecosystem_receipt": {
+      "path": "verify/waves_v2/wave2_ecosystem_receipt.json",
+      "sha256": "79d282d830aee823fe21b518f5614c6d97d1698f33c87fdecd1a60c519431ac5",
+      "all_slos_passed": true
+    }
+  },
+  "v16_cross_repo_compatibility": {
+    "vuro_rt_v1_fixtures_checked": 5,
+    "vrb2_emit_extract_and_tamper_verified": true,
+    "vrb2_golden_vectors_v14_intact": 4,
+    "napi_v8_live_node_addon_fnv1a": 2566206798,
+    "web_compiler_wasm_verified": true,
+    "web_compiler_receipt_excerpt": "{\"status\":\"ok\",\"compiler_version\":\"1.6.0\",\"compiler_wasm_raw_bytes\":897872,\"compiler_wasm_gzip_bytes\":297108,\"compiler_wasm_gzip_kib\":290.14,\"user_particles_wasm_bytes\":2856,\"user_particles_wgsl_bytes",
+    "hitl_signed_receipt_v03_wit_sha256_and_ring1_tests_passed": true,
+    "v16_to_v20_native_aot_bit_exact_stdout": "385"
+  },
+  "firewall_and_license_audit": {
+    "scanned_files": 1039,
+    "checked_manifests": 69,
+    "workspace_members": 11,
+    "transitive_crates_audited": 120,
+    "spdx_violations": 0,
+    "proprietary_hits": 0,
+    "host_path_leaks": 0,
+    "secret_leaks": 0
+  },
+  "trilingual_release_notes": {
+    "en_sha256": "32e3cb79574d1f234791b69e1584677536a80723f84c7cd8c72b84abbf79f3f5",
+    "zh_cn_sha256": "509695f388c7ec0f55cd9ac70ab3dab9a6249cfecf1c24677bac7c3c99c7ab5b",
+    "ja_sha256": "6a4f7b1d4a7550cd211dc10762a503fb6bfd3e6770a4a09e56d5f6734c0f83e5",
+    "distinct_numeric_tokens": 73,
+    "total_numeric_occurrences": 194,
+    "en_zh_numeric_parity": true,
+    "en_ja_numeric_parity": true,
+    "ja_jp_char_hygiene_clean": true
+  },
+  "ga_signoff_slos": {
+    "b3ehive_strict_budget_and_boundaries_pass": true,
+    "b3elean_v20_stack_cert_kernel_verified": true,
+    "lean4_vuro2_soundness_oracle_clean": true,
+    "unified_11_crate_workspace_zero_warnings": true,
+    "wave1_and_wave2_all_slos_green": true,
+    "v16_backward_compatibility_100pct": true,
+    "zero_gpl_agpl_deps_zero_proprietary_zero_host_paths": true,
+    "trilingual_release_notes_100pct_numeric_parity": true
+  }
+}

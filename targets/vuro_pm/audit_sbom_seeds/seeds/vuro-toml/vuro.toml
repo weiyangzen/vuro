@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro-toml"
+version = "2.0.0"
+edition = "2026"
+license = "Apache-2.0 WITH LLVM-exception"
+entry = "src/lib.vuro"
+effects = ["pure"]
+
+[dependencies]
+vuro-utf8 = "^2.0.0"

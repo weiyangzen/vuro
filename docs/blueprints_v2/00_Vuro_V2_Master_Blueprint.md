@@ -74,7 +74,7 @@ budget_enforcement: empirical
 
 ### L4 — Wave 2 Closure: Native 3-OS AOT Binaries, Live `vuro.pm` Registry & IDE `vuro-lsp` v2
 
-- [ ] [V2-M-03] Wave 2 Closure — 3-OS Native Machine-Code AOT, Production `vuro.pm` & Full `vuro-lsp` v2 + DAP: certifies native Mach-O/PE/ELF binaries matching Wasm/C11 across `10,000` differential fuzz traces (`0` divergences, `0` system `clang` calls), live `vuro.pm` publish/resolve/verify round-trip with Ed25519 + transparency log + `0` `postinstall` execution, and multi-file `vuro-lsp` v2 (goto-def, rename, hover, diagnostics `< 25 ms` P99, DAP breakpoint stepping) across VS Code/Zed/Neovim adapters.
+- [x] [V2-M-03] Wave 2 Closure — 3-OS Native Machine-Code AOT, Production `vuro.pm` & Full `vuro-lsp` v2 + DAP: certifies native Mach-O/PE/ELF binaries matching Wasm/C11 across `10,000` differential fuzz traces (`0` divergences, `0` system `clang` calls), live `vuro.pm` publish/resolve/verify round-trip with Ed25519 + transparency log + `0` `postinstall` execution, and multi-file `vuro-lsp` v2 (goto-def, rename, hover, diagnostics `< 25 ms` P99, DAP breakpoint stepping) across VS Code/Zed/Neovim adapters.
   - layer: L4
   - depends_on: [V2-M-02, LEAF_Native_AOT_Backend#V2-AOT-03, LEAF_VuroPM_Registry#V2-PM-03, LEAF_IDE_LSP2_Tooling#V2-LSP-02]
   - owned_paths: verify/waves_v2/wave2_ecosystem_receipt.json, verify/gates/V2-M-03.sh
@@ -87,7 +87,7 @@ budget_enforcement: empirical
 
 ### L5 — Final `Vuro v2.0.0` Open-Source GA & Cross-Repo Parity Certification
 
-- [ ] [V2-M-04] Final `Vuro v2.0.0` GA Release, `b3elean` StackCert & Cross-Repo Compatibility Signoff: verifies `16/16` `[x]` items, kernel-verified `formal/V20StackCert.lean` (`b3elean`, `0 sorry`) + `Vuro2Sound.vuro2_monomorph_async_sound`, zero regression on all `78` `v1.6.0` items + `VuroMat v4.0` `.vrb` / `vurolang.com` Wasm / `v1.6.0` `.node` contract fixtures, trilingual EN/ZH/JA release notes (JA polished via `localize`), and signed GitHub Release binaries for macOS/Windows/Linux.
+- [x] [V2-M-04] Final `Vuro v2.0.0` GA Release, `b3elean` StackCert & Cross-Repo Compatibility Signoff: verifies `16/16` `[x]` items, kernel-verified `formal/V20StackCert.lean` (`b3elean`, `0 sorry`) + `Vuro2Sound.vuro2_monomorph_async_sound`, zero regression on all `78` `v1.6.0` items + `VuroMat v4.0` `.vrb` / `vurolang.com` Wasm / `v1.6.0` `.node` contract fixtures, trilingual EN/ZH/JA release notes (JA polished via `localize`), and signed GitHub Release binaries for macOS/Windows/Linux.
   - layer: L5
   - depends_on: [V2-M-03]
   - owned_paths: formal/V20StackCert.lean, verify/waves_v2/v2_final_ga_receipt.json, verify/gates/V2-M-04.sh

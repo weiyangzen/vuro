@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_aot_diff_fuzz"
+version = "2.0.0"
+edition = "2021"
+license = "Apache-2.0 WITH LLVM-exception"
+description = "10,000-trace cross-backend differential conformance harness (RefEval vs Wasm32 vs C11 vs Native AOT) with ASan/UBSan and --verify-ir"
+
+[lib]
+name = "vuro_aot_diff_fuzz"
+path = "src/lib.rs"
+
+[[bin]]
+name = "vuro-diff-fuzz"
+path = "src/main.rs"
+
+[dependencies]
+vuro_native_aot = { path = "../cranelift_codegen" }
+vuro_aot_simd_ffi_dbg = { path = "../simd_ffi_debuginfo" }
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+vuro_v15_codegen = { path = "../../../platform/vuro_v15_codegen" }
+vuro_v20_generics = { path = "../../../platform/vuro_v20_generics" }
+vuro_v20_async = { path = "../../../platform/vuro_v20_async" }
+linear_contract_checker = { path = "../../../platform/linear_contract_checker" }

@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_tar::lib;
+
+fn tar_blocks_for_size(byte_len: u64) -> u64 effect(pure) {
+    if byte_len == 0u64 { return 0u64; }
+    return (byte_len + 511u64) / 512u64;
+}
+
+fn tar_padded_len(byte_len: u64) -> u64 effect(pure) {
+    return tar_blocks_for_size(byte_len) * 512u64;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let b1: u64 = tar_blocks_for_size(513u64);
+    let p1: u64 = tar_padded_len(513u64);
+    if b1 == 2u64 && p1 == 1024u64 {
+        return 120;
+    }
+    return 0;
+}

@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_time::lib;
+
+struct Duration { secs: u64, nanos: u32 }
+
+fn is_leap_year(year: u32) -> bool effect(pure) {
+    if (year % 400u32) == 0u32 { return true; }
+    if (year % 100u32) == 0u32 { return false; }
+    return (year % 4u32) == 0u32;
+}
+
+fn duration_add_ms(d: Duration, ms: u64) -> Duration effect(pure) {
+    let total_ns: u64 = u64(d.nanos) + (ms % 1000u64) * 1000000u64;
+    let carry: u64 = total_ns / 1000000000u64;
+    let rem_ns: u32 = u32(total_ns % 1000000000u64);
+    return Duration { secs: d.secs + (ms / 1000u64) + carry, nanos: rem_ns };
+}
+
+fn selftest() -> i32 effect(pure) {
+    let d0 = Duration { secs: 10u64, nanos: 750000000u32 };
+    let d1 = duration_add_ms(d0, 500u64);
+    let lp: i32 = if is_leap_year(2024u32) && !is_leap_year(2100u32) { 1 } else { 0 };
+    if d1.secs == 11u64 && d1.nanos == 250000000u32 && lp == 1 {
+        return 103;
+    }
+    return 0;
+}

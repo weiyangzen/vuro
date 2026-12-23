@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_crc32::lib;
+
+fn crc32c_step(crc: u32, byte: u32) -> u32 effect(pure) {
+    let mut c: u32 = crc ^ (byte & 255u32);
+    for _b in 0..8 {
+        let mask: u32 = if (c & 1u32) != 0u32 { 2197175160u32 } else { 0u32 };
+        c = (c >> 1u32) ^ mask;
+    }
+    return c;
+}
+
+fn selftest() -> i32 effect(pure) {
+    let mut crc: u32 = 4294967295u32;
+    crc = crc32c_step(crc, 49u32);
+    crc = crc32c_step(crc, 50u32);
+    crc = crc32c_step(crc, 51u32);
+    let fin: u32 = crc ^ 4294967295u32;
+    return i32((fin & 0x7fffu32) + 1u32);
+}

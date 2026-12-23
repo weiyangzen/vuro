@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+id = "vuro"
+name = "Vuro"
+version = "2.0.0"
+schema_version = 1
+authors = ["Vuro Contributors"]
+description = "Vuro v2.0 language support with vuro-lsp, vuro-dap, and syntax highlighting"
+repository = "https://github.com/weiyangzen/vuro"
+license = "Apache-2.0"
+
+[language_servers.vuro-lsp]
+name = "vuro-lsp"
+languages = ["Vuro"]
+
+[debug_adapters.vuro-dap]
+schema_path = "debug_adapter_schemas/vuro.json"
+
+[grammars.vuro]
+repository = "https://github.com/weiyangzen/vuro"
+rev = "v2.0.0"

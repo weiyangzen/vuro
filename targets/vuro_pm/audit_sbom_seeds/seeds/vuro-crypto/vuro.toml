@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro-crypto"
+version = "2.0.0"
+edition = "2026"
+license = "Apache-2.0 WITH LLVM-exception"
+entry = "src/lib.vuro"
+effects = ["pure"]
+
+[dependencies]
+vuro-blake3 = "^2.0.0"
+vuro-ed25519 = "^2.0.0"
+vuro-hex = "^2.0.0"

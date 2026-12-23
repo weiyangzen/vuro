@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_test::lib;
+
+struct SuiteStats { passed: u32, failed: u32 }
+
+fn record_check(s: SuiteStats, cond: bool) -> SuiteStats effect(pure) {
+    if cond {
+        return SuiteStats { passed: s.passed + 1u32, failed: s.failed };
+    }
+    return SuiteStats { passed: s.passed, failed: s.failed + 1u32 };
+}
+
+fn selftest() -> i32 effect(pure) {
+    let mut st = SuiteStats { passed: 0u32, failed: 0u32 };
+    st = record_check(st, true);
+    st = record_check(st, true);
+    st = record_check(st, 2 + 2 == 4);
+    if st.passed == 3u32 && st.failed == 0u32 {
+        return 124;
+    }
+    return 0;
+}

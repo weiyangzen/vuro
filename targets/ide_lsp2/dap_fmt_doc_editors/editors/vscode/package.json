@@ -1,0 +1,95 @@
+{
+  "name": "vuro-lang",
+  "displayName": "Vuro Language Support (v2.0)",
+  "description": "Official Vuro v2.0 IDE support: cross-file vuro-lsp, source-level vuro-dap debugger, vuro fmt, and vuro doc",
+  "version": "2.0.0",
+  "publisher": "vuro-lang",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/weiyangzen/vuro"
+  },
+  "engines": {
+    "vscode": "^1.85.0"
+  },
+  "categories": ["Programming Languages", "Debuggers", "Formatters", "Linters"],
+  "activationEvents": ["onLanguage:vuro", "onDebugInitialConfigurations", "onDebugResolve:vuro"],
+  "main": "./extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "vuro",
+        "aliases": ["Vuro", "vuro"],
+        "extensions": [".vuro"],
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "vuro",
+        "scopeName": "source.vuro",
+        "path": "./syntaxes/vuro.tmLanguage.json"
+      }
+    ],
+    "debuggers": [
+      {
+        "type": "vuro",
+        "label": "Vuro Debugger (vuro-dap)",
+        "languages": ["vuro"],
+        "configurationAttributes": {
+          "launch": {
+            "required": ["program"],
+            "properties": {
+              "program": {
+                "type": "string",
+                "description": "Path to the .vuro entry source file"
+              },
+              "entry": {
+                "type": "string",
+                "description": "Optional entry function name (defaults to main)"
+              },
+              "stopOnEntry": {
+                "type": "boolean",
+                "default": false,
+                "description": "Pause on first executable line"
+              },
+              "debugInfoPath": {
+                "type": "string",
+                "description": "Optional DWARF v5 / CodeView PDB / Wasm binary debug file"
+              }
+            }
+          }
+        },
+        "initialConfigurations": [
+          {
+            "type": "vuro",
+            "request": "launch",
+            "name": "Debug Vuro Program",
+            "program": "${file}",
+            "stopOnEntry": false
+          }
+        ]
+      }
+    ],
+    "configuration": {
+      "title": "Vuro",
+      "properties": {
+        "vuro.lsp.path": {
+          "type": "string",
+          "default": "vuro-lsp",
+          "description": "Path to the vuro-lsp language server binary"
+        },
+        "vuro.dap.path": {
+          "type": "string",
+          "default": "vuro-dap",
+          "description": "Path to the vuro-dap debug adapter binary"
+        },
+        "vuro.fmt.path": {
+          "type": "string",
+          "default": "vuro-fmt",
+          "description": "Path to the vuro-fmt canonical formatter binary"
+        }
+      }
+    }
+  }
+}

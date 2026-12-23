@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+[package]
+name = "vuro_dap_fmt_doc"
+version = "2.0.0"
+edition = "2021"
+description = "Vuro v2.0 DAP Source-Level Debugger (vuro-dap), Canonical Formatter (vuro fmt), Doc Generator (vuro doc), and VS Code/Zed/Neovim Extensions"
+license = "Apache-2.0 WITH LLVM-exception"
+
+[lib]
+name = "vuro_dap_fmt_doc"
+path = "src/lib.rs"
+crate-type = ["rlib"]
+
+[[bin]]
+name = "vuro-dap"
+path = "src/bin/vuro_dap.rs"
+
+[[bin]]
+name = "vuro-fmt"
+path = "src/bin/vuro_fmt.rs"
+
+[[bin]]
+name = "vuro-doc"
+path = "src/bin/vuro_doc.rs"
+
+[[bin]]
+name = "vuro"
+path = "src/bin/vuro_tool.rs"
+
+[dependencies]
+vuro_v15_unified = { path = "../../../platform/vuro_v15_unified" }
+vuro_v20_generics = { path = "../../../platform/vuro_v20_generics" }
+vuro_v20_async = { path = "../../../platform/vuro_v20_async" }
+vuro_v20_modules_incr = { path = "../../../platform/vuro_v20_modules_incr" }
+vuro_lsp_v2 = { path = "../vuro_lsp_v2" }

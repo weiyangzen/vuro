@@ -1,0 +1,35 @@
+// SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+module vuro_json::lib;
+
+enum JsonKind { ObjStart, ObjEnd, ArrStart, ArrEnd, Colon, Comma, Quote, Other }
+
+fn classify_json_byte(b: u32) -> JsonKind effect(pure) {
+    if b == 123u32 { return JsonKind::ObjStart; }
+    if b == 125u32 { return JsonKind::ObjEnd; }
+    if b == 91u32 { return JsonKind::ArrStart; }
+    if b == 93u32 { return JsonKind::ArrEnd; }
+    if b == 58u32 { return JsonKind::Colon; }
+    if b == 44u32 { return JsonKind::Comma; }
+    if b == 34u32 { return JsonKind::Quote; }
+    return JsonKind::Other;
+}
+
+fn token_weight(k: JsonKind) -> i32 effect(pure) {
+    return match k {
+        JsonKind::ObjStart => 10,
+        JsonKind::ObjEnd => 20,
+        JsonKind::ArrStart => 30,
+        JsonKind::ArrEnd => 40,
+        JsonKind::Colon => 5,
+        JsonKind::Comma => 6,
+        JsonKind::Quote => 7,
+        JsonKind::Other => 1,
+    };
+}
+
+fn selftest() -> i32 effect(pure) {
+    let w1: i32 = token_weight(classify_json_byte(123u32));
+    let w2: i32 = token_weight(classify_json_byte(58u32));
+    let w3: i32 = token_weight(classify_json_byte(125u32));
+    return w1 + w2 + w3;
+}
